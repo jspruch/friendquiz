@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Logo } from '@/components/Logo'
 import { Button } from '@/components/ui/button'
+import { initial } from '@/lib/initial'
 
 export function AppHeader({
   displayName,
@@ -41,7 +42,7 @@ export function AppHeader({
           aria-hidden="true"
           className="flex size-8 flex-none items-center justify-center rounded-full bg-brand-yellow text-[13px] font-bold text-foreground"
         >
-          {displayName.charAt(0).toUpperCase()}
+          {initial(displayName)}
         </div>
         <Button
           type="button"

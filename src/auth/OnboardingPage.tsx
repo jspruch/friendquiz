@@ -6,6 +6,7 @@ import { AuthLayout } from '@/components/AuthLayout'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { initial } from '@/lib/initial'
 
 const schema = z.object({
   displayName: z
@@ -103,7 +104,7 @@ export function OnboardingPage({
             aria-hidden="true"
             className="flex size-12 flex-none items-center justify-center rounded-full bg-brand-yellow text-xl font-extrabold text-foreground"
           >
-            {googleName.charAt(0).toUpperCase()}
+            {initial(googleName)}
           </div>
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-bold wrap-anywhere">{googleName}</div>
