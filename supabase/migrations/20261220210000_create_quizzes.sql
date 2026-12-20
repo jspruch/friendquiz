@@ -22,7 +22,7 @@ create table public.questions (
   position int not null,
   text text not null default '',
   answer text not null default '',
-  answer_number numeric,
+  answer_number numeric check (answer_number not in ('NaN', 'Infinity', '-Infinity')),
   media_type text not null default 'none' check (media_type in ('none', 'image', 'youtube')),
   image_path text,
   youtube_url text,
@@ -32,17 +32,18 @@ create table public.questions (
   yt_autoplay boolean not null default false,
   yt_hide_title boolean not null default true,
   is_complete boolean generated always as (
-    btrim(text) <> ''
+    btrim(text, E' \t\n\r\u00a0\u3000\u200b\ufeff') <> ''
     and case
       when category_id is null then answer_number is not null
-      else btrim(answer) <> ''
+      else btrim(answer, E' \t\n\r\u00a0\u3000\u200b\ufeff') <> ''
     end
     and case media_type
-      when 'image' then btrim(coalesce(image_path, '')) <> ''
-      when 'youtube' then btrim(coalesce(youtube_url, '')) <> ''
+      when 'image' then btrim(coalesce(image_path, ''), E' \t\n\r\u00a0\u3000\u200b\ufeff') <> ''
+      when 'youtube' then btrim(coalesce(youtube_url, ''), E' \t\n\r\u00a0\u3000\u200b\ufeff') <> ''
       else true
     end
   ) stored not null,
+  check (yt_end > yt_start),
   check (
     (category_id is null and position between 1 and 3)
     or (category_id is not null and position between 1 and 5)
@@ -64,7 +65,7 @@ select
   (select count(*) from public.questions x where x.quiz_id = q.id and x.is_complete)::int as completed_questions,
   (
     (select count(*) from public.questions x where x.quiz_id = q.id and x.is_complete) = 48
-    and (select count(*) from public.categories c where c.quiz_id = q.id and btrim(c.name) <> '') = 9
+    and (select count(*) from public.categories c where c.quiz_id = q.id and btrim(c.name, E' \t\n\r\u00a0\u3000\u200b\ufeff') <> '') = 9
   ) as is_finished
 from public.quizzes q;
 
@@ -83,13 +84,13 @@ begin
 end $$;
 
 create trigger quizzes_touch_updated_at before update on public.quizzes
-  for each row execute function public.touch_quiz_updated_at();
+  for each row when (old is distinct from new) execute function public.touch_quiz_updated_at();
 
 create trigger categories_touch_quiz after update on public.categories
-  for each row execute function public.touch_quiz_from_child();
+  for each row when (old is distinct from new) execute function public.touch_quiz_from_child();
 
 create trigger questions_touch_quiz after update on public.questions
-  for each row execute function public.touch_quiz_from_child();
+  for each row when (old is distinct from new) execute function public.touch_quiz_from_child();
 
 create function public.create_quiz(quiz_name text) returns uuid
 language plpgsql security definer set search_path = '' as $$
