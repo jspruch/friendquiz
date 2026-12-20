@@ -1,77 +1,201 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session } from '@supabase/supabase-js'
-import { MemoryRouter } from 'react-router'
+import { createMemoryHistory } from '@tanstack/react-router'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 
-const auth = vi.hoisted(() => ({
-  onAuthStateChange: vi.fn(),
-  signInWithOAuth: vi.fn(),
-  signOut: vi.fn(),
+const mocks = vi.hoisted(() => {
+  const lookup = { data: null as unknown, error: null as unknown }
+  const upsert = vi.fn()
+  const chain = {
+    select: vi.fn(),
+    eq: vi.fn(),
+    maybeSingle: vi.fn(),
+    upsert,
+    single: vi.fn(),
+  }
+  const auth = {
+    onAuthStateChange: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    signOut: vi.fn(),
+  }
+  return { lookup, chain, auth, from: vi.fn(), upsert }
+})
+
+vi.mock('./lib/supabase', () => ({
+  supabase: { auth: mocks.auth, from: mocks.from },
 }))
 
-vi.mock('./lib/supabase', () => ({ supabase: { auth } }))
+const user = {
+  id: 'u1',
+  email: 'kuba@example.com',
+  user_metadata: { full_name: 'Jakub Kowalski' },
+}
+const session = { user } as unknown as Session
+const profile = { id: 'u1', display_name: 'Kuba' }
 
-const session = { user: { email: 'host@example.com' } } as Session
+type Callback = (event: string, session: Session | null) => void
 
-function renderApp(path: string, initialSession: Session | null) {
-  auth.onAuthStateChange.mockImplementation((callback) => {
-    callback('INITIAL_SESSION', initialSession)
+function renderApp(
+  path: string,
+  initialSession: Session | null,
+  existingProfile: typeof profile | null = null,
+) {
+  mocks.lookup.data = existingProfile
+  let callback: Callback = () => {}
+  mocks.auth.onAuthStateChange.mockImplementation((cb: Callback) => {
+    callback = cb
+    cb('INITIAL_SESSION', initialSession)
     return { data: { subscription: { unsubscribe: vi.fn() } } }
   })
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </MemoryRouter>,
+    <AuthProvider>
+      <App history={createMemoryHistory({ initialEntries: [path] })} />
+    </AuthProvider>,
   )
+  return (event: string, next: Session | null) =>
+    act(async () => {
+      callback(event, next)
+    })
 }
 
 beforeEach(() => {
   vi.resetAllMocks()
-})
-
-test('sends signed-out visitors from the host page to sign in', () => {
-  renderApp('/host', null)
-
-  expect(screen.getByRole('button', { name: 'Sign in with Google' })).toBeTruthy()
-  expect(screen.queryByRole('heading', { name: 'Host a quiz' })).toBeNull()
-})
-
-test('shows the host page to signed-in users', () => {
-  renderApp('/host', session)
-
-  expect(screen.getByRole('heading', { name: 'Host a quiz' })).toBeTruthy()
-})
-
-test('starts Google sign-in from the home page', async () => {
-  auth.signInWithOAuth.mockResolvedValue({ error: null })
-  renderApp('/', null)
-
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Sign in with Google' }),
+  window.scrollTo = vi.fn()
+  mocks.lookup.data = null
+  mocks.lookup.error = null
+  mocks.from.mockReturnValue(mocks.chain)
+  mocks.chain.select.mockReturnValue(mocks.chain)
+  mocks.chain.eq.mockReturnValue(mocks.chain)
+  mocks.chain.upsert.mockReturnValue(mocks.chain)
+  mocks.chain.maybeSingle.mockImplementation(() =>
+    Promise.resolve({ data: mocks.lookup.data, error: mocks.lookup.error }),
   )
-
-  expect(auth.signInWithOAuth).toHaveBeenCalledWith({
-    provider: 'google',
-    options: { redirectTo: window.location.origin },
-  })
+  mocks.chain.single.mockImplementation(() =>
+    Promise.resolve({
+      data: {
+        id: 'u1',
+        display_name: mocks.upsert.mock.calls.at(-1)?.[0].display_name,
+      },
+      error: null,
+    }),
+  )
+  mocks.auth.signOut.mockResolvedValue({ error: null })
 })
 
-test('shows the reason when sign-in fails', async () => {
-  auth.signInWithOAuth.mockResolvedValue({
-    error: { message: 'Provider is not enabled' },
-  })
-  renderApp('/', null)
+const LOGIN = 'Zaloguj się'
+const ONBOARDING = 'Witaj w Friendquiz!'
+const QUIZZES = 'Moje quizy'
 
-  await userEvent.click(
-    screen.getByRole('button', { name: 'Sign in with Google' }),
-  )
+type State = 'signed-out' | 'no-profile' | 'with-profile'
 
-  expect((await screen.findByRole('alert')).textContent).toBe(
-    'Provider is not enabled',
+const routes: [string, State, string][] = [
+  ['/', 'signed-out', LOGIN],
+  ['/', 'no-profile', ONBOARDING],
+  ['/', 'with-profile', QUIZZES],
+  ['/nowhere', 'signed-out', LOGIN],
+  ['/nowhere', 'no-profile', ONBOARDING],
+  ['/nowhere', 'with-profile', QUIZZES],
+  ['/login', 'signed-out', LOGIN],
+  ['/login', 'no-profile', ONBOARDING],
+  ['/login', 'with-profile', QUIZZES],
+  ['/onboarding', 'signed-out', LOGIN],
+  ['/onboarding', 'no-profile', ONBOARDING],
+  ['/onboarding', 'with-profile', QUIZZES],
+  ['/quizzes', 'signed-out', LOGIN],
+  ['/quizzes', 'no-profile', ONBOARDING],
+  ['/quizzes', 'with-profile', QUIZZES],
+]
+
+test.each(routes)('opens %s as %s on the right page', async (path, state, heading) => {
+  renderApp(
+    path,
+    state === 'signed-out' ? null : session,
+    state === 'with-profile' ? profile : null,
   )
+  expect(await screen.findByRole('heading', { level: 1, name: heading })).toBeTruthy()
+})
+
+test('saves the name on first login and opens the quizzes', async () => {
+  renderApp('/onboarding', session)
+  const field = await screen.findByLabelText('Twoja nazwa w aplikacji')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Kuba')
+  await userEvent.click(screen.getByRole('button', { name: 'Przejdź do moich quizów →' }))
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+  expect(mocks.upsert).toHaveBeenCalledWith({ id: 'u1', display_name: 'Kuba' })
+})
+
+test('returns to login after signing out', async () => {
+  const send = renderApp('/quizzes', session, profile)
+  await screen.findByRole('heading', { level: 1, name: QUIZZES })
+  await send('SIGNED_OUT', null)
+  expect(await screen.findByRole('heading', { level: 1, name: LOGIN })).toBeTruthy()
+})
+
+test('opens the app when sign-in completes', async () => {
+  const send = renderApp('/login', null, profile)
+  await screen.findByRole('heading', { level: 1, name: LOGIN })
+  await send('SIGNED_IN', session)
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+})
+
+test('keeps the typed name when the session is refreshed', async () => {
+  const send = renderApp('/onboarding', session)
+  const field = (await screen.findByLabelText(
+    'Twoja nazwa w aplikacji',
+  )) as HTMLInputElement
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Kuba')
+  await send('SIGNED_IN', { user: { ...user } } as unknown as Session)
+  expect(
+    (screen.getByLabelText('Twoja nazwa w aplikacji') as HTMLInputElement).value,
+  ).toBe('Kuba')
+})
+
+test('restarts the form when another account signs in', async () => {
+  const send = renderApp('/onboarding', session)
+  const field = await screen.findByLabelText('Twoja nazwa w aplikacji')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Kuba')
+  const other = {
+    user: {
+      id: 'u2',
+      email: 'ola@example.com',
+      user_metadata: { full_name: 'Ola Nowak' },
+    },
+  }
+  await send('SIGNED_IN', other as unknown as Session)
+  expect(
+    (screen.getByLabelText('Twoja nazwa w aplikacji') as HTMLInputElement).value,
+  ).toBe('Ola')
+})
+
+test('offers a retry when the profile cannot be loaded', async () => {
+  mocks.lookup.error = new Error('offline')
+  renderApp('/quizzes', session)
+  expect(await screen.findByText('Nie udało się wczytać danych.')).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: ONBOARDING })).toBeNull()
+  mocks.lookup.error = null
+  mocks.lookup.data = profile
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+})
+
+test('does not show the previous profile to the next account', async () => {
+  const send = renderApp('/quizzes', session, profile)
+  await screen.findByRole('heading', { level: 1, name: QUIZZES })
+  await send('SIGNED_OUT', null)
+  await screen.findByRole('heading', { level: 1, name: LOGIN })
+  mocks.lookup.data = null
+  const other = { user: { ...user, id: 'u2', email: 'ola@example.com' } }
+  await send('SIGNED_IN', other as unknown as Session)
+  expect(await screen.findByRole('heading', { level: 1, name: ONBOARDING })).toBeTruthy()
+})
+
+test('shows login after a cancelled Google sign-in', async () => {
+  renderApp('/?error=access_denied', null)
+  expect(await screen.findByRole('heading', { level: 1, name: LOGIN })).toBeTruthy()
 })

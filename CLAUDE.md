@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Friendquiz is a pub-quiz style web app for hosting quizzes for friends. It is a client-only React SPA (Vite, TypeScript, React Router) that talks directly to Supabase. There is no backend of our own.
+Friendquiz is a pub-quiz style web app for hosting quizzes for friends. It is a client-only React SPA (Vite, TypeScript, TanStack Router, TanStack Query, Tailwind, shadcn/ui) that talks directly to Supabase. There is no backend of our own.
 
-Current state: a scaffold. Google sign-in works and `/host` is a protected placeholder page. There is no quiz logic, database schema or styling yet.
+Current state: Google sign-in, first-login onboarding (display name stored in `profiles`) and an empty "Moje quizy" page at `/quizzes`. All UI copy is Polish. There is no quiz logic yet.
 
 ## Commands
 
@@ -41,6 +41,10 @@ Tests need no env vars or Supabase project.
 
 **Auth.** `AuthProvider` is the only place that subscribes to `onAuthStateChange`. It exposes an `AuthState` union (`loading`, `signed-out`, `signed-in` with `user`) through `useAuth()`. Components read auth from that hook, not from `supabase.auth`. Sign-in and sign-out only call Supabase; the UI updates through the subscription. The context and hook live in `auth-context.ts`, apart from the provider, because of the `react/only-export-components` lint rule.
 
-**Routing.** Routes are declared in `src/App.tsx`. Protected routes go inside the `<Route element={<RequireAuth />}>` layout route, which sends signed-out visitors to `/`. This guard is UI only: any data added later has to be protected by Postgres row level security, since the browser queries Supabase directly.
+**Routing.** Routes are declared in `src/router.tsx` (TanStack Router, code-based). `App` waits for auth to resolve, creates the router once, passes the current auth and the query client through `RouterProvider`'s `context`, and calls `router.invalidate()` when the user id changes. Guards live in `beforeLoad`: a pathless `signed-in` route redirects signed-out visitors to `/login`; `/onboarding` and the pathless `with-profile` route (holding `/quizzes`) load the profile with `ensureQueryData(profileQuery(user.id))` and redirect by whether it exists. Unknown paths go to `/`. If the profile lookup fails, the default error component offers a retry; it never sends the user to onboarding. The guards are UI only: data has to be protected by Postgres row level security, since the browser queries Supabase directly.
 
-**Tests.** They render `<App />` in a `MemoryRouter` inside the real `AuthProvider`, and mock only `./lib/supabase`. The `renderApp(path, session)` helper in `src/App.test.tsx` sets the starting route and session. Jest-dom is not installed, so assertions use plain matchers such as `toBeTruthy()`.
+**Styling.** Tailwind 4 with shadcn/ui (radix, nova). Theme variables and the brand, category and team colours are in `src/index.css`. UI primitives are in `src/components/ui`; `AuthLayout` and `Logo` are shared. The `@` alias points to `src`.
+
+**Database.** Migrations are in `supabase/migrations`. They are run by hand in the Supabase SQL editor.
+
+**Tests.** They render `<App history={createMemoryHistory({ initialEntries: [path] })} />` inside the real `AuthProvider`, and mock only `./lib/supabase` (`auth` and `from`). The `renderApp(path, session, profile)` helper in `src/App.test.tsx` sets the starting route, session and stored profile, and returns a function that sends later auth events. Jest-dom is not installed, so assertions use plain matchers such as `toBeTruthy()`.

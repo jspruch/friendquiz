@@ -1,0 +1,133 @@
+import type { QueryClient } from '@tanstack/react-query'
+import {
+  Outlet,
+  createRootRouteWithContext,
+  createRoute,
+  createRouter,
+  redirect,
+  type RouterHistory,
+} from '@tanstack/react-router'
+import type { AuthState } from '@/auth/auth-context'
+import { LoginPage } from '@/auth/LoginPage'
+import { profileQuery } from '@/profile/profile'
+import {
+  LoadError,
+  OnboardingRoute,
+  Pending,
+  QuizzesRoute,
+} from '@/route-components'
+
+type RouterContext = { auth: AuthState; queryClient: QueryClient }
+
+async function destination(context: RouterContext) {
+  if (context.auth.status !== 'signed-in') return '/login' as const
+  const profile = await context.queryClient.ensureQueryData(
+    profileQuery(context.auth.user.id),
+  )
+  return profile ? ('/quizzes' as const) : ('/onboarding' as const)
+}
+
+const rootRoute = createRootRouteWithContext<RouterContext>()({
+  component: Outlet,
+})
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  beforeLoad: async ({ context }) => {
+    throw redirect({ to: await destination(context), replace: true })
+  },
+})
+
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/login',
+  beforeLoad: async ({ context }) => {
+    if (context.auth.status === 'signed-in') {
+      throw redirect({ to: await destination(context), replace: true })
+    }
+  },
+  component: LoginPage,
+})
+
+const signedInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: 'signed-in',
+  beforeLoad: ({ context }) => {
+    if (context.auth.status !== 'signed-in') {
+      throw redirect({ to: '/login', replace: true })
+    }
+    return { user: context.auth.user }
+  },
+})
+
+const onboardingRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/onboarding',
+  beforeLoad: async ({ context }) => {
+    const profile = await context.queryClient.ensureQueryData(
+      profileQuery(context.user.id),
+    )
+    if (profile) throw redirect({ to: '/quizzes', replace: true })
+  },
+  component: OnboardingRoute,
+})
+
+const withProfileRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  id: 'with-profile',
+  beforeLoad: async ({ context }) => {
+    const profile = await context.queryClient.ensureQueryData(
+      profileQuery(context.user.id),
+    )
+    if (!profile) throw redirect({ to: '/onboarding', replace: true })
+  },
+})
+
+const quizzesRoute = createRoute({
+  getParentRoute: () => withProfileRoute,
+  path: '/quizzes',
+  component: QuizzesRoute,
+})
+
+const notFoundRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '$',
+  beforeLoad: () => {
+    throw redirect({ to: '/', replace: true })
+  },
+})
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  loginRoute,
+  signedInRoute.addChildren([
+    onboardingRoute,
+    withProfileRoute.addChildren([quizzesRoute]),
+  ]),
+  notFoundRoute,
+])
+
+export function createAppRouter({
+  auth,
+  queryClient,
+  history,
+}: {
+  auth: AuthState
+  queryClient: QueryClient
+  history?: RouterHistory
+}) {
+  return createRouter({
+    routeTree,
+    history,
+    context: { auth, queryClient },
+    defaultPendingComponent: Pending,
+    defaultErrorComponent: LoadError,
+  })
+}
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>
+  }
+}

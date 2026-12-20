@@ -1,0 +1,95 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: 'Inter Variable', sans-serif;
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@theme static {
+  --color-brand-dark: #1E1B4B;
+  --color-brand-yellow: #FBBF24;
+  --color-success: #15803D;
+  --color-category-1: #4F46E5;
+  --color-category-2: #0E7490;
+  --color-category-3: #BE185D;
+  --color-category-4: #C2410C;
+  --color-category-5: #15803D;
+  --color-category-6: #7C3AED;
+  --color-category-7: #0F766E;
+  --color-category-8: #A16207;
+  --color-category-9: #B91C1C;
+  --color-team-1: #4F46E5;
+  --color-team-2: #BE185D;
+  --color-team-3: #0E7490;
+  --color-team-4: #C2410C;
+  --color-team-5: #15803D;
+  --color-team-6: #7C3AED;
+}
+
+:root {
+    --background: #F5F7FF;
+    --foreground: #1E1B4B;
+    --card: #FFFFFF;
+    --card-foreground: #1E1B4B;
+    --popover: #FFFFFF;
+    --popover-foreground: #1E1B4B;
+    --primary: #4F46E5;
+    --primary-foreground: #FFFFFF;
+    --secondary: #EEF2FF;
+    --secondary-foreground: #3730A3;
+    --muted: #EEF2FF;
+    --muted-foreground: #4B5563;
+    --accent: #EEF2FF;
+    --accent-foreground: #3730A3;
+    --destructive: #B91C1C;
+    --border: #E0E7FF;
+    --input: #C7D2FE;
+    --ring: #4F46E5;
+    --radius: 0.625rem;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    }
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+}
