@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Nowy quiz</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B}
+a{color:#4338CA}a:hover{color:#312E81}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="width: 560px; height: 460px; box-sizing: border-box; background: #312E81; padding: 32px; display: flex; align-items: center; justify-content: center">
+<div role="dialog" aria-label="Nowy quiz" style="width: 100%; background: #FFFFFF; border-radius: 16px; padding: 28px; box-sizing: border-box; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h1 style="margin: 0; font-size: 22px; font-weight: 800">Nowy quiz</h1>
+<a href="Main.dc.html" aria-label="Zamknij" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #4B5563; text-decoration: none; font-size: 22px">×</a>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600">Nazwa quizu
+<input type="text" placeholder="np. Świąteczny Quiz 2026" style="height: 44px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px">
+</label>
+<div style="background: #EEF2FF; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: #3730A3; line-height: 1.5">Quiz zostanie utworzony z pustą strukturą: <strong>9 kategorii × 5 pytań</strong> + <strong>1 pytanie bonusowe</strong>. Nazwy kategorii i pytania uzupełnisz w edytorze.</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border: 1px solid #C7D2FE; border-radius: 10px; color: #3730A3; text-decoration: none; font-weight: 600; font-size: 15px">Anuluj</a>
+<a href="QuizEditor.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: #4F46E5; border-radius: 10px; color: #FFFFFF; text-decoration: none; font-weight: 600; font-size: 15px">Utwórz i otwórz edytor</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":560,"height":460}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

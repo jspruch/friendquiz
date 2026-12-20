@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Edytor quizu</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B;background:#F5F7FF}
+a{color:#4338CA}a:hover{color:#312E81}
+button,input,textarea{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 1720px; background: #F5F7FF">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; background: #FFFFFF; border-bottom: 1px solid #E0E7FF">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<a href="Main.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; color: #4338CA; text-decoration: none; font-size: 14px; font-weight: 500">← Wszystkie quizy</a>
+<label style="display: flex; align-items: center"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Nazwa quizu</span>
+<input type="text" value="Świąteczny Quiz 2026" style="height: 40px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 18px; font-weight: 700; width: 280px; max-width: 70vw; color: #1E1B4B">
+</label>
+<span style="font-size: 13px; color: #166534; background: #DCFCE7; padding: 4px 10px; border-radius: 999px">✓ Zapisano wszystkie zmiany</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button style="min-height: 44px; padding: 0 14px; border: 1px solid #FECACA; border-radius: 10px; background: #FFFFFF; color: #B91C1C; font-size: 14px; font-weight: 500; cursor: pointer">Usuń quiz</button>
+<a href="Teams.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; background: #FBBF24; border-radius: 10px; color: #1E1B4B; text-decoration: none; font-weight: 700; font-size: 14px">▶ Rozpocznij grę</a>
+</div>
+</header>
+<div style="display: flex; flex-wrap: wrap; gap: 24px; max-width: 1360px; margin: 0 auto; padding: 24px">
+<nav aria-label="Kategorie" style="flex: 1 1 270px; max-width: 100%; background: #FFFFFF; border: 1px solid #E0E7FF; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 4px; align-self: flex-start; box-sizing: border-box">
+<div style="font-size: 12px; font-weight: 700; color: #4B5563; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 8px 8px">Struktura · 41/46</div>
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="12">
+<sc-if value="{{c.divider}}" hint-placeholder-val="{{ false }}">
+<div style="margin: 6px 8px; padding: 8px 10px; border: 1px dashed #FBBF24; background: #FFFBEB; border-radius: 8px; font-size: 12px; color: #92400E; font-weight: 500">↳ Slajd z odpowiedziami</div>
+</sc-if>
+<sc-if value="{{c.row}}" hint-placeholder-val="{{ true }}">
+<a href="#" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border-radius: 10px; text-decoration: none; color: #1E1B4B; background: {{c.bg}}">
+<span style="width: 26px; height: 26px; border-radius: 7px; background: {{c.color}}; color: #FFFFFF; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none">{{c.n}}</span>
+<span style="flex: 1; font-size: 14px; font-weight: {{c.weight}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span>
+<span style="font-size: 12px; color: {{c.doneColor}}; font-weight: 600">{{c.done}}</span>
+</a>
+</sc-if>
+</sc-for>
+</nav>
+<main style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<div style="background: #FFFFFF; border: 1px solid #E0E7FF; border-left: 6px solid #BE185D; border-radius: 0 14px 14px 0; padding: 20px; display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end">
+<label style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Kategoria 3 · nazwa
+<input type="text" value="Filmy świąteczne" style="height: 48px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 20px; font-weight: 700; color: #1E1B4B">
+</label>
+<span style="font-size: 13px; color: #4B5563; padding-bottom: 14px">Runda 1 · ostatnia kategoria przed odpowiedziami</span>
+</div>
+
+<section style="background: #FFFFFF; border: 2px solid #4F46E5; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 700">Pytanie 1</h2>
+<div style="display: flex; gap: 4px">
+<button aria-label="Przesuń w górę" style="width: 40px; height: 40px; border: 1px solid #E0E7FF; border-radius: 8px; background: #FFFFFF; color: #3730A3; cursor: pointer">↑</button>
+<button aria-label="Przesuń w dół" style="width: 40px; height: 40px; border: 1px solid #E0E7FF; border-radius: 8px; background: #FFFFFF; color: #3730A3; cursor: pointer">↓</button>
+<button aria-label="Wyczyść pytanie" style="width: 40px; height: 40px; border: 1px solid #FECACA; border-radius: 8px; background: #FFFFFF; color: #B91C1C; cursor: pointer">✕</button>
+</div>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Treść pytania
+<textarea rows="2" style="padding: 12px 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; color: #1E1B4B; resize: vertical">Z jakiego filmu pochodzi ten kadr?</textarea>
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Poprawna odpowiedź
+<input type="text" value="Kevin sam w domu (1990)" style="height: 44px; padding: 0 14px; border: 1px solid #86EFAC; background: #F0FDF4; border-radius: 10px; font-size: 15px; color: #1E1B4B">
+</label>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 13px; color: #4B5563; font-weight: 600">Multimedia</span>
+<div role="radiogroup" aria-label="Rodzaj multimediów" style="display: inline-flex; align-self: flex-start; border: 1px solid #C7D2FE; border-radius: 10px; overflow: hidden">
+<button role="radio" aria-checked="false" style="min-height: 40px; padding: 0 16px; border: none; background: #FFFFFF; color: #3730A3; font-size: 14px; cursor: pointer">Brak</button>
+<button role="radio" aria-checked="true" style="min-height: 40px; padding: 0 16px; border: none; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">Obraz</button>
+<button role="radio" aria-checked="false" style="min-height: 40px; padding: 0 16px; border: none; background: #FFFFFF; color: #3730A3; font-size: 14px; cursor: pointer">YouTube</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: stretch">
+<div style="flex: 0 1 260px; aspect-ratio: 16 / 9; background: #E0E7FF; border-radius: 10px; position: relative; overflow: hidden">
+<svg width="100%" height="100%" viewBox="0 0 160 90" preserveAspectRatio="none" aria-hidden="true" style="position: absolute; inset: 0"><line x1="0" y1="0" x2="160" y2="90" stroke="#A5B4FC" stroke-width="0.6"></line><line x1="160" y1="0" x2="0" y2="90" stroke="#A5B4FC" stroke-width="0.6"></line></svg>
+<span style="position: absolute; left: 8px; bottom: 8px; font-size: 12px; background: #FFFFFF; padding: 2px 8px; border-radius: 4px">kadr_01.jpg</span>
+</div>
+<div style="flex: 1 1 220px; border: 2px dashed #A5B4FC; background: #F5F7FF; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; text-align: center">
+<span style="font-size: 14px; font-weight: 600; color: #3730A3">Upuść obraz, aby podmienić</span>
+<span style="font-size: 12px; color: #4B5563">JPG, PNG, GIF, WebP · do 10 MB</span>
+<button style="min-height: 40px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; background: #FFFFFF; color: #3730A3; font-size: 13px; font-weight: 500; cursor: pointer">Wybierz plik</button>
+</div>
+</div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E0E7FF; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 style="margin: 0; font-size: 16px; font-weight: 700">Pytanie 2</h2><span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #FEE2E2; color: #991B1B">YouTube</span></div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Treść pytania
+<input type="text" value="Jaka piosenka leci w tej scenie?" style="height: 44px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; color: #1E1B4B">
+</label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Poprawna odpowiedź
+<input type="text" value="„Jingle Bell Rock” – Bobby Helms" style="height: 44px; padding: 0 14px; border: 1px solid #86EFAC; background: #F0FDF4; border-radius: 10px; font-size: 15px; color: #1E1B4B">
+</label>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 13px; color: #4B5563; font-weight: 600">Multimedia</span>
+<div style="display: inline-flex; align-self: flex-start; border: 1px solid #C7D2FE; border-radius: 10px; overflow: hidden">
+<button style="min-height: 40px; padding: 0 16px; border: none; background: #FFFFFF; color: #3730A3; font-size: 14px; cursor: pointer">Brak</button>
+<button style="min-height: 40px; padding: 0 16px; border: none; background: #FFFFFF; color: #3730A3; font-size: 14px; cursor: pointer">Obraz</button>
+<button style="min-height: 40px; padding: 0 16px; border: none; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">YouTube</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div style="flex: 1 1 340px; display: flex; flex-direction: column; gap: 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Link do filmu na YouTube
+<div style="display: flex; gap: 8px">
+<input type="url" value="https://www.youtube.com/watch?v=XXXXXXXXXXX" style="flex: 1; min-width: 0; height: 44px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 14px; color: #1E1B4B">
+<button style="min-height: 44px; padding: 0 14px; border: none; border-radius: 10px; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">Wczytaj</button>
+</div>
+<span style="font-size: 12px; color: #166534; font-weight: 500">✓ Film znaleziony · „Home Alone – Jingle Bell Rock scene” · 2:41</span>
+</label>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Start od
+<input type="text" value="0:42" style="height: 44px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; color: #1E1B4B">
+</label>
+<label style="flex: 1 1 100px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563; font-weight: 600">Koniec na
+<input type="text" value="1:05" style="height: 44px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; color: #1E1B4B">
+</label>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px">
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked> Dźwięk włączony</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox"> Autoodtwarzanie</label>
+<label style="display: flex; align-items: center; gap: 8px; min-height: 44px"><input type="checkbox" checked> Ukryj tytuł filmu</label>
+</div>
+</div>
+<div style="flex: 0 1 300px; display: flex; flex-direction: column; gap: 8px">
+<div style="aspect-ratio: 16 / 9; background: #1E1B4B; border-radius: 10px; position: relative; display: flex; align-items: center; justify-content: center">
+<span style="position: absolute; left: 10px; top: 10px; font-size: 11px; font-weight: 700; color: #FFFFFF; background: #DC2626; padding: 3px 8px; border-radius: 4px">YouTube</span>
+<div style="width: 48px; height: 48px; border-radius: 50%; background: #FFFFFF; display: flex; align-items: center; justify-content: center">
+<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#1E1B4B"></path></svg>
+</div>
+</div>
+<span style="font-size: 12px; color: #4B5563">Podgląd fragmentu 0:42–1:05 (23 s)</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 12px; color: #4B5563">Obsługiwane linki: youtube.com/watch?v=… oraz youtu.be/…</p>
+</div>
+</section>
+
+<sc-for list="{{rest}}" as="r" hint-placeholder-count="3">
+<div style="background: #FFFFFF; border: 1px solid #E0E7FF; border-radius: 14px; padding: 14px 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+<span style="font-size: 14px; font-weight: 700; flex: none; color: #4F46E5">P{{r.n}}</span>
+<span style="flex: 1 1 260px; font-size: 14px; color: {{r.color}}">{{r.q}}</span>
+<span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{r.tagBg}}; color: {{r.tagFg}}">{{r.media}}</span>
+<button style="min-height: 40px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; background: #FFFFFF; color: #3730A3; font-size: 13px; font-weight: 500; cursor: pointer">Edytuj</button>
+</div>
+</sc-for>
+
+<div style="display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; color: #3730A3; text-decoration: none; font-size: 14px; font-weight: 500">← Kategoria 2</a>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; color: #3730A3; text-decoration: none; font-size: 14px; font-weight: 500">Kategoria 4 →</a>
+</div>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+renderVals() {
+const names = ['Tradycje świąteczne','Sporty zimowe','Filmy świąteczne','Jedzenie i napoje','Muzyka','Geografia','Nauka','Popkultura lat 90.','Historia Polski'];
+const colors = ['#4F46E5','#0E7490','#BE185D','#C2410C','#15803D','#7C3AED','#0F766E','#A16207','#B91C1C'];
+const done = [5,5,5,5,4,5,3,5,4];
+const cats = [];
+names.forEach((name, i) => {
+const sel = i === 2;
+cats.push({ row: true, n: i + 1, name, color: colors[i], done: done[i] + '/5',
+doneColor: done[i] === 5 ? '#166534' : '#92400E',
+bg: sel ? '#FCE7F3' : '#FFFFFF', weight: sel ? 700 : 400 });
+if (i % 3 === 2) cats.push({ divider: true });
+});
+cats.push({ row: true, n: '★', name: 'Pytanie bonusowe', color: '#A16207', done: '0/1', doneColor: '#92400E', bg: '#FFFFFF', weight: 400 });
+return { cats, rest: [
+{ n: 3, q: 'Jak nazywa się wieżowiec w „Szklanej pułapce”?', media: 'Tylko tekst', tagBg: '#F1F5F9', tagFg: '#334155', color: '#1E1B4B' },
+{ n: 4, q: 'Kto zagrał Grincha w filmie z 2000 roku?', media: 'Obraz', tagBg: '#E0E7FF', tagFg: '#3730A3', color: '#1E1B4B' },
+{ n: 5, q: 'Puste – dodaj pytanie', media: '—', tagBg: '#F1F5F9', tagFg: '#334155', color: '#4B5563' }
+] };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Drużyny przed grą</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B;background:#F5F7FF}
+a{color:#4338CA}a:hover{color:#312E81}
+button,input{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 720px; background: #F5F7FF">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; background: #1E1B4B; color: #FFFFFF">
+<span style="font-size: 18px; font-weight: 800">Świąteczny Quiz 2026</span>
+<span style="font-size: 14px; color: #C7D2FE">Krok <strong style="color: #FBBF24">1</strong> z 2 · Drużyny → Gra</span>
+</header>
+<main style="max-width: 760px; margin: 0 auto; padding: 40px 24px; display: flex; flex-direction: column; gap: 20px">
+<div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800">Kto dziś gra?</h1>
+<p style="margin: 6px 0 0; color: #4B5563; font-size: 15px">Wpisz nazwy drużyn. Po każdej rundzie (kategorie 1–3, 4–6, 7–9) wpiszesz im punkty.</p>
+</div>
+<section aria-label="Lista drużyn" style="background: #FFFFFF; border: 1px solid #E0E7FF; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{teams}}" as="t" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 36px; height: 44px; background: {{t.color}}; color: #FFFFFF; font-weight: 800; font-size: 15px; display: flex; align-items: center; justify-content: center; flex: none">{{t.n}}</span>
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Nazwa drużyny {{t.n}}</span>
+<input type="text" value="{{t.name}}" style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 16px; color: #1E1B4B">
+</label>
+<button aria-label="Usuń drużynę" style="width: 44px; height: 44px; border: 1px solid #FECACA; border-radius: 10px; background: #FFFFFF; color: #B91C1C; font-size: 18px; cursor: pointer; flex: none">×</button>
+</div>
+</sc-for>
+<div style="display: flex; align-items: center; gap: 10px">
+<span style="width: 36px; height: 44px; border: 2px dashed #A5B4FC; box-sizing: border-box; flex: none"></span>
+<label style="flex: 1; min-width: 0"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Nowa drużyna</span>
+<input type="text" placeholder="Nazwa nowej drużyny…" style="width: 100%; box-sizing: border-box; height: 44px; padding: 0 14px; border: 1px dashed #A5B4FC; border-radius: 10px; font-size: 16px; background: #F5F7FF">
+</label>
+<button style="min-height: 44px; padding: 0 16px; border: none; border-radius: 10px; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer; flex: none">+ Dodaj</button>
+</div>
+</section>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between">
+<label style="display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px"><input type="checkbox" checked> Pokaż drużyny na ekranie startowym</label>
+<span style="font-size: 13px; color: #4B5563">6 drużyn · nazwy można zmienić w trakcie gry</span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap">
+<a href="QuizEditor.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border: 1px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; color: #3730A3; text-decoration: none; font-weight: 600; font-size: 15px">Wróć do edytora</a>
+<a href="Presenter.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; background: #FBBF24; border-radius: 10px; color: #1E1B4B; text-decoration: none; font-weight: 800; font-size: 16px">▶ Rozpocznij grę</a>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":720}}'>
+class Component extends DCLogic {
+renderVals() {
+const colors = ['#4F46E5','#BE185D','#0E7490','#C2410C','#15803D','#7C3AED'];
+const names = ['Quizowe Lisy','Mądre Głowy','Pod Złotym Kuflem','Sąsiedzi z czwórki','Ekipa Kuby','Nocne Marki'];
+return { teams: names.map((name, i) => ({ n: i + 1, name, color: colors[i] })) };
+}
+}
+</script>
+</body>
+</html>

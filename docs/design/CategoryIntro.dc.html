@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Gra – intro kategorii</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: #BE185D; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 24px 48px; background: #1E1B4B">
+<span style="font-size: 20px; font-weight: 700">Świąteczny Quiz 2026</span>
+<div style="display: flex; gap: 8px" aria-label="Postęp kategorii">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="9"><span style="width: 36px; height: 8px; border-radius: 4px; background: {{c.bg}}"></span></sc-for>
+</div>
+<span style="font-size: 20px; color: #C7D2FE">Runda 1</span>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; text-align: center; padding: 48px">
+<p style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #FCE7F3">Kategoria 3 z 9</p>
+<h1 style="margin: 0; font-size: 128px; font-weight: 800; line-height: 1">Filmy świąteczne</h1>
+<p style="margin: 0; font-size: 28px; font-weight: 600; color: #1E1B4B; background: #FBBF24; padding: 8px 24px; border-radius: 999px">5 pytań</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() {
+const colors = ['#4F46E5','#0E7490','#BE185D','#C2410C','#15803D','#7C3AED','#0F766E','#A16207','#B91C1C'];
+return { cats: colors.map((col, i) => ({ bg: i < 3 ? (i === 2 ? '#FBBF24' : col) : '#3730A3' })) };
+}
+}
+</script>
+</body>
+</html>

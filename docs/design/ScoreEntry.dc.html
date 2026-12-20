@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Wpisywanie punktów – runda 1</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B;background:#F5F7FF}
+a{color:#4338CA}a:hover{color:#312E81}
+button,input{font-family:inherit}
+.t{border-collapse:separate;border-spacing:0;overflow:clip;border:1px solid #E0E7FF;border-radius:14px;background:#FFFFFF}
+.t tbody tr:last-child th,.t tbody tr:last-child td{border-bottom:none}
+.t input::-webkit-inner-spin-button{opacity:1}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #F5F7FF">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 24px; background: #1E1B4B; color: #FFFFFF">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="font-size: 18px; font-weight: 800">Świąteczny Quiz 2026</span>
+<span style="font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #DC2626">● NA ŻYWO</span>
+</div>
+<span style="font-size: 14px; color: #C7D2FE">Ekran graczy: <strong style="color: #FFFFFF">Odpowiedzi · kategorie 1–3</strong></span>
+</header>
+<main style="max-width: 1200px; margin: 0 auto; padding: 32px 24px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<p style="margin: 0; font-size: 13px; font-weight: 700; color: #15803D; text-transform: uppercase; letter-spacing: 0.08em">Po rundzie 1 z 3</p>
+<h1 style="margin: 4px 0 0; font-size: 30px; font-weight: 800">Wpisz punkty drużyn</h1>
+<p style="margin: 6px 0 0; color: #4B5563; font-size: 15px">Liczba poprawnych odpowiedzi w każdej kategorii (0–5). Gracze nie widzą tego ekranu.</p>
+</div>
+<div role="tablist" aria-label="Runda" style="display: inline-flex; border: 1px solid #C7D2FE; border-radius: 10px; overflow: hidden; background: #FFFFFF">
+<button role="tab" aria-selected="true" style="min-height: 44px; padding: 0 16px; border: none; background: #4F46E5; color: #FFFFFF; font-size: 14px; font-weight: 600">Runda 1</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; padding: 0 16px; border: none; background: #FFFFFF; color: #4B5563; font-size: 14px">Runda 2</button>
+<button role="tab" aria-selected="false" style="min-height: 44px; padding: 0 16px; border: none; background: #FFFFFF; color: #4B5563; font-size: 14px">Runda 3</button>
+</div>
+</div>
+<div style="overflow-x: auto">
+<table class="t" style="width: 100%; min-width: 760px">
+<thead><tr>
+<th scope="col" style="width: 28%; padding: 14px 16px; border-bottom: 1px solid #E0E7FF; text-align: left; font-size: 13px; font-weight: 700; color: #4B5563; border-top: 5px solid #E0E7FF">Drużyna</th>
+<th scope="col" style="width: 18%; padding: 14px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 13px; font-weight: 700; color: #1E1B4B; border-top: 5px solid #4F46E5">1. Tradycje świąteczne</th><th scope="col" style="width: 18%; padding: 14px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 13px; font-weight: 700; color: #1E1B4B; border-top: 5px solid #0E7490">2. Sporty zimowe</th><th scope="col" style="width: 18%; padding: 14px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 13px; font-weight: 700; color: #1E1B4B; border-top: 5px solid #BE185D">3. Filmy świąteczne</th>
+<th scope="col" style="width: 18%; padding: 14px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 13px; font-weight: 700; color: #3730A3; background: #EEF2FF; border-top: 5px solid #4F46E5">Suma rundy</th>
+</tr></thead>
+<tbody>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #4F46E5"></span><span style="font-size: 16px; font-weight: 700">Quizowe Lisy</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Quizowe Lisy – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="4" aria-label="Quizowe Lisy – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Quizowe Lisy – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">14<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #BE185D"></span><span style="font-size: 16px; font-weight: 700">Mądre Głowy</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Mądre Głowy – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Mądre Głowy – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Mądre Głowy – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">15<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #0E7490"></span><span style="font-size: 16px; font-weight: 700">Pod Złotym Kuflem</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="3" aria-label="Pod Złotym Kuflem – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="4" aria-label="Pod Złotym Kuflem – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="5" aria-label="Pod Złotym Kuflem – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">12<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #C2410C"></span><span style="font-size: 16px; font-weight: 700">Sąsiedzi z czwórki</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="4" aria-label="Sąsiedzi z czwórki – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="3" aria-label="Sąsiedzi z czwórki – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="4" aria-label="Sąsiedzi z czwórki – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">11<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #15803D"></span><span style="font-size: 16px; font-weight: 700">Ekipa Kuby</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="2" aria-label="Ekipa Kuby – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="4" aria-label="Ekipa Kuby – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="3" aria-label="Ekipa Kuby – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">9<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+<tr>
+<th scope="row" style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: left"><div style="display: flex; align-items: center; gap: 10px"><span style="width: 6px; height: 32px; background: #7C3AED"></span><span style="font-size: 16px; font-weight: 700">Nocne Marki</span></div></th>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="3" aria-label="Nocne Marki – Tradycje świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="2" aria-label="Nocne Marki – Sporty zimowe" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center"><div style="display: inline-flex; align-items: center; gap: 6px"><input type="number" min="0" max="5" value="" aria-label="Nocne Marki – Filmy świąteczne" style="width: 64px; height: 44px; box-sizing: border-box; text-align: center; border: 2px solid #F59E0B; background: #FFFBEB; border-radius: 10px; font-size: 18px; font-weight: 700; color: #1E1B4B"><span style="font-size: 14px; color: #4B5563">/5</span><span style="font-size: 12px; color: #92400E">uzupełnij</span></div></td>
+<td style="padding: 10px 16px; border-bottom: 1px solid #E0E7FF; text-align: center; font-size: 20px; font-weight: 800; color: #4F46E5; background: #EEF2FF">5<span style="font-size: 13px; font-weight: 500; color: #4B5563"> /15</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; background: #FFFBEB; border: 1px solid #FDE68A; padding: 14px 18px; border-radius: 0 12px 12px 0; border-left: 5px solid #F59E0B">
+<span style="font-size: 14px; color: #92400E"><strong>17 z 18</strong> pól uzupełnionych · brakuje: Nocne Marki – Filmy świąteczne</span>
+<span style="font-size: 13px; color: #92400E">Puste pole liczy się jako 0</span>
+</div>
+<div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap">
+<a href="Presenter.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 18px; border: 1px solid #C7D2FE; background: #FFFFFF; border-radius: 10px; color: #3730A3; text-decoration: none; font-weight: 600; font-size: 15px">← Wróć do odpowiedzi</a>
+<a href="Scoreboard.dc.html" style="display: inline-flex; align-items: center; min-height: 48px; padding: 0 22px; background: #15803D; border-radius: 10px; color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 16px">Zapisz i pokaż tabelę wyników →</a>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

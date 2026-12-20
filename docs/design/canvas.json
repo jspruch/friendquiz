@@ -1,0 +1,233 @@
+{
+"v": 3,
+"createdOnFiles": {
+"v": 1,
+"at": "2026-12-20T12:00:00Z"
+},
+"title": "Pub Quiz App – Wireframes",
+"launch": {
+"view": "canvas"
+},
+"pages": [],
+"boards": {
+"Main.dc.html": {
+"x": 3040,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "Admin · Lista quizów",
+"expand": "fill"
+},
+"CreateQuiz.dc.html": {
+"x": 4560,
+"y": 0,
+"w": 560,
+"h": 460,
+"title": "Admin · Nowy quiz"
+},
+"QuizEditor.dc.html": {
+"x": 5200,
+"y": 0,
+"w": 1440,
+"h": 1720,
+"title": "Admin · Edytor quizu",
+"expand": "fill"
+},
+"MobileEditor.dc.html": {
+"x": 6720,
+"y": 0,
+"w": 390,
+"h": 844,
+"title": "Admin · Edytor (telefon)"
+},
+"Lobby.dc.html": {
+"x": 0,
+"y": 2140,
+"w": 1440,
+"h": 810,
+"title": "Gra · Ekran startowy"
+},
+"CategoryIntro.dc.html": {
+"x": 1520,
+"y": 2140,
+"w": 1440,
+"h": 810,
+"title": "Gra · Intro kategorii"
+},
+"QuestionText.dc.html": {
+"x": 3040,
+"y": 2140,
+"w": 1440,
+"h": 810,
+"title": "Gra · Pytanie (tekst)"
+},
+"QuestionImage.dc.html": {
+"x": 4560,
+"y": 2140,
+"w": 1440,
+"h": 810,
+"title": "Gra · Pytanie (obraz)"
+},
+"QuestionVideo.dc.html": {
+"x": 0,
+"y": 3070,
+"w": 1440,
+"h": 810,
+"title": "Gra · Pytanie (wideo z YouTube)"
+},
+"AnswersRecap.dc.html": {
+"x": 1520,
+"y": 3070,
+"w": 1440,
+"h": 810,
+"title": "Gra · Odpowiedzi po 3 kategoriach"
+},
+"Bonus.dc.html": {
+"x": 3040,
+"y": 3070,
+"w": 1440,
+"h": 810,
+"title": "Gra · Pytanie bonusowe"
+},
+"Presenter.dc.html": {
+"x": 0,
+"y": 4240,
+"w": 1440,
+"h": 1040,
+"title": "Admin · Panel prowadzącego",
+"expand": "fill"
+},
+"Teams.dc.html": {
+"x": 0,
+"y": 5700,
+"w": 1440,
+"h": 720,
+"title": "Admin · Drużyny przed grą",
+"expand": "fill"
+},
+"ScoreEntry.dc.html": {
+"x": 1520,
+"y": 5700,
+"w": 1440,
+"h": 900,
+"title": "Admin · Wpisywanie punktów po rundzie",
+"expand": "fill"
+},
+"Scoreboard.dc.html": {
+"x": 3040,
+"y": 5700,
+"w": 1440,
+"h": 810,
+"title": "Gra · Tabela wyników (po rundzie 2)"
+},
+"FinalScores.dc.html": {
+"x": 4560,
+"y": 5700,
+"w": 1440,
+"h": 810,
+"title": "Gra · Wyniki końcowe"
+},
+"Login.dc.html": {
+"x": 0,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "Admin · Logowanie (Google)",
+"expand": "fill"
+},
+"Register.dc.html": {
+"x": 1520,
+"y": 0,
+"w": 1440,
+"h": 900,
+"title": "Admin · Pierwsze logowanie (profil)",
+"expand": "fill"
+}
+},
+"order": [
+"Login.dc.html",
+"Register.dc.html",
+"Main.dc.html",
+"CreateQuiz.dc.html",
+"QuizEditor.dc.html",
+"MobileEditor.dc.html",
+"Lobby.dc.html",
+"CategoryIntro.dc.html",
+"QuestionText.dc.html",
+"QuestionImage.dc.html",
+"QuestionVideo.dc.html",
+"AnswersRecap.dc.html",
+"Bonus.dc.html",
+"Presenter.dc.html",
+"Teams.dc.html",
+"ScoreEntry.dc.html",
+"Scoreboard.dc.html",
+"FinalScores.dc.html"
+],
+"notes": {
+"t1": {
+"x": 0,
+"y": -300,
+"text": "1 · Panel admina",
+"kind": "title1",
+"maxW": 7600
+},
+"t2": {
+"x": 0,
+"y": 1840,
+"text": "2 · Gra – ekran dla graczy (projektor / TV)",
+"kind": "title1",
+"maxW": 6000
+},
+"t3": {
+"x": 0,
+"y": 3940,
+"text": "3 · Gra – sterowanie admina (laptop)",
+"kind": "title1",
+"maxW": 1440
+},
+"n1": {
+"x": 7200,
+"y": 0,
+"w": 320,
+"text": "Przepływ: Logowanie przez Google → (tylko za 1. razem) uzupełnienie profilu → Moje quizy (tylko quizy z tego konta) → Otwórz → Edytor.\n„Graj” → Drużyny → panel prowadzącego + okno dla graczy.",
+"fill": "orange"
+},
+"n2": {
+"x": 4560,
+"y": 3070,
+"w": 360,
+"text": "Kolejność slajdów:\nStart → [Intro kategorii → P1…P5] ×3 → Odpowiedzi (15) → Punkty (admin) → Tabela wyników\n→ powtórka dla kategorii 4–6 i 7–9\n→ Pytanie bonusowe → Odpowiedź bonusowa → Wyniki końcowe.\nAdmin przełącza slajdy ręcznie.",
+"fill": "orange"
+},
+"n3": {
+"x": 1520,
+"y": 4240,
+"w": 360,
+"text": "Panel prowadzącego działa na laptopie admina; ekran dla graczy to drugie okno/karta (albo przesłane na TV), które pokazuje bieżący slajd.",
+"fill": "orange"
+},
+"t4": {
+"x": 0,
+"y": 5400,
+"text": "4 · Drużyny, punkty i wyniki",
+"kind": "title1",
+"maxW": 6000
+},
+"n4": {
+"x": 6080,
+"y": 5700,
+"w": 380,
+"text": "Punktacja:\nStart gry → wpisz drużyny.\nPo odpowiedziach do kategorii 1–3, 4–6 i 7–9 admin wpisuje punkty (0–5 za kategorię) i pokazuje tabelę wyników na ekranie graczy.\nNa koniec: wyniki końcowe z podium.",
+"fill": "green"
+},
+"n5": {
+"x": 7200,
+"y": 520,
+"w": 320,
+"text": "Auth: Supabase, tylko provider Google (OAuth). Brak haseł i rejestracji e-mailem – konto tworzy się przy pierwszym logowaniu. Na produkcji użyj oficjalnego przycisku „Sign in with Google”.",
+"fill": "blue"
+}
+},
+"designSystems": []
+}

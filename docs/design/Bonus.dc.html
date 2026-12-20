@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Gra – pytanie bonusowe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B}
+</style>
+</helmet>
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: #FBBF24; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 24px 48px; background: #1E1B4B; color: #FFFFFF">
+<span style="font-size: 20px; font-weight: 700">Świąteczny Quiz 2026</span>
+<span style="font-size: 20px; color: #FBBF24; font-weight: 600">Ostatnie pytanie</span>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 48px 120px; text-align: center">
+<div style="display: inline-flex; align-items: center; gap: 12px; padding: 12px 28px; background: #1E1B4B; color: #FBBF24; border-radius: 999px; font-size: 28px; font-weight: 800; letter-spacing: 0.14em">
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 7h7l-5.5 4.5 2 7.5-6.5-4.5-6.5 4.5 2-7.5L2 9h7z" fill="#FBBF24"></path></svg>
+PYTANIE BONUSOWE
+</div>
+<h1 style="margin: 0; font-size: 64px; font-weight: 800; line-height: 1.15">[Treść pytania bonusowego – może też mieć obraz lub wideo, tak jak zwykłe pytania]</h1>
+<p style="margin: 0; font-size: 24px; font-weight: 500; color: #422006">Wpiszcie odpowiedź na odwrocie karty.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

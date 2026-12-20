@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Gra – pytanie tekstowe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: #1E1B4B; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 24px 48px; border-bottom: 1px solid #312E81">
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="font-size: 16px; font-weight: 700; padding: 6px 14px; border-radius: 999px; background: #BE185D">Kategoria 3 / 9</span>
+<span style="font-size: 26px; font-weight: 700">Filmy świąteczne</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px">
+<span style="font-size: 22px; color: #C7D2FE">Pytanie <strong style="color: #FBBF24">3</strong> / 5</span>
+<div style="display: flex; gap: 6px"><sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><span style="width: 14px; height: 14px; border-radius: 50%; background: {{d.bg}}"></span></sc-for></div>
+</div>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 32px; padding: 64px 120px">
+<span style="font-size: 120px; font-weight: 800; color: #FBBF24; line-height: 1">3</span>
+<h1 style="margin: 0; font-size: 72px; font-weight: 700; line-height: 1.15">Jak nazywa się wieżowiec w „Szklanej pułapce”?</h1>
+</div>
+<div style="height: 10px; background: #BE185D"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() {
+return { dots: [1,2,3,4,5].map((n) => ({ bg: n < 3 ? '#A5B4FC' : n === 3 ? '#FBBF24' : '#3730A3' })) };
+}
+}
+</script>
+</body>
+</html>

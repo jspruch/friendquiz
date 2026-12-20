@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Admin – lista quizów</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#1E1B4B;background:#F5F7FF}
+a{color:#4338CA}a:hover{color:#312E81}
+button,input,select{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height: 900px; background: #F5F7FF">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; background: #FFFFFF; border-bottom: 1px solid #E0E7FF">
+<div style="display: flex; align-items: center; gap: 12px">
+<div style="width: 36px; height: 36px; border-radius: 10px; background: #4F46E5; display: flex; align-items: center; justify-content: center; color: #FBBF24; font-weight: 800; font-size: 18px">?</div>
+<span style="font-weight: 800; font-size: 18px">PubQuiz</span>
+<span style="font-size: 13px; color: #3730A3; padding: 4px 10px; background: #E0E7FF; border-radius: 999px; font-weight: 500">Panel admina</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px; font-size: 14px; color: #4B5563">
+<span>kuba@example.com</span>
+<div style="width: 32px; height: 32px; border-radius: 50%; background: #FBBF24; color: #1E1B4B; font-weight: 700; font-size: 13px; display: flex; align-items: center; justify-content: center">K</div>
+<a href="Login.dc.html" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 10px; color: #3730A3; text-decoration: none; font-size: 13px; font-weight: 500">Wyloguj</a>
+</div>
+</header>
+<main style="max-width: 1200px; margin: 0 auto; padding: 40px 32px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 800">Moje quizy</h1>
+<p style="margin: 6px 0 0; color: #4B5563; font-size: 15px">Widzisz tylko quizy utworzone na swoim koncie.</p>
+</div>
+<a href="CreateQuiz.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 20px; background: #4F46E5; color: #FFFFFF; border-radius: 10px; font-weight: 600; font-size: 15px; text-decoration: none">+ Nowy quiz</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563">Szukaj
+<input type="search" placeholder="Szukaj quizów…" style="height: 44px; padding: 0 14px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; background: #FFFFFF">
+</label>
+<label style="flex: 0 1 220px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #4B5563">Sortuj według
+<select style="height: 44px; padding: 0 12px; border: 1px solid #C7D2FE; border-radius: 10px; font-size: 15px; background: #FFFFFF"><option>Ostatnio edytowane</option><option>Nazwa</option><option>Gotowe najpierw</option></select>
+</label>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 20px">
+<sc-for list="{{quizzes}}" as="q" hint-placeholder-count="6">
+<article style="background: #FFFFFF; border: 1px solid #E0E7FF; border-top: 5px solid {{q.color}}; border-radius: 0 0 14px 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 8px">
+<span style="font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: {{q.badgeBg}}; color: {{q.badgeFg}}">{{q.status}}</span>
+</div>
+<div>
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">{{q.name}}</h2>
+<p style="margin: 4px 0 0; font-size: 13px; color: #4B5563">Edytowano {{q.edited}}</p>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<div style="flex: 1; height: 6px; background: #E0E7FF; border-radius: 3px"><div style="width: {{q.pct}}; height: 6px; background: #4F46E5; border-radius: 3px"></div></div>
+<span style="font-size: 12px; color: #4B5563">{{q.count}}/46 pytań</span>
+</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<a href="QuizEditor.dc.html" style="flex: 1; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; border: 1px solid #C7D2FE; border-radius: 10px; color: #3730A3; text-decoration: none; font-size: 14px; font-weight: 600">Otwórz</a>
+<a href="Teams.dc.html" style="flex: 1.3; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; background: #FBBF24; border-radius: 10px; color: #1E1B4B; text-decoration: none; font-size: 14px; font-weight: 700">▶ Graj</a>
+<button aria-label="Usuń quiz" style="width: 44px; height: 44px; border: 1px solid #FECACA; border-radius: 10px; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B91C1C" stroke-width="2" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"></path></svg>
+</button>
+</div>
+</article>
+</sc-for>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+const colors = ['#4F46E5','#BE185D','#0E7490','#15803D','#C2410C','#7C3AED'];
+const q = (name, author, edited, count, i) => ({ name, author, edited, count, color: colors[i],
+pct: Math.round(count / 46 * 100) + '%',
+status: count === 46 ? 'Gotowy' : 'Szkic',
+badgeBg: count === 46 ? '#DCFCE7' : '#FEF3C7',
+badgeFg: count === 46 ? '#166534' : '#92400E' });
+return { quizzes: [
+q('Świąteczny Quiz 2026', 'Kuba', '2 godz. temu', 46, 0),
+q('Wieczór Filmowy', 'Marta', 'wczoraj', 46, 1),
+q('Powrót do lat 90.', 'Tomek', '3 dni temu', 31, 2),
+q('Geografia i Flagi', 'Kuba', 'tydzień temu', 46, 3),
+q('Muzyka przez dekady', 'Ola', '2 tyg. temu', 12, 4),
+q('Sportowe ciekawostki', 'Marta', 'miesiąc temu', 46, 5)
+] };
+}
+}
+</script>
+</body>
+</html>

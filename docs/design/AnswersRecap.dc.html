@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Gra – odpowiedzi po rundzie</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#FFFFFF}
+</style>
+</helmet>
+<div style="width: 1440px; height: 810px; box-sizing: border-box; background: #1E1B4B; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; padding: 24px 48px; border-bottom: 1px solid #312E81">
+<span style="font-size: 20px; font-weight: 700">Świąteczny Quiz 2026</span>
+<span style="font-size: 20px; color: #C7D2FE">Runda 1 z 3</span>
+</div>
+<div style="flex: 1; display: flex; flex-direction: column; gap: 24px; padding: 32px 48px">
+<div style="display: flex; align-items: baseline; justify-content: space-between; gap: 16px">
+<h1 style="margin: 0; font-size: 44px; font-weight: 800">Odpowiedzi · <span style="color: #FBBF24">Kategorie 1–3</span></h1>
+<span style="font-size: 20px; color: #C7D2FE">Wymieńcie się kartami i sprawdzajcie!</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+<sc-for list="{{cols}}" as="c" hint-placeholder-count="3">
+<section style="background: #312E81; border-radius: 14px; overflow: hidden">
+<h2 style="margin: 0; padding: 14px 18px; font-size: 20px; font-weight: 700; background: {{c.color}}">{{c.n}}. {{c.name}}</h2>
+<ol style="margin: 0; padding: 0; list-style: none">
+<sc-for list="{{c.items}}" as="it" hint-placeholder-count="5">
+<li style="display: flex; gap: 12px; padding: 16px 18px; border-top: 1px solid #3730A3">
+<span style="font-size: 18px; font-weight: 800; color: #FBBF24; width: 18px; flex: none">{{it.i}}</span>
+<div style="min-width: 0">
+<div style="font-size: 16px; color: #C7D2FE; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{it.q}}</div>
+<div style="font-size: 24px; font-weight: 700">{{it.a}}</div>
+</div>
+</li>
+</sc-for>
+</ol>
+</section>
+</sc-for>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+renderVals() {
+const col = (n, name, color, rows) => ({ n, name, color, items: rows.map(([q, a], i) => ({ i: i + 1, q, a })) });
+const ph = [1,2,3,4,5].map((k) => ['Treść pytania…', '[Odpowiedź ' + k + ']']);
+return { cols: [
+col(1, 'Tradycje świąteczne', '#4F46E5', ph),
+col(2, 'Sporty zimowe', '#0E7490', ph),
+col(3, 'Filmy świąteczne', '#BE185D', [['Z jakiego filmu pochodzi ten kadr?','Kevin sam w domu'],['Jaka piosenka leci w tej scenie?','Jingle Bell Rock'],['Wieżowiec w „Szklanej pułapce”?','Nakatomi Plaza'],['Kto zagrał Grincha (2000)?','Jim Carrey'],['Treść pytania…','[Odpowiedź 5]']])
+] };
+}
+}
+</script>
+</body>
+</html>
