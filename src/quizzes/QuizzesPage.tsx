@@ -17,7 +17,7 @@ import {
 import { relativeTime } from '@/quizzes/relative-time'
 
 const fieldClass =
-  'h-11 rounded-[10px] border border-input bg-card px-3.5 text-[15px] text-foreground md:text-[15px]'
+  'h-11 rounded-[10px] border border-input bg-card text-[15px] text-foreground md:text-[15px]'
 
 export function QuizzesPage({
   userId,
@@ -142,7 +142,7 @@ export function QuizzesPage({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Szukaj quizów…"
-              className={fieldClass}
+              className={`${fieldClass} px-3.5`}
             />
           </label>
           <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1.5 text-[13px] text-muted-foreground">
