@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { useAuth, type AuthState } from '@/auth/auth-context'
+import { SignInErrorContext } from '@/auth/sign-in-error-context'
 import { createAppRouter } from '@/router'
 
 function AppRoutes({
@@ -24,17 +25,31 @@ function AppRoutes({
   return <RouterProvider router={router} context={{ auth, queryClient }} />
 }
 
-export function App({ history }: { history?: RouterHistory }) {
+export function App({
+  history,
+  signInFailed = false,
+}: {
+  history?: RouterHistory
+  signInFailed?: boolean
+}) {
   const auth = useAuth()
   const [queryClient] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   )
+  const [failed, setFailed] = useState(signInFailed)
+  const signedIn = auth.status === 'signed-in'
+  const dismiss = useCallback(() => setFailed(false), [])
+  const signInError = useMemo(() => ({ failed, dismiss }), [failed, dismiss])
+
+  if (signedIn && failed) setFailed(false)
 
   if (auth.status === 'loading') return <p>Ładowanie…</p>
 
   return (
     <QueryClientProvider client={queryClient}>
-      <AppRoutes auth={auth} queryClient={queryClient} history={history} />
+      <SignInErrorContext.Provider value={signInError}>
+        <AppRoutes auth={auth} queryClient={queryClient} history={history} />
+      </SignInErrorContext.Provider>
     </QueryClientProvider>
   )
 }

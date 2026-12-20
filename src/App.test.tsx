@@ -42,6 +42,7 @@ function renderApp(
   path: string,
   initialSession: Session | null,
   existingProfile: typeof profile | null = null,
+  signInFailed = false,
 ) {
   mocks.lookup.data = existingProfile
   let callback: Callback = () => {}
@@ -52,7 +53,10 @@ function renderApp(
   })
   render(
     <AuthProvider>
-      <App history={createMemoryHistory({ initialEntries: [path] })} />
+      <App
+        history={createMemoryHistory({ initialEntries: [path] })}
+        signInFailed={signInFailed}
+      />
     </AuthProvider>,
   )
   return (event: string, next: Session | null) =>
@@ -198,4 +202,35 @@ test('does not show the previous profile to the next account', async () => {
 test('shows login after a cancelled Google sign-in', async () => {
   renderApp('/?error=access_denied', null)
   expect(await screen.findByRole('heading', { level: 1, name: LOGIN })).toBeTruthy()
+})
+
+const FAILED = 'Nie udało się zalogować. Spróbuj ponownie.'
+
+test('explains a failed sign-in on the login page', async () => {
+  renderApp('/', null, null, true)
+  await screen.findByRole('heading', { level: 1, name: LOGIN })
+  expect((await screen.findByRole('alert')).textContent).toBe(FAILED)
+})
+
+test('shows no explanation after a cancelled sign-in', async () => {
+  renderApp('/', null, null, false)
+  await screen.findByRole('heading', { level: 1, name: LOGIN })
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('hides the explanation when the person tries again', async () => {
+  renderApp('/', null, null, true)
+  await screen.findByRole('alert')
+  await userEvent.click(screen.getByRole('button', { name: 'Zaloguj się przez Google' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('does not bring the explanation back after signing in and out', async () => {
+  const send = renderApp('/', null, profile, true)
+  await screen.findByRole('alert')
+  await send('SIGNED_IN', session)
+  await screen.findByRole('heading', { level: 1, name: QUIZZES })
+  await send('SIGNED_OUT', null)
+  await screen.findByRole('heading', { level: 1, name: LOGIN })
+  expect(screen.queryByRole('alert')).toBeNull()
 })

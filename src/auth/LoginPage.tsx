@@ -1,22 +1,21 @@
-import { useState } from 'react'
 import { AuthLayout } from '@/components/AuthLayout'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { GoogleIcon } from './GoogleIcon'
+import { useSignInError } from './sign-in-error-context'
 
 export function LoginPage() {
-  const [failed, setFailed] = useState(false)
+  const { failed, dismiss } = useSignInError()
 
   async function signIn() {
-    setFailed(false)
-    const { error } = await supabase.auth.signInWithOAuth({
+    dismiss()
+    await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
         redirectTo: window.location.origin,
         queryParams: { prompt: 'select_account' },
       },
     })
-    if (error) setFailed(true)
   }
 
   return (
