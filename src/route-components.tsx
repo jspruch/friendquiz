@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useAuth } from '@/auth/auth-context'
@@ -55,15 +56,28 @@ export function QuizzesRoute() {
 }
 
 export function Pending() {
-  return <p>Ładowanie…</p>
+  return <p role="status">Ładowanie…</p>
 }
 
 export function LoadError() {
   const router = useRouter()
+  const [retrying, setRetrying] = useState(false)
+
+  async function retry() {
+    setRetrying(true)
+    try {
+      await router.invalidate()
+    } finally {
+      setRetrying(false)
+    }
+  }
+
   return (
     <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-      <p className="m-0">Nie udało się wczytać danych.</p>
-      <Button type="button" onClick={() => router.invalidate()}>
+      <p role="alert" className="m-0">
+        Nie udało się wczytać danych.
+      </p>
+      <Button type="button" onClick={retry} disabled={retrying}>
         Spróbuj ponownie
       </Button>
     </div>

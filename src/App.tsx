@@ -4,6 +4,7 @@ import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { useAuth, type AuthState } from '@/auth/auth-context'
 import { SignInErrorContext } from '@/auth/sign-in-error-context'
 import { createAppRouter } from '@/router'
+import { Pending } from '@/route-components'
 
 function AppRoutes({
   auth,
@@ -43,7 +44,7 @@ export function App({
 
   if (signedIn && failed) setFailed(false)
 
-  if (auth.status === 'loading') return <p>Ładowanie…</p>
+  if (auth.status === 'loading') return <Pending />
 
   return (
     <QueryClientProvider client={queryClient}>

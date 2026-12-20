@@ -188,6 +188,35 @@ test('offers a retry when the profile cannot be loaded', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
 })
 
+test('announces the load error as an alert', async () => {
+  mocks.lookup.error = new Error('offline')
+  renderApp('/quizzes', session)
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Nie udało się wczytać danych.',
+  )
+})
+
+test('disables the retry button while the retry runs', async () => {
+  mocks.lookup.error = new Error('offline')
+  renderApp('/quizzes', session)
+  const retry = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Spróbuj ponownie',
+  })
+  let finish: (value: unknown) => void = () => {}
+  mocks.chain.maybeSingle.mockImplementation(
+    () => new Promise((resolve) => (finish = resolve)),
+  )
+  await userEvent.click(retry)
+  expect(
+    screen.getByRole<HTMLButtonElement>('button', {
+      name: 'Spróbuj ponownie',
+      hidden: true,
+    }).disabled,
+  ).toBe(true)
+  await act(async () => finish({ data: profile, error: null }))
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+})
+
 test('does not show the previous profile to the next account', async () => {
   const send = renderApp('/quizzes', session, profile)
   await screen.findByRole('heading', { level: 1, name: QUIZZES })
