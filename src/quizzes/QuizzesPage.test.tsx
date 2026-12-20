@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     profile: null as unknown,
   }
   const overview = vi.fn()
+  const lookup = vi.fn()
   const rpc = vi.fn()
   const deleteEq = vi.fn()
   const auth = {
@@ -29,7 +30,7 @@ const mocks = vi.hoisted(() => {
     signOut: vi.fn(),
   }
   const from = vi.fn()
-  return { state, overview, rpc, deleteEq, auth, from }
+  return { state, overview, lookup, rpc, deleteEq, auth, from }
 })
 
 vi.mock('@/lib/supabase', () => ({
@@ -97,6 +98,12 @@ beforeEach(() => {
   mocks.overview.mockImplementation(() =>
     Promise.resolve({ data: mocks.state.rows, error: mocks.state.error }),
   )
+  mocks.lookup.mockImplementation((id: string) =>
+    Promise.resolve({
+      data: (mocks.state.rows as Row[]).find((row) => row.id === id) ?? null,
+      error: mocks.state.error,
+    }),
+  )
   mocks.rpc.mockImplementation((_name: string, args: { quiz_name: string }) => {
     const created: Row = {
       id: 'new-quiz',
@@ -114,7 +121,12 @@ beforeEach(() => {
   })
   mocks.from.mockImplementation((table: string) => {
     if (table === 'quiz_overview') {
-      return { select: () => ({ order: () => mocks.overview() }) }
+      return {
+        select: () => ({
+          order: () => mocks.overview(),
+          eq: (_column: string, id: string) => ({ maybeSingle: () => mocks.lookup(id) }),
+        }),
+      }
     }
     if (table === 'quizzes') {
       return { delete: () => ({ eq: mocks.deleteEq }) }
@@ -263,17 +275,32 @@ test('goes back to the list when the quiz does not exist', async () => {
   expect(history.location.pathname).toBe('/quizzes')
 })
 
-test('does not leave the editor while the list is loading', async () => {
+test('does not leave the editor while the quiz is loading', async () => {
   let release: (value: unknown) => void = () => {}
-  mocks.overview.mockImplementation(() => new Promise((resolve) => (release = resolve)))
+  mocks.lookup.mockImplementation(() => new Promise((resolve) => (release = resolve)))
   const { history } = renderApp('/quizzes/q1/edit')
   await screen.findByRole('status')
   expect(history.location.pathname).toBe('/quizzes/q1/edit')
-  await act(async () => release({ data: [christmas], error: null }))
+  await act(async () => release({ data: christmas, error: null }))
   expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
 })
 
-test('offers a retry in the editor when the list cannot be loaded', async () => {
+test('opens the editor of a new quiz even when the list cannot be refreshed', async () => {
+  const { history } = renderApp()
+  await screen.findByText(EMPTY)
+  mocks.rpc.mockImplementation((_name: string, args: { quiz_name: string }) => {
+    mocks.state.rows = [{ ...christmas, id: 'new-quiz', name: args.quiz_name }]
+    mocks.overview.mockRejectedValue(new Error('offline'))
+    return Promise.resolve({ data: 'new-quiz', error: null })
+  })
+  await userEvent.click(screen.getByRole('button', { name: '+ Nowy quiz' }))
+  await userEvent.type(screen.getByLabelText('Nazwa quizu'), 'Nowy test')
+  await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
+  expect(history.location.pathname).toBe('/quizzes/new-quiz/edit')
+})
+
+test('offers a retry in the editor when the quiz cannot be loaded', async () => {
   mocks.state.error = new Error('offline')
   const { history } = renderApp('/quizzes/q1/edit')
   expect(await screen.findByRole('alert')).toBeTruthy()

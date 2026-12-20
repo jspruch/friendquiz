@@ -12,7 +12,7 @@ import {
   suggestedDisplayName,
 } from '@/profile/profile'
 import { QuizEditorPage } from '@/quizzes/QuizEditorPage'
-import { quizzesQuery } from '@/quizzes/quizzes'
+import { quizQuery } from '@/quizzes/quizzes'
 import { QuizzesPage } from '@/quizzes/QuizzesPage'
 
 export function OnboardingRoute() {
@@ -63,11 +63,14 @@ export function QuizEditorRoute() {
   const auth = useAuth()
   const { quizId } = useParams({ strict: false })
   const userId = auth.status === 'signed-in' ? auth.user.id : ''
-  const quizzes = useQuery({ ...quizzesQuery(userId), enabled: userId !== '' })
+  const quizzes = useQuery({
+    ...quizQuery(userId, quizId ?? ''),
+    enabled: userId !== '' && quizId !== undefined,
+  })
   if (auth.status !== 'signed-in') return null
-  const quiz = quizzes.data?.find((item) => item.id === quizId)
+  const quiz = quizzes.data
   if (quiz) return <QuizEditorPage quizName={quiz.name} />
-  if (quizzes.data && !quizzes.isFetching) return <Navigate to="/quizzes" replace />
+  if (quizzes.data === null && !quizzes.isFetching) return <Navigate to="/quizzes" replace />
   if (quizzes.isError) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
