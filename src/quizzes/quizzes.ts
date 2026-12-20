@@ -11,7 +11,9 @@ export type QuizOverview = {
 
 export type QuizSort = 'edited' | 'name' | 'finished'
 
-const columns = 'id, name, updated_at, completed_questions, is_finished'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const columns ='id, name, updated_at, completed_questions, is_finished'
 
 export function quizzesQuery(userId: string) {
   return queryOptions({
@@ -31,6 +33,7 @@ export function quizQuery(userId: string, quizId: string) {
   return queryOptions({
     queryKey: ['quizzes', userId, quizId],
     queryFn: async (): Promise<QuizOverview | null> => {
+      if (!UUID.test(quizId)) return null
       const { data, error } = await supabase
         .from('quiz_overview')
         .select(columns)

@@ -43,22 +43,25 @@ const user = { id: 'u1', email: 'kuba@example.com', user_metadata: { full_name: 
 const session = { user } as unknown as Session
 const profile = { id: 'u1', display_name: 'Kuba' }
 
+const NEW_QUIZ_ID = '44444444-4444-4444-8444-444444444444'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const christmas: Row = {
-  id: 'q1',
+  id: '11111111-1111-4111-8111-111111111111',
   name: 'Świąteczny Quiz 2026',
   updated_at: hoursAgo(2),
   completed_questions: 31,
   is_finished: false,
 }
 const movies: Row = {
-  id: 'q2',
+  id: '22222222-2222-4222-8222-222222222222',
   name: 'Wieczór Filmowy',
   updated_at: hoursAgo(30),
   completed_questions: 48,
   is_finished: true,
 }
 const geography: Row = {
-  id: 'q3',
+  id: '33333333-3333-4333-8333-333333333333',
   name: 'Geografia i Flagi',
   updated_at: hoursAgo(1),
   completed_questions: 5,
@@ -98,22 +101,31 @@ beforeEach(() => {
   mocks.overview.mockImplementation(() =>
     Promise.resolve({ data: mocks.state.rows, error: mocks.state.error }),
   )
-  mocks.lookup.mockImplementation((id: string) =>
-    Promise.resolve({
+  mocks.lookup.mockImplementation((id: string) => {
+    if (!UUID.test(id)) {
+      return Promise.resolve({
+        data: null,
+        error: {
+          code: '22P02',
+          message: `invalid input syntax for type uuid: "${id}"`,
+        },
+      })
+    }
+    return Promise.resolve({
       data: (mocks.state.rows as Row[]).find((row) => row.id === id) ?? null,
       error: mocks.state.error,
-    }),
-  )
+    })
+  })
   mocks.rpc.mockImplementation((_name: string, args: { quiz_name: string }) => {
     const created: Row = {
-      id: 'new-quiz',
+      id: NEW_QUIZ_ID,
       name: args.quiz_name,
       updated_at: new Date().toISOString(),
       completed_questions: 0,
       is_finished: false,
     }
     mocks.state.rows = [created, ...(mocks.state.rows as Row[])]
-    return Promise.resolve({ data: 'new-quiz', error: null })
+    return Promise.resolve({ data: NEW_QUIZ_ID, error: null })
   })
   mocks.deleteEq.mockImplementation((_column: string, id: string) => {
     mocks.state.rows = (mocks.state.rows as Row[]).filter((row) => row.id !== id)
@@ -209,7 +221,7 @@ test('creates a quiz and opens its editor', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
   expect(mocks.rpc).toHaveBeenCalledWith('create_quiz', { quiz_name: 'Nowy test' })
-  expect(history.location.pathname).toBe('/quizzes/new-quiz/edit')
+  expect(history.location.pathname).toBe(`/quizzes/${NEW_QUIZ_ID}/edit`)
   expect(screen.queryByRole('dialog')).toBeNull()
 })
 
@@ -222,7 +234,7 @@ test('removes only the deleted quiz from the list', async () => {
   expect(within(dialog).getByText(new RegExp(movies.name))).toBeTruthy()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Usuń quiz' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-  expect(mocks.deleteEq).toHaveBeenCalledWith('id', 'q2')
+  expect(mocks.deleteEq).toHaveBeenCalledWith('id', movies.id)
   expect(names()).toEqual([christmas.name])
 })
 
@@ -284,7 +296,7 @@ test('opens the editor from the card and returns to the list', async () => {
   const { history } = renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
   expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
-  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
 })
@@ -299,9 +311,9 @@ test('goes back to the list when the quiz does not exist', async () => {
 test('does not leave the editor while the quiz is loading', async () => {
   let release: (value: unknown) => void = () => {}
   mocks.lookup.mockImplementation(() => new Promise((resolve) => (release = resolve)))
-  const { history } = renderApp('/quizzes/q1/edit')
+  const { history } = renderApp(`/quizzes/${christmas.id}/edit`)
   await screen.findByRole('status')
-  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await act(async () => release({ data: christmas, error: null }))
   expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
 })
@@ -310,22 +322,22 @@ test('opens the editor of a new quiz even when the list cannot be refreshed', as
   const { history } = renderApp()
   await screen.findByText(EMPTY)
   mocks.rpc.mockImplementation((_name: string, args: { quiz_name: string }) => {
-    mocks.state.rows = [{ ...christmas, id: 'new-quiz', name: args.quiz_name }]
+    mocks.state.rows = [{ ...christmas, id: NEW_QUIZ_ID, name: args.quiz_name }]
     mocks.overview.mockRejectedValue(new Error('offline'))
-    return Promise.resolve({ data: 'new-quiz', error: null })
+    return Promise.resolve({ data: NEW_QUIZ_ID, error: null })
   })
   await userEvent.click(screen.getByRole('button', { name: '+ Nowy quiz' }))
   await userEvent.type(screen.getByLabelText('Nazwa quizu'), 'Nowy test')
   await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
-  expect(history.location.pathname).toBe('/quizzes/new-quiz/edit')
+  expect(history.location.pathname).toBe(`/quizzes/${NEW_QUIZ_ID}/edit`)
 })
 
 test('offers a retry in the editor when the quiz cannot be loaded', async () => {
   mocks.state.error = new Error('offline')
-  const { history } = renderApp('/quizzes/q1/edit')
+  const { history } = renderApp(`/quizzes/${christmas.id}/edit`)
   expect(await screen.findByRole('alert')).toBeTruthy()
-  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   mocks.state.error = null
   mocks.state.rows = [christmas]
   await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
