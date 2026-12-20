@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { DeleteQuizDialog } from './DeleteQuizDialog'
@@ -33,9 +33,12 @@ test('cancel does not delete', async () => {
 })
 
 test('deletes once when clicked twice quickly', async () => {
-  const user = userEvent.setup()
   const { onDelete } = setup(vi.fn().mockReturnValue(new Promise(() => {})))
-  await user.dblClick(confirm())
+  const button = confirm()
+  act(() => {
+    fireEvent.click(button)
+    fireEvent.click(button)
+  })
   expect(onDelete).toHaveBeenCalledTimes(1)
 })
 

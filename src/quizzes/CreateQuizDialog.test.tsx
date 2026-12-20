@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { expect, test, vi } from 'vitest'
@@ -83,8 +83,11 @@ test('creates once when submitted twice quickly', async () => {
   const onCreate = vi.fn().mockReturnValue(new Promise(() => {}))
   setup(onCreate)
   await user.type(field(), 'Quiz')
-  await user.dblClick(submit())
-  await user.type(field(), '{Enter}')
+  const form = field().closest('form') as HTMLFormElement
+  act(() => {
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+  })
   expect(onCreate).toHaveBeenCalledTimes(1)
 })
 

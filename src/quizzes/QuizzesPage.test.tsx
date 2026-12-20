@@ -258,6 +258,27 @@ test("does not show the previous person's quizzes", async () => {
   expect(screen.queryByText(christmas.name)).toBeNull()
 })
 
+test('clears search, sort and an open delete dialog when the account changes', async () => {
+  mocks.state.rows = [christmas, movies]
+  const { send } = renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  mocks.state.profile = { id: 'u2', display_name: 'Ola' }
+  await send('SIGNED_IN', {
+    user: { ...user, id: 'u2', email: 'ola@example.com' },
+  } as unknown as Session)
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  await userEvent.type(screen.getByLabelText('Szukaj'), 'film')
+  await userEvent.selectOptions(screen.getByLabelText('Sortuj według'), 'Nazwa')
+  await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` }))
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  mocks.state.profile = profile
+  await send('SIGNED_IN', session)
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect((screen.getByLabelText('Szukaj') as HTMLInputElement).value).toBe('')
+  expect((screen.getByLabelText('Sortuj według') as HTMLSelectElement).value).toBe('edited')
+  expect(names()).toEqual([christmas.name, movies.name])
+})
+
 test('opens the editor from the card and returns to the list', async () => {
   mocks.state.rows = [christmas]
   const { history } = renderApp()
