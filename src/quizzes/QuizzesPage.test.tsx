@@ -1,0 +1,285 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { Session } from '@supabase/supabase-js'
+import { createMemoryHistory } from '@tanstack/react-router'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { App } from '@/App'
+import { AuthProvider } from '@/auth/AuthProvider'
+
+type Row = {
+  id: string
+  name: string
+  updated_at: string
+  completed_questions: number
+  is_finished: boolean
+}
+
+const mocks = vi.hoisted(() => {
+  const state = {
+    rows: [] as unknown[],
+    error: null as unknown,
+    profile: null as unknown,
+  }
+  const overview = vi.fn()
+  const rpc = vi.fn()
+  const deleteEq = vi.fn()
+  const auth = {
+    onAuthStateChange: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    signOut: vi.fn(),
+  }
+  const from = vi.fn()
+  return { state, overview, rpc, deleteEq, auth, from }
+})
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: { auth: mocks.auth, from: mocks.from, rpc: mocks.rpc },
+}))
+
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+
+const user = { id: 'u1', email: 'kuba@example.com', user_metadata: { full_name: 'Jakub K' } }
+const session = { user } as unknown as Session
+const profile = { id: 'u1', display_name: 'Kuba' }
+
+const christmas: Row = {
+  id: 'q1',
+  name: 'Świąteczny Quiz 2026',
+  updated_at: hoursAgo(2),
+  completed_questions: 31,
+  is_finished: false,
+}
+const movies: Row = {
+  id: 'q2',
+  name: 'Wieczór Filmowy',
+  updated_at: hoursAgo(30),
+  completed_questions: 48,
+  is_finished: true,
+}
+const geography: Row = {
+  id: 'q3',
+  name: 'Geografia i Flagi',
+  updated_at: hoursAgo(1),
+  completed_questions: 5,
+  is_finished: false,
+}
+
+type Callback = (event: string, session: Session | null) => void
+
+function renderApp(path = '/quizzes') {
+  let callback: Callback = () => {}
+  mocks.auth.onAuthStateChange.mockImplementation((cb: Callback) => {
+    callback = cb
+    cb('INITIAL_SESSION', session)
+    return { data: { subscription: { unsubscribe: vi.fn() } } }
+  })
+  const history = createMemoryHistory({ initialEntries: [path] })
+  render(
+    <AuthProvider>
+      <App history={history} />
+    </AuthProvider>,
+  )
+  return {
+    history,
+    send: (event: string, next: Session | null) =>
+      act(async () => {
+        callback(event, next)
+      }),
+  }
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  window.scrollTo = vi.fn()
+  mocks.state.rows = []
+  mocks.state.error = null
+  mocks.state.profile = profile
+  mocks.overview.mockImplementation(() =>
+    Promise.resolve({ data: mocks.state.rows, error: mocks.state.error }),
+  )
+  mocks.rpc.mockImplementation((_name: string, args: { quiz_name: string }) => {
+    const created: Row = {
+      id: 'new-quiz',
+      name: args.quiz_name,
+      updated_at: new Date().toISOString(),
+      completed_questions: 0,
+      is_finished: false,
+    }
+    mocks.state.rows = [created, ...(mocks.state.rows as Row[])]
+    return Promise.resolve({ data: 'new-quiz', error: null })
+  })
+  mocks.deleteEq.mockImplementation((_column: string, id: string) => {
+    mocks.state.rows = (mocks.state.rows as Row[]).filter((row) => row.id !== id)
+    return Promise.resolve({ error: null })
+  })
+  mocks.from.mockImplementation((table: string) => {
+    if (table === 'quiz_overview') {
+      return { select: () => ({ order: () => mocks.overview() }) }
+    }
+    if (table === 'quizzes') {
+      return { delete: () => ({ eq: mocks.deleteEq }) }
+    }
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      maybeSingle: () => Promise.resolve({ data: mocks.state.profile, error: null }),
+    }
+    return chain
+  })
+  mocks.auth.signOut.mockResolvedValue({ error: null })
+})
+
+const names = () =>
+  screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+
+const EMPTY = 'Nie masz jeszcze żadnych quizów. Utwórz pierwszy!'
+
+test("shows the person's quizzes with their progress", async () => {
+  mocks.state.rows = [christmas, movies]
+  renderApp()
+  expect(await screen.findByRole('heading', { level: 2, name: christmas.name })).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 2, name: movies.name })).toBeTruthy()
+  expect(screen.getByText('31/48 pytań')).toBeTruthy()
+  expect(screen.getByText('48/48 pytań')).toBeTruthy()
+  expect(screen.getByText('Edytowano 2 godz. temu')).toBeTruthy()
+})
+
+test('invites to create the first quiz', async () => {
+  renderApp()
+  expect(await screen.findByText(EMPTY)).toBeTruthy()
+})
+
+test('offers a retry when the quizzes cannot be loaded', async () => {
+  mocks.state.error = new Error('offline')
+  renderApp()
+  expect((await screen.findByRole('alert')).textContent).toContain('Nie udało się wczytać')
+  expect(screen.queryByText(EMPTY)).toBeNull()
+  mocks.state.error = null
+  mocks.state.rows = [christmas]
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(await screen.findByRole('heading', { level: 2, name: christmas.name })).toBeTruthy()
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('narrows the list while searching', async () => {
+  mocks.state.rows = [christmas, movies, geography]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  await userEvent.type(screen.getByLabelText('Szukaj'), 'film')
+  expect(names()).toEqual([movies.name])
+})
+
+test('says so when no quiz matches the search', async () => {
+  mocks.state.rows = [christmas]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: christmas.name })
+  await userEvent.type(screen.getByLabelText('Szukaj'), 'xyz')
+  expect(screen.getByText('Brak quizów pasujących do wyszukiwania.')).toBeTruthy()
+  expect(screen.queryByText(EMPTY)).toBeNull()
+})
+
+test('changes the order by name and finished first', async () => {
+  mocks.state.rows = [christmas, movies, geography]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  expect(names()).toEqual([geography.name, christmas.name, movies.name])
+  await userEvent.selectOptions(screen.getByLabelText('Sortuj według'), 'Nazwa')
+  expect(names()).toEqual([geography.name, movies.name, christmas.name].sort((a, b) => a.localeCompare(b, 'pl')))
+  await userEvent.selectOptions(screen.getByLabelText('Sortuj według'), 'Gotowe najpierw')
+  expect(names()[0]).toBe(movies.name)
+})
+
+test('creates a quiz and opens its editor', async () => {
+  const { history } = renderApp()
+  await screen.findByText(EMPTY)
+  await userEvent.click(screen.getByRole('button', { name: '+ Nowy quiz' }))
+  await userEvent.type(screen.getByLabelText('Nazwa quizu'), '  Nowy test  ')
+  await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
+  expect(mocks.rpc).toHaveBeenCalledWith('create_quiz', { quiz_name: 'Nowy test' })
+  expect(history.location.pathname).toBe('/quizzes/new-quiz/edit')
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('removes only the deleted quiz from the list', async () => {
+  mocks.state.rows = [christmas, movies]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` }))
+  const dialog = screen.getByRole('alertdialog')
+  expect(within(dialog).getByText(new RegExp(movies.name))).toBeTruthy()
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Usuń quiz' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(mocks.deleteEq).toHaveBeenCalledWith('id', 'q2')
+  expect(names()).toEqual([christmas.name])
+})
+
+test('keeps the quiz and the dialog when deleting fails', async () => {
+  mocks.state.rows = [christmas]
+  mocks.deleteEq.mockResolvedValue({ error: new Error('boom') })
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: christmas.name })
+  await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${christmas.name}”` }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Usuń quiz' }),
+  )
+  expect(await screen.findByText('Nie udało się usunąć quizu. Spróbuj ponownie.')).toBeTruthy()
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+})
+
+test("does not show the previous person's quizzes", async () => {
+  mocks.state.rows = [christmas]
+  const { send } = renderApp()
+  await screen.findByRole('heading', { level: 2, name: christmas.name })
+  await send('SIGNED_OUT', null)
+  await screen.findByRole('heading', { level: 1, name: 'Zaloguj się' })
+  mocks.state.profile = { id: 'u2', display_name: 'Ola' }
+  let release: (value: unknown) => void = () => {}
+  mocks.overview.mockImplementation(() => new Promise((resolve) => (release = resolve)))
+  await send('SIGNED_IN', {
+    user: { ...user, id: 'u2', email: 'ola@example.com' },
+  } as unknown as Session)
+  await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })
+  expect(screen.queryByText(christmas.name)).toBeNull()
+  await act(async () => release({ data: [movies], error: null }))
+  expect(await screen.findByRole('heading', { level: 2, name: movies.name })).toBeTruthy()
+  expect(screen.queryByText(christmas.name)).toBeNull()
+})
+
+test('opens the editor from the card and returns to the list', async () => {
+  mocks.state.rows = [christmas]
+  const { history } = renderApp()
+  await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
+  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+})
+
+test('goes back to the list when the quiz does not exist', async () => {
+  mocks.state.rows = [christmas]
+  const { history } = renderApp('/quizzes/unknown/edit')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(history.location.pathname).toBe('/quizzes')
+})
+
+test('does not leave the editor while the list is loading', async () => {
+  let release: (value: unknown) => void = () => {}
+  mocks.overview.mockImplementation(() => new Promise((resolve) => (release = resolve)))
+  const { history } = renderApp('/quizzes/q1/edit')
+  await screen.findByRole('status')
+  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  await act(async () => release({ data: [christmas], error: null }))
+  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+})
+
+test('offers a retry in the editor when the list cannot be loaded', async () => {
+  mocks.state.error = new Error('offline')
+  const { history } = renderApp('/quizzes/q1/edit')
+  expect(await screen.findByRole('alert')).toBeTruthy()
+  expect(history.location.pathname).toBe('/quizzes/q1/edit')
+  mocks.state.error = null
+  mocks.state.rows = [christmas]
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+})

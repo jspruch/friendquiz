@@ -6,7 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Friendquiz is a pub-quiz style web app for hosting quizzes for friends. It is a client-only React SPA (Vite, TypeScript, TanStack Router, TanStack Query, Tailwind, shadcn/ui) that talks directly to Supabase. There is no backend of our own.
 
-Current state: Google sign-in (PKCE), first-login onboarding (display name stored in `profiles`) and an empty "Moje quizy" page at `/quizzes`. All UI copy is Polish. There is no quiz logic yet.
+Current state: Google sign-in (PKCE), first-login onboarding (display name stored in `profiles`) and the quiz list at `/quizzes`: a person sees their own quizzes and can search, sort, create and delete them. `/quizzes/$quizId/edit` shows only a bar with the quiz name; the editor is build step 3. All UI copy is Polish.
+
+**Quiz data.** Tables `quizzes`, `categories` and `questions`, the view `quiz_overview` (each quiz with its progress and whether it is finished) and the function `create_quiz(quiz_name)`, which creates a quiz with its 9 categories and 48 questions. The browser can't insert or delete categories or questions, only fill them in. The list reads `quiz_overview` through TanStack Query (`src/quizzes/quizzes.ts`); the editor route finds its quiz in that same list and goes back to `/quizzes` only once the list has loaded without it. Row level security keeps each admin to their own quizzes.
 
 ## Spec and designs
 

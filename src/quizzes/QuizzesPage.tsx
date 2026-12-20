@@ -1,25 +1,171 @@
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { AppHeader } from '@/components/AppHeader'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { CreateQuizDialog } from '@/quizzes/CreateQuizDialog'
+import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
+import { QuizCard } from '@/quizzes/QuizCard'
+import {
+  createQuiz,
+  deleteQuiz,
+  quizzesQuery,
+  visibleQuizzes,
+  type QuizSort,
+} from '@/quizzes/quizzes'
+import { relativeTime } from '@/quizzes/relative-time'
+
+const fieldClass =
+  'h-11 rounded-[10px] border border-input bg-card px-3.5 text-[15px] text-foreground md:text-[15px]'
 
 export function QuizzesPage({
+  userId,
   displayName,
   email,
   onSignOut,
 }: {
+  userId: string
   displayName: string
   email: string
   onSignOut: () => Promise<void>
 }) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const quizzes = useQuery(quizzesQuery(userId))
+  const [search, setSearch] = useState('')
+  const [sort, setSort] = useState<QuizSort>('edited')
+  const [creating, setCreating] = useState(false)
+  const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null)
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: quizzesQuery(userId).queryKey })
+
+  async function create(name: string) {
+    const id = await createQuiz(name)
+    await refresh()
+    await navigate({ to: '/quizzes/$quizId/edit', params: { quizId: id } })
+  }
+
+  async function remove() {
+    if (!toDelete) return
+    await deleteQuiz(toDelete.id)
+    await refresh()
+    setToDelete(null)
+  }
+
+  const all = quizzes.data
+  const shown = all ? visibleQuizzes([...all], search, sort) : []
+  const now = new Date(quizzes.dataUpdatedAt)
+
+  let content
+  if (!all && quizzes.isError) {
+    content = (
+      <div className="flex flex-col items-start gap-3">
+        <p role="alert" className="m-0 text-[15px] text-destructive">
+          Nie udało się wczytać quizów.
+        </p>
+        <Button
+          type="button"
+          onClick={() => void quizzes.refetch()}
+          disabled={quizzes.isFetching}
+          className="h-auto min-h-11 rounded-[10px] px-5 text-[15px] font-semibold"
+        >
+          Spróbuj ponownie
+        </Button>
+      </div>
+    )
+  } else if (!all) {
+    content = (
+      <p role="status" className="m-0 text-[15px] text-muted-foreground">
+        Ładowanie…
+      </p>
+    )
+  } else if (all.length === 0) {
+    content = (
+      <p className="m-0 text-[15px] text-muted-foreground">
+        Nie masz jeszcze żadnych quizów. Utwórz pierwszy!
+      </p>
+    )
+  } else if (shown.length === 0) {
+    content = (
+      <p className="m-0 text-[15px] text-muted-foreground">
+        Brak quizów pasujących do wyszukiwania.
+      </p>
+    )
+  } else {
+    content = (
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-5">
+        {shown.map((quiz) => (
+          <QuizCard
+            key={quiz.id}
+            id={quiz.id}
+            name={quiz.name}
+            editedLabel={relativeTime(quiz.updated_at, now)}
+            completedQuestions={quiz.completed_questions}
+            isFinished={quiz.is_finished}
+            openLink={
+              <Link to="/quizzes/$quizId/edit" params={{ quizId: quiz.id }}>
+                Otwórz
+              </Link>
+            }
+            onDelete={() => setToDelete({ id: quiz.id, name: quiz.name })}
+          />
+        ))}
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <AppHeader displayName={displayName} email={email} onSignOut={onSignOut} />
       <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10">
-        <div>
-          <h1 className="m-0 text-[32px] font-extrabold">Moje quizy</h1>
-          <p className="mt-1.5 mb-0 text-[15px] text-muted-foreground">
-            Widzisz tylko quizy utworzone na swoim koncie.
-          </p>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="m-0 text-[32px] font-extrabold">Moje quizy</h1>
+            <p className="mt-1.5 mb-0 text-[15px] text-muted-foreground">
+              Widzisz tylko quizy utworzone na swoim koncie.
+            </p>
+          </div>
+          <Button
+            type="button"
+            onClick={() => setCreating(true)}
+            className="h-auto min-h-11 gap-2 rounded-[10px] px-5 text-[15px] font-semibold"
+          >
+            + Nowy quiz
+          </Button>
         </div>
+        <div className="flex flex-wrap gap-3">
+          <label className="flex min-w-0 flex-[1_1_320px] flex-col gap-1.5 text-[13px] text-muted-foreground">
+            Szukaj
+            <Input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Szukaj quizów…"
+              className={fieldClass}
+            />
+          </label>
+          <label className="flex min-w-0 flex-[0_1_220px] flex-col gap-1.5 text-[13px] text-muted-foreground">
+            Sortuj według
+            <select
+              value={sort}
+              onChange={(event) => setSort(event.target.value as QuizSort)}
+              className={`${fieldClass} px-3`}
+            >
+              <option value="edited">Ostatnio edytowane</option>
+              <option value="name">Nazwa</option>
+              <option value="finished">Gotowe najpierw</option>
+            </select>
+          </label>
+        </div>
+        {content}
       </main>
+      <CreateQuizDialog open={creating} onOpenChange={setCreating} onCreate={create} />
+      <DeleteQuizDialog
+        quizName={toDelete?.name ?? null}
+        onCancel={() => setToDelete(null)}
+        onDelete={remove}
+      />
     </div>
   )
 }

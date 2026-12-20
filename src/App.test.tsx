@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
     maybeSingle: vi.fn(),
     upsert,
     single: vi.fn(),
+    order: vi.fn(),
   }
   const auth = {
     onAuthStateChange: vi.fn(),
@@ -74,6 +75,7 @@ beforeEach(() => {
   mocks.chain.select.mockReturnValue(mocks.chain)
   mocks.chain.eq.mockReturnValue(mocks.chain)
   mocks.chain.upsert.mockReturnValue(mocks.chain)
+  mocks.chain.order.mockResolvedValue({ data: [], error: null })
   mocks.chain.maybeSingle.mockImplementation(() =>
     Promise.resolve({ data: mocks.lookup.data, error: mocks.lookup.error }),
   )
