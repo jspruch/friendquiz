@@ -30,35 +30,38 @@ values (
   'quiz-media', 'quiz-media', false, 10485760,
   array['image/jpeg', 'image/png', 'image/gif', 'image/webp']
 )
-on conflict (id) do nothing;
+on conflict (id) do update set
+  public = excluded.public,
+  file_size_limit = excluded.file_size_limit,
+  allowed_mime_types = excluded.allowed_mime_types;
 
 create policy "Users read images of their own quizzes" on storage.objects
   for select to authenticated using (
     objects.bucket_id = 'quiz-media'
+    and split_part(objects.name, '/', 1) = (select auth.uid())::text
+    and objects.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp)$'
     and exists (
       select 1
       from public.questions qu
       join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and objects.name ~ (
-          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
-          || '\.(jpg|jpeg|png|gif|webp)$'
-        )
+        and q.id::text = split_part(objects.name, '/', 2)
+        and qu.id::text = split_part(split_part(objects.name, '/', 3), '.', 1)
     )
   );
 
 create policy "Users upload images to their own quizzes" on storage.objects
   for insert to authenticated with check (
     objects.bucket_id = 'quiz-media'
+    and split_part(objects.name, '/', 1) = (select auth.uid())::text
+    and objects.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp)$'
     and exists (
       select 1
       from public.questions qu
       join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and objects.name ~ (
-          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
-          || '\.(jpg|jpeg|png|gif|webp)$'
-        )
+        and q.id::text = split_part(objects.name, '/', 2)
+        and qu.id::text = split_part(split_part(objects.name, '/', 3), '.', 1)
     )
   );
 
@@ -66,42 +69,42 @@ create policy "Users replace images of their own quizzes" on storage.objects
   for update to authenticated
   using (
     objects.bucket_id = 'quiz-media'
+    and split_part(objects.name, '/', 1) = (select auth.uid())::text
+    and objects.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp)$'
     and exists (
       select 1
       from public.questions qu
       join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and objects.name ~ (
-          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
-          || '\.(jpg|jpeg|png|gif|webp)$'
-        )
+        and q.id::text = split_part(objects.name, '/', 2)
+        and qu.id::text = split_part(split_part(objects.name, '/', 3), '.', 1)
     )
   )
   with check (
     objects.bucket_id = 'quiz-media'
+    and split_part(objects.name, '/', 1) = (select auth.uid())::text
+    and objects.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp)$'
     and exists (
       select 1
       from public.questions qu
       join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and objects.name ~ (
-          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
-          || '\.(jpg|jpeg|png|gif|webp)$'
-        )
+        and q.id::text = split_part(objects.name, '/', 2)
+        and qu.id::text = split_part(split_part(objects.name, '/', 3), '.', 1)
     )
   );
 
 create policy "Users delete images of their own quizzes" on storage.objects
   for delete to authenticated using (
     objects.bucket_id = 'quiz-media'
+    and split_part(objects.name, '/', 1) = (select auth.uid())::text
+    and objects.name ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|jpeg|png|gif|webp)$'
     and exists (
       select 1
       from public.questions qu
       join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and objects.name ~ (
-          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
-          || '\.(jpg|jpeg|png|gif|webp)$'
-        )
+        and q.id::text = split_part(objects.name, '/', 2)
+        and qu.id::text = split_part(split_part(objects.name, '/', 3), '.', 1)
     )
   );
