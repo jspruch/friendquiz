@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session } from '@supabase/supabase-js'
 import { createMemoryHistory } from '@tanstack/react-router'
-import { beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '@/App'
 import { AuthProvider } from '@/auth/AuthProvider'
 
@@ -37,7 +37,8 @@ vi.mock('@/lib/supabase', () => ({
   supabase: { auth: mocks.auth, from: mocks.from, rpc: mocks.rpc },
 }))
 
-const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+const NOW = new Date('2026-12-20T12:00:00Z')
+const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * 3_600_000).toISOString()
 
 const user = { id: 'u1', email: 'kuba@example.com', user_metadata: { full_name: 'Jakub K' } }
 const session = { user } as unknown as Session
@@ -92,7 +93,13 @@ function renderApp(path = '/quizzes') {
   }
 }
 
+afterEach(() => {
+  vi.useRealTimers()
+})
+
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(NOW)
   vi.resetAllMocks()
   window.scrollTo = vi.fn()
   mocks.state.rows = []
