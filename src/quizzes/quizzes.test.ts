@@ -11,11 +11,18 @@ const mocks = vi.hoisted(() => {
   }
   const from = vi.fn()
   const rpc = vi.fn()
-  return { result, chain, from, rpc }
+  const list = vi.fn()
+  const remove = vi.fn()
+  const storageFrom = vi.fn()
+  return { result, chain, from, rpc, list, remove, storageFrom }
 })
 
 vi.mock('@/lib/supabase', () => ({
-  supabase: { from: mocks.from, rpc: mocks.rpc },
+  supabase: {
+    from: mocks.from,
+    rpc: mocks.rpc,
+    storage: { from: mocks.storageFrom },
+  },
 }))
 
 import {
@@ -52,6 +59,9 @@ beforeEach(() => {
     Object.assign(settle(), { maybeSingle: mocks.chain.maybeSingle }),
   )
   mocks.rpc.mockImplementation(settle)
+  mocks.list.mockResolvedValue({ data: [], error: null })
+  mocks.remove.mockResolvedValue({ data: [], error: null })
+  mocks.storageFrom.mockReturnValue({ list: mocks.list, remove: mocks.remove })
 })
 
 describe('quizzesQuery', () => {
@@ -123,15 +133,52 @@ describe('createQuiz', () => {
 
 describe('deleteQuiz', () => {
   test('deletes only the given quiz', async () => {
-    await deleteQuiz('q1')
+    await deleteQuiz('u1', 'q1')
     expect(mocks.from).toHaveBeenCalledWith('quizzes')
     expect(mocks.chain.delete).toHaveBeenCalled()
     expect(mocks.chain.eq).toHaveBeenCalledWith('id', 'q1')
   })
 
+  test('deletes a quiz together with its images', async () => {
+    mocks.list.mockResolvedValue({ data: [{ name: 'a.png' }, { name: 'b.jpg' }], error: null })
+    await deleteQuiz('u1', 'q1')
+    expect(mocks.storageFrom).toHaveBeenCalledWith('quiz-media')
+    expect(mocks.list).toHaveBeenCalledWith('u1/q1', { limit: 1000 })
+    expect(mocks.remove).toHaveBeenCalledWith(['u1/q1/a.png', 'u1/q1/b.jpg'])
+    expect(mocks.chain.delete).toHaveBeenCalled()
+    expect(mocks.remove.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.chain.delete.mock.invocationCallOrder[0],
+    )
+  })
+
+  test('does not ask storage to remove anything for a quiz without images', async () => {
+    await deleteQuiz('u1', 'q1')
+    expect(mocks.remove).not.toHaveBeenCalled()
+    expect(mocks.chain.delete).toHaveBeenCalled()
+  })
+
+  test('still deletes the quiz when removing its images fails', async () => {
+    mocks.list.mockResolvedValue({ data: [{ name: 'a.png' }], error: null })
+    mocks.remove.mockResolvedValue({ data: null, error: new Error('storage down') })
+    await deleteQuiz('u1', 'q1')
+    expect(mocks.chain.delete).toHaveBeenCalled()
+  })
+
+  test('still deletes the quiz when listing its images fails', async () => {
+    mocks.list.mockResolvedValue({ data: null, error: new Error('storage down') })
+    await deleteQuiz('u1', 'q1')
+    expect(mocks.chain.delete).toHaveBeenCalled()
+  })
+
+  test('still deletes the quiz when storage throws', async () => {
+    mocks.list.mockRejectedValue(new Error('network'))
+    await deleteQuiz('u1', 'q1')
+    expect(mocks.chain.delete).toHaveBeenCalled()
+  })
+
   test('fails when the quiz cannot be deleted', async () => {
     mocks.result.error = new Error('denied')
-    await expect(deleteQuiz('q1')).rejects.toBeTruthy()
+    await expect(deleteQuiz('u1', 'q1')).rejects.toBeTruthy()
   })
 })
 

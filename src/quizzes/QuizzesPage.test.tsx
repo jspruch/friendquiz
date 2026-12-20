@@ -24,17 +24,23 @@ const mocks = vi.hoisted(() => {
   const lookup = vi.fn()
   const rpc = vi.fn()
   const deleteEq = vi.fn()
+  const listImages = vi.fn()
   const auth = {
     onAuthStateChange: vi.fn(),
     signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
   }
   const from = vi.fn()
-  return { state, overview, lookup, rpc, deleteEq, auth, from }
+  return { state, overview, lookup, rpc, deleteEq, listImages, auth, from }
 })
 
 vi.mock('@/lib/supabase', () => ({
-  supabase: { auth: mocks.auth, from: mocks.from, rpc: mocks.rpc },
+  supabase: {
+    auth: mocks.auth,
+    from: mocks.from,
+    rpc: mocks.rpc,
+    storage: { from: () => ({ list: mocks.listImages, remove: vi.fn() }) },
+  },
 }))
 
 const NOW = new Date('2026-12-20T12:00:00Z')
@@ -134,6 +140,7 @@ beforeEach(() => {
     mocks.state.rows = [created, ...(mocks.state.rows as Row[])]
     return Promise.resolve({ data: NEW_QUIZ_ID, error: null })
   })
+  mocks.listImages.mockResolvedValue({ data: [], error: null })
   mocks.deleteEq.mockImplementation((_column: string, id: string) => {
     mocks.state.rows = (mocks.state.rows as Row[]).filter((row) => row.id !== id)
     return Promise.resolve({ error: null })
@@ -241,6 +248,7 @@ test('removes only the deleted quiz from the list', async () => {
   expect(within(dialog).getByText(new RegExp(movies.name))).toBeTruthy()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Usuń quiz' }))
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(mocks.listImages).toHaveBeenCalledWith(`${user.id}/${movies.id}`, { limit: 1000 })
   expect(mocks.deleteEq).toHaveBeenCalledWith('id', movies.id)
   expect(names()).toEqual([christmas.name])
 })

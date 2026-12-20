@@ -11,7 +11,7 @@ export type QuizOverview = {
 
 export type QuizSort = 'edited' | 'name' | 'finished'
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+export const UUID =/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const columns ='id, name, updated_at, completed_questions, is_finished'
 
@@ -53,9 +53,22 @@ export async function createQuiz(name: string): Promise<string> {
   return data as string
 }
 
-export async function deleteQuiz(quizId: string): Promise<void> {
+export async function deleteQuiz(ownerId: string, quizId: string): Promise<void> {
+  await removeQuizImages(ownerId, quizId)
   const { error } = await supabase.from('quizzes').delete().eq('id', quizId)
   if (error) throw error
+}
+
+async function removeQuizImages(ownerId: string, quizId: string): Promise<void> {
+  try {
+    const folder = `${ownerId}/${quizId}`
+    const bucket = supabase.storage.from('quiz-media')
+    const { data, error } = await bucket.list(folder, { limit: 1000 })
+    if (error || !data || data.length === 0) return
+    await bucket.remove(data.map((file) => `${folder}/${file.name}`))
+  } catch {
+    return
+  }
 }
 
 function newestFirst(a: QuizOverview, b: QuizOverview) {

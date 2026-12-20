@@ -59,7 +59,7 @@ export function QuizzesPage({
 
   async function remove() {
     if (!toDelete) return
-    await deleteQuiz(toDelete.id)
+    await deleteQuiz(userId, toDelete.id)
     queryClient.removeQueries({ queryKey: quizQuery(userId, toDelete.id).queryKey })
     await refresh()
     setToDelete(null)
