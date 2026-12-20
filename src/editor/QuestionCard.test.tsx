@@ -1,0 +1,193 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { QuestionCard } from './QuestionCard'
+import { makeQuestion } from './test-helpers'
+import type { Question, QuestionPatch } from './types'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
+
+type Props = {
+  question?: Question
+  canMoveUp?: boolean
+  canMoveDown?: boolean
+  onChange?: (patch: QuestionPatch) => Promise<void>
+  media?: ReactNode
+}
+
+function setup(props: Props = {}) {
+  const onChange = props.onChange ?? vi.fn().mockResolvedValue(undefined)
+  const onMove = vi.fn()
+  const onClear = vi.fn()
+  const element = (question: Question) => (
+    <QuestionCard
+      question={question}
+      number={1}
+      canMoveUp={props.canMoveUp ?? true}
+      canMoveDown={props.canMoveDown ?? true}
+      onChange={onChange}
+      onMove={onMove}
+      onClear={onClear}
+      media={props.media}
+    />
+  )
+  const view = render(element(props.question ?? makeQuestion()))
+  return { onChange, onMove, onClear, rerenderWith: (question: Question) => view.rerender(element(question)), ...view }
+}
+
+const text = () => screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
+const answer = () => screen.getByLabelText('Poprawna odpowiedź') as HTMLInputElement
+
+test('shows the question and the answer', () => {
+  setup()
+  expect(screen.getByRole('heading', { name: 'Pytanie 1' })).toBeTruthy()
+  expect(text().value).toBe('Z jakiego filmu pochodzi ten kadr?')
+  expect(answer().value).toBe('Kevin sam w domu')
+})
+
+test('saves only the question text, once, after the person stops typing', async () => {
+  const { onChange } = setup()
+  fireEvent.change(text(), { target: { value: 'Nowe' } })
+  fireEvent.change(text(), { target: { value: 'Nowe pytanie?' } })
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ text: 'Nowe pytanie?' })
+})
+
+test('saves only the answer when the answer changes', async () => {
+  const { onChange } = setup()
+  fireEvent.change(answer(), { target: { value: 'Szklana pułapka' } })
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ answer: 'Szklana pułapka' })
+})
+
+test('saves right away when a field loses focus', async () => {
+  const { onChange } = setup()
+  fireEvent.change(answer(), { target: { value: 'X' } })
+  await act(async () => {
+    fireEvent.blur(answer())
+  })
+  expect(onChange).toHaveBeenCalledWith({ answer: 'X' })
+})
+
+test('saves text made of only spaces as empty', async () => {
+  const { onChange } = setup()
+  fireEvent.change(text(), { target: { value: ' \n  ' } })
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  expect(onChange).toHaveBeenCalledWith({ text: '' })
+})
+
+test('saves typed text when the card closes', async () => {
+  const { onChange, unmount } = setup()
+  fireEvent.change(text(), { target: { value: 'Ostatnie litery' } })
+  unmount()
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ text: 'Ostatnie litery' })
+})
+
+test('keeps the typed text when saving fails', async () => {
+  const { onChange } = setup({ onChange: vi.fn().mockRejectedValue(new Error('boom')) })
+  fireEvent.change(text(), { target: { value: 'Zostaje' } })
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(text().value).toBe('Zostaje')
+})
+
+test('limits the text to 500 characters and the answer to 200', () => {
+  setup()
+  expect(text().maxLength).toBe(500)
+  expect(answer().maxLength).toBe(200)
+})
+
+test('shows cleared content after the question is cleared elsewhere', () => {
+  const { rerenderWith } = setup()
+  rerenderWith(makeQuestion({ text: '', answer: '', media_type: 'none' }))
+  expect(text().value).toBe('')
+  expect(answer().value).toBe('')
+})
+
+test('keeps typed text when an older value arrives from the server', () => {
+  const { rerenderWith } = setup()
+  fireEvent.change(text(), { target: { value: 'Piszę dalej' } })
+  rerenderWith(makeQuestion({ text: 'Starsza wersja' }))
+  expect(text().value).toBe('Piszę dalej')
+})
+
+test('disables moving up at the top', () => {
+  setup({ canMoveUp: false })
+  expect((screen.getByRole('button', { name: 'Przesuń w górę' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: 'Przesuń w dół' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('disables moving down at the bottom', () => {
+  setup({ canMoveDown: false })
+  expect((screen.getByRole('button', { name: 'Przesuń w dół' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((screen.getByRole('button', { name: 'Przesuń w górę' }) as HTMLButtonElement).disabled).toBe(false)
+})
+
+test('moves the question up and down', () => {
+  const { onMove } = setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Przesuń w górę' }))
+  expect(onMove).toHaveBeenLastCalledWith('up')
+  fireEvent.click(screen.getByRole('button', { name: 'Przesuń w dół' }))
+  expect(onMove).toHaveBeenLastCalledWith('down')
+})
+
+test('asks to clear the question', () => {
+  const { onClear } = setup()
+  fireEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  expect(onClear).toHaveBeenCalledTimes(1)
+})
+
+test('shows which media type is selected', () => {
+  setup({ question: makeQuestion({ media_type: 'image' }) })
+  const group = screen.getByRole('radiogroup', { name: 'Rodzaj multimediów' })
+  expect(group).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Obraz' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.getByRole('radio', { name: 'Brak' }).getAttribute('aria-checked')).toBe('false')
+  expect(screen.getByRole('radio', { name: 'YouTube' }).getAttribute('aria-checked')).toBe('false')
+})
+
+test('saves the media type when another one is chosen', async () => {
+  const { onChange } = setup()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'YouTube' }))
+  })
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ media_type: 'youtube' })
+  expect(screen.getByRole('radio', { name: 'YouTube' }).getAttribute('aria-checked')).toBe('true')
+})
+
+test('does not save when the selected media type is chosen again', async () => {
+  const { onChange } = setup()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'Brak' }))
+  })
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('moves between media types with the arrow keys', async () => {
+  const { onChange } = setup()
+  fireEvent.keyDown(screen.getByRole('radio', { name: 'Brak' }), { key: 'ArrowRight' })
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ media_type: 'image' })
+})
+
+test('renders the media editor passed in', () => {
+  setup({ media: <p>edytor multimediów</p> })
+  expect(screen.getByText('edytor multimediów')).toBeTruthy()
+})
+
+test('shows nothing extra without a media editor', () => {
+  setup()
+  expect(screen.queryByText('edytor multimediów')).toBeNull()
+})
