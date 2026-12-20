@@ -16,7 +16,12 @@ export function relativeTime(iso: string, now: Date): string {
   const elapsed = now.getTime() - then.getTime()
   if (elapsed < minute) return justNow
   const days = Math.round((calendarDay(now) - calendarDay(then)) / 86_400_000)
-  if (days >= 1) return formatter.format(-days, 'day')
+  if (days === 1) return 'wczoraj'
+  if (days >= 60) return `${Math.floor(days / 30)} mies. temu`
+  if (days >= 30) return 'miesiąc temu'
+  if (days >= 14) return `${Math.floor(days / 7)} tyg. temu`
+  if (days >= 7) return 'tydzień temu'
+  if (days >= 2) return `${days} dni temu`
   if (elapsed < hour) return formatter.format(-Math.floor(elapsed / minute), 'minute')
   return formatter.format(-Math.floor(elapsed / hour), 'hour')
 }
