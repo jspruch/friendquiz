@@ -35,22 +35,30 @@ on conflict (id) do nothing;
 create policy "Users read images of their own quizzes" on storage.objects
   for select to authenticated using (
     objects.bucket_id = 'quiz-media'
-    and (storage.foldername(objects.name))[1] = (select auth.uid())::text
     and exists (
-      select 1 from public.quizzes q
+      select 1
+      from public.questions qu
+      join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and q.id::text = (storage.foldername(objects.name))[2]
+        and objects.name ~ (
+          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
+          || '\.(jpg|jpeg|png|gif|webp)$'
+        )
     )
   );
 
 create policy "Users upload images to their own quizzes" on storage.objects
   for insert to authenticated with check (
     objects.bucket_id = 'quiz-media'
-    and (storage.foldername(objects.name))[1] = (select auth.uid())::text
     and exists (
-      select 1 from public.quizzes q
+      select 1
+      from public.questions qu
+      join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and q.id::text = (storage.foldername(objects.name))[2]
+        and objects.name ~ (
+          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
+          || '\.(jpg|jpeg|png|gif|webp)$'
+        )
     )
   );
 
@@ -58,30 +66,42 @@ create policy "Users replace images of their own quizzes" on storage.objects
   for update to authenticated
   using (
     objects.bucket_id = 'quiz-media'
-    and (storage.foldername(objects.name))[1] = (select auth.uid())::text
     and exists (
-      select 1 from public.quizzes q
+      select 1
+      from public.questions qu
+      join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and q.id::text = (storage.foldername(objects.name))[2]
+        and objects.name ~ (
+          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
+          || '\.(jpg|jpeg|png|gif|webp)$'
+        )
     )
   )
   with check (
     objects.bucket_id = 'quiz-media'
-    and (storage.foldername(objects.name))[1] = (select auth.uid())::text
     and exists (
-      select 1 from public.quizzes q
+      select 1
+      from public.questions qu
+      join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and q.id::text = (storage.foldername(objects.name))[2]
+        and objects.name ~ (
+          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
+          || '\.(jpg|jpeg|png|gif|webp)$'
+        )
     )
   );
 
 create policy "Users delete images of their own quizzes" on storage.objects
   for delete to authenticated using (
     objects.bucket_id = 'quiz-media'
-    and (storage.foldername(objects.name))[1] = (select auth.uid())::text
     and exists (
-      select 1 from public.quizzes q
+      select 1
+      from public.questions qu
+      join public.quizzes q on q.id = qu.quiz_id
       where q.owner_id = (select auth.uid())
-        and q.id::text = (storage.foldername(objects.name))[2]
+        and objects.name ~ (
+          '^' || q.owner_id::text || '/' || q.id::text || '/' || qu.id::text
+          || '\.(jpg|jpeg|png|gif|webp)$'
+        )
     )
   );
