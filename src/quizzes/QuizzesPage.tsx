@@ -10,6 +10,7 @@ import { QuizCard } from '@/quizzes/QuizCard'
 import {
   createQuiz,
   deleteQuiz,
+  quizQuery,
   quizzesQuery,
   visibleQuizzes,
   type QuizSort,
@@ -59,12 +60,13 @@ export function QuizzesPage({
   async function remove() {
     if (!toDelete) return
     await deleteQuiz(toDelete.id)
+    queryClient.removeQueries({ queryKey: quizQuery(userId, toDelete.id).queryKey })
     await refresh()
     setToDelete(null)
   }
 
   const all = quizzes.data
-  const shown = all ? visibleQuizzes([...all], search, sort) : []
+  const shown = all ? visibleQuizzes(all, search, sort) : []
   const now = new Date(quizzes.dataUpdatedAt)
 
   let content
@@ -72,7 +74,7 @@ export function QuizzesPage({
     content = (
       <div className="flex flex-col items-start gap-3">
         <p role="alert" className="m-0 text-[15px] text-destructive">
-          Nie udało się wczytać quizów.
+          Nie udało się wczytać danych.
         </p>
         <Button
           type="button"
@@ -189,7 +191,7 @@ export function QuizzesPage({
         onCloseAutoFocus={restoreFocus}
       />
       <DeleteQuizDialog
-        quizName={toDelete?.name ?? null}
+        quiz={toDelete}
         onCancel={() => setToDelete(null)}
         onDelete={remove}
         onCloseAutoFocus={restoreFocus}

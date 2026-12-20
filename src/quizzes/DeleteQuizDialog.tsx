@@ -84,21 +84,21 @@ function DeleteQuizContent({
 }
 
 export function DeleteQuizDialog({
-  quizName,
+  quiz,
   onCancel,
   onDelete,
   onCloseAutoFocus,
 }: {
-  quizName: string | null
+  quiz: { id: string; name: string } | null
   onCancel: () => void
   onDelete: () => Promise<void>
   onCloseAutoFocus?: (event: Event) => void
 }) {
-  if (quizName === null) return null
+  if (quiz === null) return null
   return (
     <DeleteQuizContent
-      key={quizName}
-      quizName={quizName}
+      key={quiz.id}
+      quizName={quiz.name}
       onCancel={onCancel}
       onDelete={onDelete}
       onCloseAutoFocus={onCloseAutoFocus}

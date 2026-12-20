@@ -61,32 +61,19 @@ export function QuizzesRoute() {
 
 export function QuizEditorRoute() {
   const auth = useAuth()
-  const { quizId } = useParams({ strict: false })
+  const { quizId } = useParams({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
   const userId = auth.status === 'signed-in' ? auth.user.id : ''
-  const quizzes = useQuery({
-    ...quizQuery(userId, quizId ?? ''),
-    enabled: userId !== '' && quizId !== undefined,
+  const quizLookup = useQuery({
+    ...quizQuery(userId, quizId),
+    enabled: userId !== '',
   })
   if (auth.status !== 'signed-in') return null
-  const quiz = quizzes.data
+  const quiz = quizLookup.data
   if (quiz) return <QuizEditorPage quizName={quiz.name} />
-  if (quizzes.data === null && !quizzes.isFetching) return <Navigate to="/quizzes" replace />
-  if (quizzes.isError) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-        <p role="alert" className="m-0">
-          Nie udało się wczytać danych.
-        </p>
-        <Button
-          type="button"
-          onClick={() => void quizzes.refetch()}
-          disabled={quizzes.isFetching}
-        >
-          Spróbuj ponownie
-        </Button>
-      </div>
-    )
+  if (quizLookup.data === null && !quizLookup.isFetching) {
+    return <Navigate to="/quizzes" replace />
   }
+  if (quizLookup.isError) return <LoadError onRetry={() => quizLookup.refetch()} />
   return <Pending />
 }
 
@@ -94,14 +81,14 @@ export function Pending() {
   return <p role="status">Ładowanie…</p>
 }
 
-export function LoadError() {
+export function LoadError({ onRetry }: { onRetry?: () => Promise<unknown> }) {
   const router = useRouter()
   const [retrying, setRetrying] = useState(false)
 
   async function retry() {
     setRetrying(true)
     try {
-      await router.invalidate()
+      await (onRetry ? onRetry() : router.invalidate())
     } finally {
       setRetrying(false)
     }

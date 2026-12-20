@@ -183,7 +183,7 @@ test('invites to create the first quiz', async () => {
 test('offers a retry when the quizzes cannot be loaded', async () => {
   mocks.state.error = new Error('offline')
   renderApp()
-  expect((await screen.findByRole('alert')).textContent).toContain('Nie udało się wczytać')
+  expect((await screen.findByRole('alert')).textContent).toBe('Nie udało się wczytać danych.')
   expect(screen.queryByText(EMPTY)).toBeNull()
   mocks.state.error = null
   mocks.state.rows = [christmas]
@@ -243,6 +243,27 @@ test('removes only the deleted quiz from the list', async () => {
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
   expect(mocks.deleteEq).toHaveBeenCalledWith('id', movies.id)
   expect(names()).toEqual([christmas.name])
+})
+
+test('does not reopen a deleted quiz from the cache', async () => {
+  mocks.state.rows = [christmas, movies]
+  const { history } = renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  await act(async () => {
+    history.push(`/quizzes/${movies.id}/edit`)
+  })
+  await screen.findByRole('heading', { level: 1, name: movies.name })
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  await screen.findByRole('heading', { level: 2, name: christmas.name })
+  await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` }))
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  mocks.lookup.mockImplementation(() => new Promise(() => {}))
+  await act(async () => {
+    history.back()
+  })
+  await screen.findByRole('status')
+  expect(screen.queryByRole('heading', { level: 1, name: movies.name })).toBeNull()
 })
 
 test('keeps the quiz and the dialog when deleting fails', async () => {
