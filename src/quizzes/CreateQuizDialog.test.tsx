@@ -52,6 +52,32 @@ test('rejects a name longer than 100 characters', async () => {
   expect(onCreate).not.toHaveBeenCalled()
 })
 
+test('opens with the cursor in the name field', async () => {
+  setup()
+  await waitFor(() => expect(document.activeElement).toBe(field()))
+})
+
+test('counts characters rather than UTF-16 units in the name limit', async () => {
+  const user = userEvent.setup()
+  const { onCreate } = setup()
+  await user.click(field())
+  await user.paste('😀'.repeat(100))
+  await user.click(submit())
+  await waitFor(() => expect(onCreate).toHaveBeenCalledWith('😀'.repeat(100)))
+})
+
+test('rejects a name of 101 emoji', async () => {
+  const user = userEvent.setup()
+  const { onCreate } = setup()
+  await user.click(field())
+  await user.paste('😀'.repeat(101))
+  await user.click(submit())
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Nazwa może mieć maksymalnie 100 znaków.',
+  )
+  expect(onCreate).not.toHaveBeenCalled()
+})
+
 test('creates once when submitted twice quickly', async () => {
   const user = userEvent.setup()
   const onCreate = vi.fn().mockReturnValue(new Promise(() => {}))

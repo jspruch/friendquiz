@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { AppHeader } from '@/components/AppHeader'
@@ -37,6 +37,16 @@ export function QuizzesPage({
   const [sort, setSort] = useState<QuizSort>('edited')
   const [creating, setCreating] = useState(false)
   const [toDelete, setToDelete] = useState<{ id: string; name: string } | null>(null)
+
+  const opener = useRef<HTMLElement | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+
+  function restoreFocus(event: Event) {
+    event.preventDefault()
+    const target = opener.current?.isConnected ? opener.current : heading.current
+    target?.focus()
+    opener.current = null
+  }
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: quizzesQuery(userId).queryKey })
 
@@ -108,7 +118,10 @@ export function QuizzesPage({
                 Otwórz
               </Link>
             }
-            onDelete={() => setToDelete({ id: quiz.id, name: quiz.name })}
+            onDelete={(trigger) => {
+              opener.current = trigger
+              setToDelete({ id: quiz.id, name: quiz.name })
+            }}
           />
         ))}
       </div>
@@ -121,14 +134,23 @@ export function QuizzesPage({
       <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="m-0 text-[32px] font-extrabold">Moje quizy</h1>
+            <h1
+              ref={heading}
+              tabIndex={-1}
+              className="m-0 text-[32px] font-extrabold outline-none"
+            >
+              Moje quizy
+            </h1>
             <p className="mt-1.5 mb-0 text-[15px] text-muted-foreground">
               Widzisz tylko quizy utworzone na swoim koncie.
             </p>
           </div>
           <Button
             type="button"
-            onClick={() => setCreating(true)}
+            onClick={(event) => {
+              opener.current = event.currentTarget
+              setCreating(true)
+            }}
             className="h-auto min-h-11 gap-2 rounded-[10px] px-5 text-[15px] font-semibold"
           >
             + Nowy quiz
@@ -160,11 +182,17 @@ export function QuizzesPage({
         </div>
         {content}
       </main>
-      <CreateQuizDialog open={creating} onOpenChange={setCreating} onCreate={create} />
+      <CreateQuizDialog
+        open={creating}
+        onOpenChange={setCreating}
+        onCreate={create}
+        onCloseAutoFocus={restoreFocus}
+      />
       <DeleteQuizDialog
         quizName={toDelete?.name ?? null}
         onCancel={() => setToDelete(null)}
         onDelete={remove}
+        onCloseAutoFocus={restoreFocus}
       />
     </div>
   )

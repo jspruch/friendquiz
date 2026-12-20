@@ -13,10 +13,12 @@ function DeleteQuizContent({
   quizName,
   onCancel,
   onDelete,
+  onCloseAutoFocus,
 }: {
   quizName: string
   onCancel: () => void
   onDelete: () => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const [deleting, setDeleting] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -46,6 +48,7 @@ function DeleteQuizContent({
     >
       <AlertDialogContent
         onEscapeKeyDown={(event) => deleting && event.preventDefault()}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-[496px] gap-[18px] rounded-[16px] bg-card p-7 text-base data-[size=default]:max-w-[496px] data-[size=default]:sm:max-w-[496px]"
       >
         <AlertDialogTitle className="m-0 text-[22px] leading-normal font-extrabold">
@@ -84,11 +87,21 @@ export function DeleteQuizDialog({
   quizName,
   onCancel,
   onDelete,
+  onCloseAutoFocus,
 }: {
   quizName: string | null
   onCancel: () => void
   onDelete: () => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   if (quizName === null) return null
-  return <DeleteQuizContent key={quizName} quizName={quizName} onCancel={onCancel} onDelete={onDelete} />
+  return (
+    <DeleteQuizContent
+      key={quizName}
+      quizName={quizName}
+      onCancel={onCancel}
+      onDelete={onDelete}
+      onCloseAutoFocus={onCloseAutoFocus}
+    />
+  )
 }

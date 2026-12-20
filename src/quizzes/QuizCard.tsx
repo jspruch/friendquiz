@@ -33,7 +33,7 @@ export function QuizCard({
   completedQuestions: number
   isFinished: boolean
   openLink: ReactNode
-  onDelete: () => void
+  onDelete: (trigger: HTMLElement) => void
 }) {
   const percent = Math.round((completedQuestions / TOTAL_QUESTIONS) * 100)
   const hintId = `play-hint-${id}`
@@ -84,7 +84,7 @@ export function QuizCard({
         <Button
           type="button"
           variant="outline"
-          onClick={onDelete}
+          onClick={(event) => onDelete(event.currentTarget)}
           aria-label={`Usuń quiz „${name}”`}
           className="size-11 rounded-[10px] border-[#FECACA] bg-card p-0 hover:bg-[#FEF2F2]"
         >

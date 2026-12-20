@@ -283,3 +283,46 @@ test('offers a retry in the editor when the list cannot be loaded', async () => 
   await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
   expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
 })
+
+test('returns focus to the new quiz button when the create dialog closes', async () => {
+  renderApp()
+  await screen.findByText(EMPTY)
+  const open = screen.getByRole('button', { name: '+ Nowy quiz' })
+  for (const close of ['escape', 'cancel', 'x']) {
+    await userEvent.click(open)
+    await screen.findByRole('dialog')
+    if (close === 'escape') await userEvent.keyboard('{Escape}')
+    if (close === 'cancel') await userEvent.click(screen.getByRole('button', { name: 'Anuluj' }))
+    if (close === 'x') await userEvent.click(screen.getByRole('button', { name: 'Zamknij' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    await waitFor(() => expect(document.activeElement).toBe(open))
+  }
+})
+
+test('returns focus to the delete button when deleting is cancelled', async () => {
+  mocks.state.rows = [christmas, movies]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  const trash = screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` })
+  await userEvent.click(trash)
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(trash))
+  await userEvent.click(trash)
+  await userEvent.click(screen.getByRole('button', { name: 'Anuluj' }))
+  await waitFor(() => expect(document.activeElement).toBe(trash))
+})
+
+test('moves focus to the page heading when the deleted card is gone', async () => {
+  mocks.state.rows = [christmas, movies]
+  renderApp()
+  await screen.findByRole('heading', { level: 2, name: movies.name })
+  await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` }))
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('heading', { level: 1, name: 'Moje quizy' }),
+    ),
+  )
+})

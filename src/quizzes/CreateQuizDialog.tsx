@@ -38,7 +38,7 @@ function CreateQuizForm({
       setError('Wpisz nazwę quizu.')
       return
     }
-    if (trimmed.length > MAX_LENGTH) {
+    if ([...trimmed].length > MAX_LENGTH) {
       setError('Nazwa może mieć maksymalnie 100 znaków.')
       return
     }
@@ -65,6 +65,7 @@ function CreateQuizForm({
         <Input
           id="quiz-name"
           type="text"
+          autoFocus
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="np. Świąteczny Quiz 2026"
@@ -113,9 +114,11 @@ function CreateQuizForm({
 function CreateQuizContent({
   onOpenChange,
   onCreate,
+  onCloseAutoFocus,
 }: {
   onOpenChange: (open: boolean) => void
   onCreate: (name: string) => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const [saving, setSaving] = useState(false)
 
@@ -130,6 +133,7 @@ function CreateQuizContent({
         showCloseButton={false}
         onEscapeKeyDown={(event) => saving && event.preventDefault()}
         onInteractOutside={(event) => saving && event.preventDefault()}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-[496px] gap-[18px] rounded-[16px] p-7 text-base sm:max-w-[496px]"
       >
         <div className="flex items-center justify-between gap-2">
@@ -163,11 +167,19 @@ export function CreateQuizDialog({
   open,
   onOpenChange,
   onCreate,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onCreate: (name: string) => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   if (!open) return null
-  return <CreateQuizContent onOpenChange={onOpenChange} onCreate={onCreate} />
+  return (
+    <CreateQuizContent
+      onOpenChange={onOpenChange}
+      onCreate={onCreate}
+      onCloseAutoFocus={onCloseAutoFocus}
+    />
+  )
 }
