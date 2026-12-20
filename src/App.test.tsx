@@ -217,6 +217,46 @@ test('disables the retry button while the retry runs', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
 })
 
+test('signs out from the header', async () => {
+  renderApp('/quizzes', session, profile)
+  await screen.findByRole('heading', { level: 1, name: QUIZZES })
+  await userEvent.click(screen.getByRole('button', { name: 'Wyloguj' }))
+  expect(mocks.auth.signOut).toHaveBeenCalledTimes(1)
+})
+
+test('signs out from onboarding to use another account', async () => {
+  renderApp('/onboarding', session)
+  await screen.findByRole('heading', { level: 1, name: ONBOARDING })
+  await userEvent.click(screen.getByRole('button', { name: 'Zaloguj się innym kontem' }))
+  expect(mocks.auth.signOut).toHaveBeenCalledTimes(1)
+})
+
+test('waits for the auth answer before choosing a page', async () => {
+  let answer: Callback = () => {}
+  mocks.lookup.data = profile
+  mocks.auth.onAuthStateChange.mockImplementation((cb: Callback) => {
+    answer = cb
+    return { data: { subscription: { unsubscribe: vi.fn() } } }
+  })
+  const history = createMemoryHistory({ initialEntries: ['/quizzes'] })
+  const replace = vi.spyOn(history, 'replace')
+  const push = vi.spyOn(history, 'push')
+  render(
+    <AuthProvider>
+      <App history={history} />
+    </AuthProvider>,
+  )
+  expect(screen.getByRole('status').textContent).toBe('Ładowanie…')
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  await act(async () => answer('INITIAL_SESSION', session))
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+  const visited = [...replace.mock.calls, ...push.mock.calls].map(([path]) => path)
+  expect(visited).not.toContain('/login')
+  expect(history.location.pathname).toBe('/quizzes')
+})
+
 test('does not show the previous profile to the next account', async () => {
   const send = renderApp('/quizzes', session, profile)
   await screen.findByRole('heading', { level: 1, name: QUIZZES })
