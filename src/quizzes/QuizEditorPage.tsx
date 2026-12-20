@@ -1,17 +1,436 @@
-import { Link } from '@tanstack/react-router'
+import { useEffect, useRef, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { SaveStatus } from '@/editor/SaveStatus'
+import { CategoryHeader } from '@/editor/CategoryHeader'
+import { CategoryNav } from '@/editor/CategoryNav'
+import { ClearQuestionDialog } from '@/editor/ClearQuestionDialog'
+import { QuestionCard } from '@/editor/QuestionCard'
+import { QuestionRow } from '@/editor/QuestionRow'
+import { TieBreakerCard } from '@/editor/TieBreakerCard'
+import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
+import {
+  clearQuestion,
+  editorQuery,
+  renameCategory,
+  renameQuiz,
+  swapQuestions,
+  updateQuestion,
+  type Category,
+  type EditorData,
+} from '@/editor/editor-data'
+import type { Question, QuestionPatch } from '@/editor/types'
+import { useAutosavedText } from '@/editor/useAutosavedText'
+import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
+import { deleteQuiz, quizzesQuery } from '@/quizzes/quizzes'
 
-export function QuizEditorPage({ quizName }: { quizName: string }) {
+type Target = number | 'tb'
+
+const START_HINT = 'Uzupełnij wszystkie pytania, aby zagrać.'
+const LEAVE_WARNING = 'Niektóre zmiany nie zostały zapisane. Wyjść mimo to?'
+
+const navLinkClass =
+  'inline-flex min-h-11 items-center rounded-[10px] border border-input bg-card px-4 text-sm font-medium text-[#3730A3] no-underline'
+
+function byPosition(a: { position: number }, b: { position: number }) {
+  return a.position - b.position
+}
+
+function CategoryView({
+  quizId,
+  category,
+  questions,
+  isFirst,
+  onNameChange,
+  onChange,
+  onMove,
+  onClear,
+  clearCounts,
+  moveFailed,
+}: {
+  quizId: string
+  category: Category
+  questions: Question[]
+  isFirst: boolean
+  onNameChange: (name: string) => Promise<void>
+  onChange: (id: string, patch: QuestionPatch) => Promise<void>
+  onMove: (id: string, direction: 'up' | 'down') => void
+  onClear: (id: string) => void
+  clearCounts: Record<string, number>
+  moveFailed: boolean
+}) {
+  const [open, setOpen] = useState<Set<string>>(() => {
+    const first = questions.find((question) => !question.is_complete)
+    return new Set(first ? [first.id] : [])
+  })
+  const position = category.position
+
+  return (
+    <>
+      <CategoryHeader
+        key={category.id}
+        position={position}
+        name={category.name}
+        onNameChange={onNameChange}
+      />
+      {moveFailed && (
+        <p role="alert" className="m-0 text-[13px] text-destructive">
+          Nie udało się zmienić kolejności. Spróbuj ponownie.
+        </p>
+      )}
+      {questions.map((question, index) =>
+        open.has(question.id) ? (
+          <QuestionCard
+            key={`${question.id}:${clearCounts[question.id] ?? 0}`}
+            question={question}
+            number={index + 1}
+            canMoveUp={index > 0}
+            canMoveDown={index < questions.length - 1}
+            onChange={(patch) => onChange(question.id, patch)}
+            onMove={(direction) => onMove(question.id, direction)}
+            onClear={() => onClear(question.id)}
+          />
+        ) : (
+          <QuestionRow
+            key={question.id}
+            number={index + 1}
+            text={question.text}
+            mediaType={question.media_type}
+            onEdit={() => setOpen((current) => new Set(current).add(question.id))}
+          />
+        ),
+      )}
+      <div className="flex flex-wrap justify-between gap-3">
+        {isFirst ? (
+          <span />
+        ) : (
+          <Link
+            to="/quizzes/$quizId/edit"
+            params={{ quizId }}
+            search={{ c: position - 1 }}
+            className={navLinkClass}
+          >
+            ← Kategoria {position - 1}
+          </Link>
+        )}
+        <Link
+          to="/quizzes/$quizId/edit"
+          params={{ quizId }}
+          search={{ c: position === 9 ? 'tb' : position + 1 }}
+          className={navLinkClass}
+        >
+          {position === 9 ? 'Dogrywka →' : `Kategoria ${position + 1} →`}
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function TieBreakerView({
+  quizId,
+  questions,
+  onChange,
+}: {
+  quizId: string
+  questions: Question[]
+  onChange: (id: string, patch: QuestionPatch) => Promise<void>
+}) {
+  return (
+    <>
+      <div className="rounded-l-none rounded-r-[14px] border border-l-[6px] border-border border-l-[#A16207] bg-card p-5">
+        <h2 className="m-0 text-xl font-bold">Dogrywka</h2>
+      </div>
+      {questions.map((question, index) => (
+        <TieBreakerCard
+          key={question.id}
+          question={question}
+          number={index + 1}
+          onChange={(patch) => onChange(question.id, patch)}
+        />
+      ))}
+      <div className="flex flex-wrap justify-between gap-3">
+        <Link
+          to="/quizzes/$quizId/edit"
+          params={{ quizId }}
+          search={{ c: 9 }}
+          className={navLinkClass}
+        >
+          ← Kategoria 9
+        </Link>
+      </div>
+    </>
+  )
+}
+
+function QuizNameField({
+  name,
+  onSave,
+}: {
+  name: string
+  onSave: (name: string) => Promise<void>
+}) {
+  const field = useAutosavedText(name, async (value) => {
+    if (value === '') return
+    await onSave(value)
+  })
+  return (
+    <Input
+      type="text"
+      aria-label="Nazwa quizu"
+      maxLength={100}
+      {...field}
+      className="h-10 w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
+    />
+  )
+}
+
+function EditorBody({
+  userId,
+  quizId,
+  current,
+}: {
+  userId: string
+  quizId: string
+  current: Target
+}) {
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const tracker = useSaveTracker()
+  const { data } = useQuery(editorQuery(quizId))
+  const [deleting, setDeleting] = useState(false)
+  const [clearing, setClearing] = useState<string | null>(null)
+  const [clearCounts, setClearCounts] = useState<Record<string, number>>({})
+  const [moveFailed, setMoveFailed] = useState(false)
+  const leaving = useRef(false)
+  const moving = useRef(false)
+  const flushRef = useRef(tracker.flushAll)
+  const key = editorQuery(quizId).queryKey
+  const listKey = quizzesQuery(userId).queryKey
+
+  useEffect(() => {
+    flushRef.current = tracker.flushAll
+  })
+
+  useEffect(
+    () => () => {
+      void flushRef
+        .current()
+        .then(() =>
+          queryClient.invalidateQueries({ queryKey: quizzesQuery(userId).queryKey }),
+        )
+    },
+    [queryClient, userId],
+  )
+
+  useBlocker({
+    enableBeforeUnload: false,
+    shouldBlockFn: async ({ current: from, next }) => {
+      if (leaving.current || from.pathname === next.pathname) return false
+      await tracker.flushAll()
+      if (tracker.getState() !== 'failed') return false
+      return !window.confirm(LEAVE_WARNING)
+    },
+  })
+
+  async function updateCache(update: (data: EditorData) => EditorData) {
+    await queryClient.cancelQueries({ queryKey: key })
+    queryClient.setQueryData<EditorData | null>(key, (old) => (old ? update(old) : old))
+  }
+
+  async function saveQuestion(id: string, patch: QuestionPatch) {
+    const saved = await updateQuestion(id, patch)
+    await updateCache((old) => ({
+      ...old,
+      questions: old.questions.map((question) =>
+        question.id === id ? { ...question, ...patch, is_complete: saved.is_complete } : question,
+      ),
+    }))
+  }
+
+  async function saveCategoryName(id: string, name: string) {
+    await renameCategory(id, name)
+    await updateCache((old) => ({
+      ...old,
+      categories: old.categories.map((category) =>
+        category.id === id ? { ...category, name } : category,
+      ),
+    }))
+  }
+
+  async function saveQuizName(name: string) {
+    await renameQuiz(quizId, name)
+    await updateCache((old) => ({ ...old, quiz: { ...old.quiz, name } }))
+  }
+
+  async function move(list: Question[], id: string, direction: 'up' | 'down') {
+    if (moving.current) return
+    const index = list.findIndex((question) => question.id === id)
+    const other = list[direction === 'up' ? index - 1 : index + 1]
+    if (!other) return
+    moving.current = true
+    setMoveFailed(false)
+    try {
+      await swapQuestions(id, other.id)
+      const first = list[index].position
+      const second = other.position
+      await updateCache((old) => ({
+        ...old,
+        questions: old.questions.map((question) =>
+          question.id === id
+            ? { ...question, position: second }
+            : question.id === other.id
+              ? { ...question, position: first }
+              : question,
+        ),
+      }))
+    } catch {
+      setMoveFailed(true)
+    } finally {
+      moving.current = false
+    }
+  }
+
+  async function confirmClear(id: string) {
+    await tracker.flushAll()
+    const latest = queryClient.getQueryData<EditorData | null>(key)
+    const question = latest?.questions.find((item) => item.id === id)
+    if (!question) return
+    const cleared = await clearQuestion(question, userId)
+    await updateCache((old) => ({
+      ...old,
+      questions: old.questions.map((item) => (item.id === id ? cleared : item)),
+    }))
+    setClearCounts((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
+    setClearing(null)
+  }
+
+  async function removeQuiz() {
+    await deleteQuiz(userId, quizId)
+    leaving.current = true
+    await navigate({ to: '/quizzes' })
+    queryClient.removeQueries({ queryKey: key })
+    await queryClient.invalidateQueries({ queryKey: listKey })
+  }
+
+  if (!data) return null
+
+  const categories = [...data.categories].sort(byPosition)
+  const inCategory = (category: Category) =>
+    data.questions.filter((question) => question.category_id === category.id).sort(byPosition)
+  const tieBreakers = data.questions.filter((question) => question.category_id === null).sort(byPosition)
+  const category =
+    current === 'tb' ? undefined : (categories.find((item) => item.position === current) ?? categories[0])
+  const target: Target = current === 'tb' ? 'tb' : (category?.position ?? 1)
+  const categoryQuestions = category ? inCategory(category) : []
+  const finished =
+    data.questions.filter((question) => question.is_complete).length === 48 &&
+    categories.length === 9 &&
+    categories.every((item) => item.name.trim() !== '')
+
   return (
     <div className="min-h-screen bg-background">
-      <header className="flex flex-wrap items-center gap-3 border-b border-border bg-card px-6 py-3">
-        <Link
-          to="/quizzes"
-          className="inline-flex min-h-11 items-center text-sm font-medium text-[#4338CA] no-underline hover:text-[#312E81]"
-        >
-          ← Wszystkie quizy
-        </Link>
-        <h1 className="m-0 min-w-0 text-lg font-bold wrap-anywhere">{quizName}</h1>
+      <h1 className="sr-only">Edytor quizu</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card px-6 py-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            to="/quizzes"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-[#4338CA] no-underline hover:text-[#312E81]"
+          >
+            ← Wszystkie quizy
+          </Link>
+          <QuizNameField name={data.quiz.name} onSave={saveQuizName} />
+          <SaveStatus />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDeleting(true)}
+            className="h-auto min-h-11 rounded-[10px] border-[#FECACA] bg-card px-3.5 text-sm font-medium text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
+          >
+            Usuń quiz
+          </Button>
+          <Button
+            type="button"
+            disabled={!finished}
+            aria-describedby={finished ? undefined : 'start-hint'}
+            title={finished ? undefined : START_HINT}
+            className="h-auto min-h-11 rounded-[10px] bg-brand-yellow px-[18px] text-sm font-bold text-foreground hover:bg-brand-yellow/90"
+          >
+            ▶ Rozpocznij grę
+          </Button>
+          {!finished && (
+            <span id="start-hint" className="sr-only">
+              {START_HINT}
+            </span>
+          )}
+        </div>
       </header>
+      <div className="mx-auto box-content flex max-w-[1360px] flex-wrap gap-6 p-6">
+        <CategoryNav
+          categories={categories.map((item) => ({
+            position: item.position,
+            name: item.name,
+            done: inCategory(item).filter((question) => question.is_complete).length,
+          }))}
+          tieBreakersDone={tieBreakers.filter((question) => question.is_complete).length}
+          current={target}
+          onSelect={(next) =>
+            void navigate({
+              to: '/quizzes/$quizId/edit',
+              params: { quizId },
+              search: { c: next },
+            })
+          }
+        />
+        <main className="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+          {category ? (
+            <CategoryView
+              key={category.id}
+              quizId={quizId}
+              category={category}
+              questions={categoryQuestions}
+              isFirst={category.position === 1}
+              onNameChange={(name) => saveCategoryName(category.id, name)}
+              onChange={saveQuestion}
+              onMove={(id, direction) => void move(categoryQuestions, id, direction)}
+              onClear={setClearing}
+              clearCounts={clearCounts}
+              moveFailed={moveFailed}
+            />
+          ) : (
+            <TieBreakerView quizId={quizId} questions={tieBreakers} onChange={saveQuestion} />
+          )}
+        </main>
+      </div>
+      <ClearQuestionDialog
+        open={clearing !== null}
+        onCancel={() => setClearing(null)}
+        onConfirm={() => confirmClear(clearing ?? '')}
+      />
+      <DeleteQuizDialog
+        quiz={deleting ? { id: quizId, name: data.quiz.name } : null}
+        onCancel={() => setDeleting(false)}
+        onDelete={removeQuiz}
+      />
     </div>
+  )
+}
+
+export function QuizEditorPage({
+  userId,
+  quizId,
+  current,
+}: {
+  userId: string
+  quizId: string
+  current: Target
+}) {
+  return (
+    <SaveTrackerProvider>
+      <EditorBody userId={userId} quizId={quizId} current={current} />
+    </SaveTrackerProvider>
   )
 }

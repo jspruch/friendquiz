@@ -1,6 +1,12 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Navigate, useNavigate, useParams, useRouter } from '@tanstack/react-router'
+import {
+  Navigate,
+  useNavigate,
+  useParams,
+  useRouter,
+  useSearch,
+} from '@tanstack/react-router'
 import { useAuth } from '@/auth/auth-context'
 import { OnboardingPage } from '@/auth/OnboardingPage'
 import { signOut } from '@/auth/sign-out'
@@ -11,8 +17,8 @@ import {
   saveProfile,
   suggestedDisplayName,
 } from '@/profile/profile'
+import { editorQuery } from '@/editor/editor-data'
 import { QuizEditorPage } from '@/quizzes/QuizEditorPage'
-import { quizQuery } from '@/quizzes/quizzes'
 import { QuizzesPage } from '@/quizzes/QuizzesPage'
 
 export function OnboardingRoute() {
@@ -62,14 +68,16 @@ export function QuizzesRoute() {
 export function QuizEditorRoute() {
   const auth = useAuth()
   const { quizId } = useParams({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
+  const { c } = useSearch({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
   const userId = auth.status === 'signed-in' ? auth.user.id : ''
   const quizLookup = useQuery({
-    ...quizQuery(userId, quizId),
+    ...editorQuery(quizId),
     enabled: userId !== '',
   })
   if (auth.status !== 'signed-in') return null
-  const quiz = quizLookup.data
-  if (quiz) return <QuizEditorPage quizName={quiz.name} />
+  if (quizLookup.data) {
+    return <QuizEditorPage key={quizId} userId={userId} quizId={quizId} current={c ?? 1} />
+  }
   if (quizLookup.data === null && !quizLookup.isFetching) {
     return <Navigate to="/quizzes" replace />
   }

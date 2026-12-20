@@ -46,7 +46,7 @@ test('explains a failed save and saves again on retry', async () => {
   await act(() => vi.advanceTimersByTimeAsync(800))
   expect(screen.getByRole('alert').textContent).toContain('Nie udało się zapisać. Spróbuj ponownie.')
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Ponów' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
   })
   expect(save).toHaveBeenCalledTimes(2)
   expect(screen.getByText('✓ Zapisano wszystkie zmiany')).toBeTruthy()

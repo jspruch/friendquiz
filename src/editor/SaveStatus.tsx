@@ -15,7 +15,7 @@ export function SaveStatus() {
           onClick={retry}
           className="min-h-6 cursor-pointer rounded-md border border-[#991B1B] bg-white px-2 text-[13px] font-semibold text-[#991B1B]"
         >
-          Ponów
+          Spróbuj ponownie
         </button>
       </span>
     )

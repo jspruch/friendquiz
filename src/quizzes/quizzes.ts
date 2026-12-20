@@ -29,22 +29,6 @@ export function quizzesQuery(userId: string) {
   })
 }
 
-export function quizQuery(userId: string, quizId: string) {
-  return queryOptions({
-    queryKey: ['quizzes', userId, quizId],
-    queryFn: async (): Promise<QuizOverview | null> => {
-      if (!UUID.test(quizId)) return null
-      const { data, error } = await supabase
-        .from('quiz_overview')
-        .select(columns)
-        .eq('id', quizId)
-        .maybeSingle()
-      if (error) throw error
-      return data
-    },
-  })
-}
-
 export async function createQuiz(name: string): Promise<string> {
   const { data, error } = await supabase.rpc('create_quiz', {
     quiz_name: name,

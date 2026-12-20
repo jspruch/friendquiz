@@ -157,6 +157,13 @@ beforeEach(() => {
     if (table === 'quizzes') {
       return { delete: () => ({ eq: mocks.deleteEq }) }
     }
+    if (table === 'categories' || table === 'questions') {
+      return {
+        select: () => ({
+          eq: () => ({ order: () => Promise.resolve({ data: [], error: null }) }),
+        }),
+      }
+    }
     const chain = {
       select: () => chain,
       eq: () => chain,
@@ -233,7 +240,7 @@ test('creates a quiz and opens its editor', async () => {
   await userEvent.click(screen.getByRole('button', { name: '+ Nowy quiz' }))
   await userEvent.type(screen.getByLabelText('Nazwa quizu'), '  Nowy test  ')
   await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
-  expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
+  expect(await screen.findByDisplayValue('Nowy test')).toBeTruthy()
   expect(mocks.rpc).toHaveBeenCalledWith('create_quiz', { quiz_name: 'Nowy test' })
   expect(history.location.pathname).toBe(`/quizzes/${NEW_QUIZ_ID}/edit`)
   expect(screen.queryByRole('dialog')).toBeNull()
@@ -260,7 +267,7 @@ test('does not reopen a deleted quiz from the cache', async () => {
   await act(async () => {
     history.push(`/quizzes/${movies.id}/edit`)
   })
-  await screen.findByRole('heading', { level: 1, name: movies.name })
+  await screen.findByDisplayValue(movies.name)
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
   await screen.findByRole('heading', { level: 2, name: christmas.name })
   await userEvent.click(screen.getByRole('button', { name: `Usuń quiz „${movies.name}”` }))
@@ -271,7 +278,7 @@ test('does not reopen a deleted quiz from the cache', async () => {
     history.back()
   })
   await screen.findByRole('status')
-  expect(screen.queryByRole('heading', { level: 1, name: movies.name })).toBeNull()
+  expect(screen.queryByDisplayValue(movies.name)).toBeNull()
 })
 
 test('keeps the quiz and the dialog when deleting fails', async () => {
@@ -331,7 +338,7 @@ test('opens the editor from the card and returns to the list', async () => {
   mocks.state.rows = [christmas]
   const { history } = renderApp()
   await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
-  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+  expect(await screen.findByDisplayValue(christmas.name)).toBeTruthy()
   expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
@@ -351,7 +358,7 @@ test('does not leave the editor while the quiz is loading', async () => {
   await screen.findByRole('status')
   expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await act(async () => release({ data: christmas, error: null }))
-  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+  expect(await screen.findByDisplayValue(christmas.name)).toBeTruthy()
 })
 
 test('opens the editor of a new quiz even when the list cannot be refreshed', async () => {
@@ -365,7 +372,7 @@ test('opens the editor of a new quiz even when the list cannot be refreshed', as
   await userEvent.click(screen.getByRole('button', { name: '+ Nowy quiz' }))
   await userEvent.type(screen.getByLabelText('Nazwa quizu'), 'Nowy test')
   await userEvent.click(screen.getByRole('button', { name: 'Utwórz i otwórz edytor' }))
-  expect(await screen.findByRole('heading', { level: 1, name: 'Nowy test' })).toBeTruthy()
+  expect(await screen.findByDisplayValue('Nowy test')).toBeTruthy()
   expect(history.location.pathname).toBe(`/quizzes/${NEW_QUIZ_ID}/edit`)
 })
 
@@ -377,7 +384,7 @@ test('offers a retry in the editor when the quiz cannot be loaded', async () => 
   mocks.state.error = null
   mocks.state.rows = [christmas]
   await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
-  expect(await screen.findByRole('heading', { level: 1, name: christmas.name })).toBeTruthy()
+  expect(await screen.findByDisplayValue(christmas.name)).toBeTruthy()
 })
 
 test('returns focus to the new quiz button when the create dialog closes', async () => {

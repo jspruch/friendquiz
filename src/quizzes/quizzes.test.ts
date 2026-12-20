@@ -28,7 +28,6 @@ vi.mock('@/lib/supabase', () => ({
 import {
   createQuiz,
   deleteQuiz,
-  quizQuery,
   quizzesQuery,
   visibleQuizzes,
   type QuizOverview,
@@ -83,37 +82,6 @@ describe('quizzesQuery', () => {
     await expect(
       (quizzesQuery('u1').queryFn as () => Promise<unknown>)(),
     ).rejects.toBeTruthy()
-  })
-})
-
-describe('quizQuery', () => {
-  const id = '11111111-1111-4111-8111-111111111111'
-  const run = (quizId: string) =>
-    (quizQuery('u1', quizId).queryFn as () => Promise<unknown>)()
-
-  test('looks the quiz up by its id', async () => {
-    const row = quiz({ id })
-    mocks.result.data = row
-    expect(quizQuery('u1', id).queryKey).toEqual(['quizzes', 'u1', id])
-    expect(await run(id)).toEqual(row)
-    expect(mocks.from).toHaveBeenCalledWith('quiz_overview')
-    expect(mocks.chain.eq).toHaveBeenCalledWith('id', id)
-  })
-
-  test('returns null when there is no such quiz', async () => {
-    mocks.result.data = null
-    expect(await run(id)).toBeNull()
-  })
-
-  test('returns null without asking when the id is not a uuid', async () => {
-    expect(await run('unknown')).toBeNull()
-    expect(await run('')).toBeNull()
-    expect(mocks.from).not.toHaveBeenCalled()
-  })
-
-  test('fails when the lookup fails', async () => {
-    mocks.result.error = new Error('offline')
-    await expect(run(id)).rejects.toBeTruthy()
   })
 })
 

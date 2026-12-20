@@ -1,0 +1,673 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import type { Session } from '@supabase/supabase-js'
+import { createMemoryHistory } from '@tanstack/react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { App } from '@/App'
+import { AuthProvider } from '@/auth/AuthProvider'
+import type { Question } from '@/editor/types'
+
+type Category = { id: string; position: number; name: string }
+type Update = { table: string; id: string; patch: Record<string, unknown> }
+
+const mocks = vi.hoisted(() => {
+  const db = {
+    quiz: { id: '', name: '' },
+    categories: [] as unknown[],
+    questions: [] as unknown[],
+    failQuestionUpdates: 0,
+    failAllQuestionUpdates: false,
+    failCategoryUpdates: false,
+    serverText: null as string | null,
+    updates: [] as unknown[],
+    deletedQuizzes: [] as string[],
+    swaps: [] as unknown[],
+  }
+  const auth = {
+    onAuthStateChange: vi.fn(),
+    signInWithOAuth: vi.fn(),
+    signOut: vi.fn(),
+  }
+  return { db, auth, from: vi.fn(), rpc: vi.fn(), list: vi.fn(), remove: vi.fn() }
+})
+
+vi.mock('@/lib/supabase', () => ({
+  supabase: {
+    auth: mocks.auth,
+    from: mocks.from,
+    rpc: mocks.rpc,
+    storage: { from: () => ({ list: mocks.list, remove: mocks.remove }) },
+  },
+}))
+
+const QUIZ_ID = '11111111-1111-4111-8111-111111111111'
+const user = { id: 'u1', email: 'kuba@example.com', user_metadata: { full_name: 'Jakub K' } }
+const session = { user } as unknown as Session
+const profile = { id: 'u1', display_name: 'Kuba' }
+
+const categoryNames = [
+  'Tradycje',
+  'Sporty zimowe',
+  'Filmy świąteczne',
+  'Jedzenie',
+  'Muzyka',
+  'Geografia',
+  'Nauka',
+  'Popkultura',
+  'Historia',
+]
+
+function isComplete(question: Question) {
+  return (
+    question.text.trim() !== '' &&
+    (question.category_id === null
+      ? question.answer_number !== null
+      : question.answer.trim() !== '')
+  )
+}
+
+function blank(overrides: Partial<Question>): Question {
+  const question: Question = {
+    id: '',
+    category_id: null,
+    position: 1,
+    text: '',
+    answer: '',
+    answer_number: null,
+    media_type: 'none',
+    image_path: null,
+    image_name: null,
+    youtube_url: null,
+    yt_start: null,
+    yt_end: null,
+    yt_sound: true,
+    yt_autoplay: false,
+    yt_hide_title: true,
+    is_complete: false,
+    ...overrides,
+  }
+  return { ...question, is_complete: isComplete(question) }
+}
+
+function seed({ finished }: { finished: boolean }) {
+  const db = mocks.db
+  db.quiz = { id: QUIZ_ID, name: 'Świąteczny Quiz' }
+  db.categories = categoryNames.map((name, index) => ({
+    id: `c${index + 1}`,
+    position: index + 1,
+    name,
+  }))
+  const questions: Question[] = []
+  for (let category = 1; category <= 9; category += 1) {
+    for (let position = 1; position <= 5; position += 1) {
+      const empty = !finished && category === 2 && position === 5
+      questions.push(
+        blank({
+          id: `q-${category}-${position}`,
+          category_id: `c${category}`,
+          position,
+          text: empty ? '' : `Pytanie ${category}.${position}`,
+          answer: empty ? '' : `Odpowiedź ${category}.${position}`,
+        }),
+      )
+    }
+  }
+  for (let position = 1; position <= 3; position += 1) {
+    questions.push(
+      blank({
+        id: `tb-${position}`,
+        position,
+        text: finished ? `Dogrywka ${position}` : '',
+        answer_number: finished ? position : null,
+      }),
+    )
+  }
+  db.questions = questions
+  db.failQuestionUpdates = 0
+  db.failAllQuestionUpdates = false
+  db.failCategoryUpdates = false
+  db.serverText = null
+  db.updates = []
+  db.deletedQuizzes = []
+  db.swaps = []
+}
+
+function overview() {
+  const questions = mocks.db.questions as Question[]
+  const categories = mocks.db.categories as Category[]
+  const completed = questions.filter((question) => question.is_complete).length
+  return {
+    id: mocks.db.quiz.id,
+    name: mocks.db.quiz.name,
+    updated_at: '2026-12-20T10:00:00Z',
+    completed_questions: completed,
+    is_finished: completed === 48 && categories.every((category) => category.name.trim() !== ''),
+  }
+}
+
+function sorted<T extends { position: number }>(rows: T[]) {
+  return [...rows].sort((a, b) => a.position - b.position)
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+  window.scrollTo = vi.fn()
+  seed({ finished: false })
+  mocks.auth.signOut.mockResolvedValue({ error: null })
+  mocks.list.mockResolvedValue({ data: [], error: null })
+  mocks.remove.mockResolvedValue({ error: null })
+  mocks.rpc.mockImplementation((name: string, args: { a: string; b: string }) => {
+    if (name !== 'swap_questions') return Promise.resolve({ data: null, error: null })
+    mocks.db.swaps.push(args)
+    const questions = mocks.db.questions as Question[]
+    const first = questions.find((question) => question.id === args.a)
+    const second = questions.find((question) => question.id === args.b)
+    if (first && second) {
+      const position = first.position
+      first.position = second.position
+      second.position = position
+    }
+    return Promise.resolve({ data: null, error: null })
+  })
+  mocks.from.mockImplementation((table: string) => {
+    const db = mocks.db
+    if (table === 'quiz_overview') {
+      return {
+        select: () => ({
+          order: () => Promise.resolve({ data: [overview()], error: null }),
+          eq: () => ({
+            maybeSingle: () => Promise.resolve({ data: overview(), error: null }),
+          }),
+        }),
+      }
+    }
+    if (table === 'categories') {
+      return {
+        select: () => ({
+          eq: () => ({
+            order: () =>
+              Promise.resolve({ data: sorted(db.categories as Category[]), error: null }),
+          }),
+        }),
+        update: (patch: Record<string, unknown>) => ({
+          eq: (_column: string, id: string) => {
+            db.updates.push({ table, id, patch })
+            if (db.failCategoryUpdates) return Promise.resolve({ error: new Error('boom') })
+            const row = (db.categories as Category[]).find((category) => category.id === id)
+            Object.assign(row ?? {}, patch)
+            return Promise.resolve({ error: null })
+          },
+        }),
+      }
+    }
+    if (table === 'questions') {
+      return {
+        select: () => ({
+          eq: () => ({
+            order: () => {
+              const rows = (db.questions as Question[]).map((question) =>
+                db.serverText !== null && question.id === 'q-2-5'
+                  ? { ...question, text: db.serverText }
+                  : { ...question },
+              )
+              return Promise.resolve({ data: sorted(rows), error: null })
+            },
+          }),
+        }),
+        update: (patch: Record<string, unknown>) => ({
+          eq: (_column: string, id: string) => ({
+            select: () => ({
+              single: () => {
+                db.updates.push({ table, id, patch })
+                if (db.failAllQuestionUpdates || db.failQuestionUpdates > 0) {
+                  db.failQuestionUpdates = Math.max(0, db.failQuestionUpdates - 1)
+                  return Promise.resolve({ data: null, error: new Error('boom') })
+                }
+                const row = (db.questions as Question[]).find((question) => question.id === id)
+                if (!row) return Promise.resolve({ data: null, error: new Error('missing') })
+                Object.assign(row, patch)
+                row.is_complete = isComplete(row)
+                return Promise.resolve({ data: { ...row }, error: null })
+              },
+            }),
+          }),
+        }),
+      }
+    }
+    if (table === 'quizzes') {
+      return {
+        update: (patch: Record<string, unknown>) => ({
+          eq: (_column: string, id: string) => {
+            db.updates.push({ table, id, patch })
+            Object.assign(db.quiz, patch)
+            return Promise.resolve({ error: null })
+          },
+        }),
+        delete: () => ({
+          eq: (_column: string, id: string) => {
+            db.deletedQuizzes.push(id)
+            return Promise.resolve({ error: null })
+          },
+        }),
+      }
+    }
+    const chain = {
+      select: () => chain,
+      eq: () => chain,
+      maybeSingle: () => Promise.resolve({ data: profile, error: null }),
+    }
+    return chain
+  })
+})
+
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
+function renderApp(path = `/quizzes/${QUIZ_ID}/edit`) {
+  mocks.auth.onAuthStateChange.mockImplementation(
+    (cb: (event: string, next: Session | null) => void) => {
+      cb('INITIAL_SESSION', session)
+      return { data: { subscription: { unsubscribe: vi.fn() } } }
+    },
+  )
+  const history = createMemoryHistory({ initialEntries: [path] })
+  render(
+    <AuthProvider>
+      <App history={history} />
+    </AuthProvider>,
+  )
+  return { history }
+}
+
+const SAVED = '✓ Zapisano wszystkie zmiany'
+const FAILED = 'Nie udało się zapisać. Spróbuj ponownie.'
+const waitLong = { timeout: 4000 }
+
+async function openEditor(path?: string) {
+  const rendered = renderApp(path)
+  await screen.findByLabelText('Nazwa quizu')
+  return rendered
+}
+
+function updates() {
+  return mocks.db.updates as Update[]
+}
+
+function navRow(name: RegExp) {
+  return within(screen.getByRole('navigation', { name: 'Kategorie' })).getByRole('button', { name })
+}
+
+test('opens the first category', async () => {
+  await openEditor()
+  expect((await screen.findByLabelText('Kategoria 1 · nazwa') as HTMLInputElement).value).toBe(
+    'Tradycje',
+  )
+  expect(navRow(/Tradycje/).getAttribute('aria-current')).toBe('true')
+})
+
+test('opens the category named in the address', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=3`)
+  expect((screen.getByLabelText('Kategoria 3 · nazwa') as HTMLInputElement).value).toBe(
+    'Filmy świąteczne',
+  )
+  expect(navRow(/Filmy świąteczne/).getAttribute('aria-current')).toBe('true')
+})
+
+test('opens the tie-breakers when the address asks for them', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=tb`)
+  expect(screen.getByRole('heading', { name: 'Dogrywka' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Pytanie dogrywkowe 3' })).toBeTruthy()
+  expect(navRow(/Dogrywka/).getAttribute('aria-current')).toBe('true')
+})
+
+test('opens the first category when the address names one that does not exist', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=12`)
+  expect(screen.getByLabelText('Kategoria 1 · nazwa')).toBeTruthy()
+})
+
+test('opens only the first unfinished question of a category', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(screen.getByRole('heading', { name: 'Pytanie 5' })).toBeTruthy()
+  expect(screen.getAllByLabelText('Treść pytania')).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Edytuj pytanie 1' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Edytuj pytanie 5' })).toBeNull()
+})
+
+test('opens several questions of a category at once', async () => {
+  await openEditor()
+  expect(screen.queryByLabelText('Treść pytania')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 4' }))
+  expect(screen.getAllByLabelText('Treść pytania')).toHaveLength(2)
+  expect(screen.getByRole('heading', { name: 'Pytanie 2' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Pytanie 4' })).toBeTruthy()
+})
+
+test('saves a typed question', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowe pytanie')
+  expect(updates()).toEqual([])
+  await waitFor(
+    () =>
+      expect(updates()).toEqual([
+        { table: 'questions', id: 'q-2-5', patch: { text: 'Nowe pytanie' } },
+      ]),
+    waitLong,
+  )
+  await screen.findByText(SAVED)
+})
+
+test('shows the progress of each category', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(navRow(/Tradycje/).textContent).toContain('5/5')
+  expect(navRow(/Sporty zimowe/).textContent).toContain('4/5')
+  expect(navRow(/Dogrywka/).textContent).toContain('0/3')
+  expect(screen.getByText('Struktura · 44/48')).toBeTruthy()
+})
+
+test('updates the progress after a question is filled in', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
+  expect(screen.getByText('Struktura · 45/48')).toBeTruthy()
+})
+
+test('keeps unsaved text when leaving', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Ostatnie litery')
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(updates()).toEqual([
+    { table: 'questions', id: 'q-2-5', patch: { text: 'Ostatnie litery' } },
+  ])
+})
+
+test('leaves without a warning when everything is saved', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Tekst')
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(confirm).not.toHaveBeenCalled()
+})
+
+test('warns before leaving with text that could not be saved', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  mocks.db.failAllQuestionUpdates = true
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Tekst')
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+  expect(screen.getByLabelText('Nazwa quizu')).toBeTruthy()
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('Tekst')
+  confirm.mockReturnValue(true)
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+})
+
+test('refreshes the quiz list after leaving the editor', async () => {
+  const { history } = renderApp('/quizzes')
+  await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
+  await screen.findByLabelText('Nazwa quizu')
+  await act(async () => {
+    history.push(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  })
+  await userEvent.type(await screen.findByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByText('45/48 pytań')).toBeTruthy()
+})
+
+test('explains a failed save and retries', async () => {
+  mocks.db.failQuestionUpdates = 1
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Tekst')
+  await userEvent.tab()
+  expect((await screen.findByRole('alert')).textContent).toContain(FAILED)
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('Tekst')
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  await screen.findByText(SAVED)
+  expect(updates().at(-1)).toEqual({
+    table: 'questions',
+    id: 'q-2-5',
+    patch: { text: 'Tekst' },
+  })
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('Tekst')
+})
+
+test('keeps typed text when the quiz is loaded again with another value', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const field = screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
+  await userEvent.type(field, 'Moje słowa')
+  mocks.db.serverText = 'Stara wersja'
+  await act(async () => {
+    window.dispatchEvent(new Event('visibilitychange'))
+  })
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(field.value).toBe('Moje słowa')
+  await waitFor(() => expect(updates()).toHaveLength(1), waitLong)
+  expect(field.value).toBe('Moje słowa')
+})
+
+test('swaps two questions', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Przesuń w dół' }))
+  await waitFor(() => expect(mocks.db.swaps).toEqual([{ a: 'q-1-1', b: 'q-1-2' }]))
+  const moved = await screen.findByRole('heading', { name: 'Pytanie 2' })
+  const card = moved.closest('section') as HTMLElement
+  expect((within(card).getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe(
+    'Pytanie 1.1',
+  )
+  expect(screen.getByText('Pytanie 1.2').previousElementSibling?.textContent).toBe('P1')
+})
+
+test('does not move the first question up or the last one down', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 5' }))
+  const buttons = screen.getAllByRole('button', { name: 'Przesuń w górę' })
+  expect((buttons[0] as HTMLButtonElement).disabled).toBe(true)
+  const down = screen.getAllByRole('button', { name: 'Przesuń w dół' })
+  expect((down[1] as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('clears a question after confirming', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  expect(updates()).toEqual([])
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }))
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  expect(updates()).toHaveLength(1)
+  expect(updates()[0].id).toBe('q-1-1')
+  expect(updates()[0].patch).toMatchObject({ text: '', answer: '', media_type: 'none' })
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('')
+  expect(navRow(/Tradycje/).textContent).toContain('4/5')
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  expect(updates()).toHaveLength(1)
+})
+
+test('keeps the clear dialog open when clearing fails', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  mocks.db.failQuestionUpdates = 1
+  await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }))
+  expect(await screen.findByText('Nie udało się wyczyścić pytania. Spróbuj ponownie.')).toBeTruthy()
+  expect(screen.getByRole('alertdialog')).toBeTruthy()
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe(
+    'Pytanie 1.1',
+  )
+})
+
+test('renames the quiz', async () => {
+  await openEditor()
+  const field = screen.getByLabelText('Nazwa quizu')
+  await userEvent.clear(field)
+  await userEvent.type(field, '  Nowa nazwa  ')
+  await userEvent.tab()
+  await waitFor(() =>
+    expect(updates()).toContainEqual({
+      table: 'quizzes',
+      id: QUIZ_ID,
+      patch: { name: 'Nowa nazwa' },
+    }),
+  )
+})
+
+test('does not save an empty quiz name', async () => {
+  await openEditor()
+  const field = screen.getByLabelText('Nazwa quizu')
+  await userEvent.clear(field)
+  await userEvent.tab()
+  await new Promise((resolve) => setTimeout(resolve, 100))
+  expect(updates()).toEqual([])
+})
+
+test('renames a category', async () => {
+  await openEditor()
+  const field = screen.getByLabelText('Kategoria 1 · nazwa')
+  await userEvent.clear(field)
+  await userEvent.type(field, 'Nowa kategoria')
+  await userEvent.tab()
+  await waitFor(() =>
+    expect(updates()).toContainEqual({
+      table: 'categories',
+      id: 'c1',
+      patch: { name: 'Nowa kategoria' },
+    }),
+  )
+  await waitFor(() => expect(navRow(/Nowa kategoria/)).toBeTruthy())
+})
+
+test('saves a tie-breaker answer as a number', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=tb`)
+  await userEvent.type(screen.getAllByLabelText('Poprawna odpowiedź (liczba)')[0], '8 849,5')
+  await userEvent.tab()
+  await waitFor(() =>
+    expect(updates()).toContainEqual({
+      table: 'questions',
+      id: 'tb-1',
+      patch: { answer_number: 8849.5 },
+    }),
+  )
+})
+
+test('deletes the quiz and returns to the list', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Usuń quiz' }),
+  )
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(mocks.db.deletedQuizzes).toEqual([QUIZ_ID])
+  expect(mocks.list).toHaveBeenCalledWith(`u1/${QUIZ_ID}`, { limit: 1000 })
+})
+
+test('stays in the editor when deleting the quiz fails', async () => {
+  const from = mocks.from.getMockImplementation()!
+  mocks.from.mockImplementation((table: string) =>
+    table === 'quizzes'
+      ? {
+          delete: () => ({ eq: () => Promise.resolve({ error: new Error('boom') }) }),
+        }
+      : from(table),
+  )
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Usuń quiz' }),
+  )
+  expect(await screen.findByText('Nie udało się usunąć quizu. Spróbuj ponownie.')).toBeTruthy()
+  expect(screen.getByLabelText('Nazwa quizu')).toBeTruthy()
+})
+
+function startButton() {
+  return screen.getByRole('button', { name: '▶ Rozpocznij grę' }) as HTMLButtonElement
+}
+
+test('allows starting the game only when the quiz is finished', async () => {
+  await openEditor()
+  expect(startButton().disabled).toBe(true)
+  const hint = document.getElementById(startButton().getAttribute('aria-describedby') ?? '')
+  expect(hint?.textContent).toBe('Uzupełnij wszystkie pytania, aby zagrać.')
+})
+
+test('enables starting the game when everything is filled in', async () => {
+  seed({ finished: true })
+  await openEditor()
+  expect(startButton().disabled).toBe(false)
+  expect(startButton().getAttribute('aria-describedby')).toBeNull()
+})
+
+test('enables starting the game after the last question is filled in', async () => {
+  seed({ finished: true })
+  const last = (mocks.db.questions as Question[]).find((question) => question.id === 'q-2-5')!
+  Object.assign(last, { text: '', answer: '', is_complete: false })
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(startButton().disabled).toBe(true)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  await waitFor(() => expect(startButton().disabled).toBe(false), waitLong)
+})
+
+test('does not allow starting the game while a category has no name', async () => {
+  seed({ finished: true })
+  await openEditor()
+  const field = screen.getByLabelText('Kategoria 1 · nazwa')
+  expect(startButton().disabled).toBe(false)
+  await userEvent.clear(field)
+  await userEvent.tab()
+  await waitFor(() => expect(startButton().disabled).toBe(true), waitLong)
+})
+
+test('goes to the next and the previous category', async () => {
+  const { history } = await openEditor()
+  expect(screen.queryByRole('link', { name: /^← Kategoria/ })).toBeNull()
+  await userEvent.click(screen.getByRole('link', { name: 'Kategoria 2 →' }))
+  expect(await screen.findByLabelText('Kategoria 2 · nazwa')).toBeTruthy()
+  expect(history.location.search).toBe('?c=2')
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 1' }))
+  expect(await screen.findByLabelText('Kategoria 1 · nazwa')).toBeTruthy()
+})
+
+test('goes from the last category to the tie-breakers and back', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=9`)
+  await userEvent.click(screen.getByRole('link', { name: 'Dogrywka →' }))
+  expect(await screen.findByRole('heading', { name: 'Dogrywka' })).toBeTruthy()
+  expect(screen.queryByRole('link', { name: /→$/ })).toBeNull()
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 9' }))
+  expect(await screen.findByLabelText('Kategoria 9 · nazwa')).toBeTruthy()
+})
+
+test('opens a category from the list on the left', async () => {
+  const { history } = await openEditor()
+  await userEvent.click(navRow(/Filmy świąteczne/))
+  expect(await screen.findByLabelText('Kategoria 3 · nazwa')).toBeTruthy()
+  expect(history.location.search).toBe('?c=3')
+  await userEvent.click(navRow(/Dogrywka/))
+  expect(await screen.findByRole('heading', { name: 'Dogrywka' })).toBeTruthy()
+  expect(history.location.search).toBe('?c=tb')
+})
+
+test('goes back to the list when the quiz does not exist', async () => {
+  const from = mocks.from.getMockImplementation()!
+  mocks.from.mockImplementation((table: string) =>
+    table === 'quiz_overview'
+      ? {
+          select: () => ({
+            order: () => Promise.resolve({ data: [], error: null }),
+            eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }),
+          }),
+        }
+      : from(table),
+  )
+  const { history } = renderApp()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(history.location.pathname).toBe('/quizzes')
+})

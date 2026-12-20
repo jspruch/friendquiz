@@ -184,6 +184,15 @@ test('flushAll saves every field that has unsaved changes', async () => {
   expect(saveB).toHaveBeenCalledWith('b2')
 })
 
+test('reads the current state right after flushAll even from an old render', async () => {
+  const save = vi.fn().mockRejectedValue(new Error('boom'))
+  const { result, rerender } = setup(save)
+  const old = result.current.tracker
+  rerender({ value: 'ab' })
+  await act(() => old.flushAll())
+  expect(old.getState()).toBe('failed')
+})
+
 test('still reports a failed save after the field is unmounted', async () => {
   const save = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
   function Field({ value }: { value: string }) {

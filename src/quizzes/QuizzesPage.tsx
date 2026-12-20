@@ -4,13 +4,13 @@ import { Link, useNavigate } from '@tanstack/react-router'
 import { AppHeader } from '@/components/AppHeader'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { editorQuery } from '@/editor/editor-data'
 import { CreateQuizDialog } from '@/quizzes/CreateQuizDialog'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
 import { QuizCard } from '@/quizzes/QuizCard'
 import {
   createQuiz,
   deleteQuiz,
-  quizQuery,
   quizzesQuery,
   visibleQuizzes,
   type QuizSort,
@@ -60,7 +60,7 @@ export function QuizzesPage({
   async function remove() {
     if (!toDelete) return
     await deleteQuiz(userId, toDelete.id)
-    queryClient.removeQueries({ queryKey: quizQuery(userId, toDelete.id).queryKey })
+    queryClient.removeQueries({ queryKey: editorQuery(toDelete.id).queryKey })
     await refresh()
     setToDelete(null)
   }

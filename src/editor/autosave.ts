@@ -90,6 +90,7 @@ export function useSaveTracker(): {
   state: SaveState
   retry: () => void
   flushAll: () => Promise<void>
+  getState: () => SaveState
 } {
   const store = useContext(StoreContext)
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
@@ -98,6 +99,7 @@ export function useSaveTracker(): {
       state,
       retry: () => store.retry(),
       flushAll: () => store.flushAll(),
+      getState: () => store.getState(),
     }),
     [state, store],
   )

@@ -94,6 +94,14 @@ const quizzesRoute = createRoute({
 const quizEditorRoute = createRoute({
   getParentRoute: () => withProfileRoute,
   path: '/quizzes/$quizId/edit',
+  validateSearch: (search: Record<string, unknown>): { c?: number | 'tb' } => {
+    const value = search.c
+    if (value === 'tb') return { c: 'tb' }
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 9) {
+      return { c: value }
+    }
+    return {}
+  },
   component: QuizEditorRoute,
 })
 
