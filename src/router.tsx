@@ -114,7 +114,7 @@ const notFoundRoute = createRoute({
   },
 })
 
-const previewRoutes = import.meta.env.DEV
+export const previewRoutes = import.meta.env.DEV
   ? [
       createRoute({
         getParentRoute: () => rootRoute,

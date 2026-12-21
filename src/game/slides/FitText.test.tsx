@@ -1,7 +1,7 @@
 import { act, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import { FitText } from './FitText'
-import { fontSizeOf, stubLayout, stubResizeObserver } from './layout-stubs'
+import { fontSizeOf, stubLayout, stubResizeObserver, trackResizeObservers } from './layout-stubs'
 
 const box = { clientHeight: 100, clientWidth: 1000 }
 
@@ -43,6 +43,15 @@ test('fits again when the box changes size', () => {
   size.clientHeight = 50
   act(() => callbacks.forEach((callback) => callback()))
   expect(screen.getByText('a'.repeat(30)).style.fontSize).toBe('16px')
+})
+
+test('stops watching the box when the text is removed', () => {
+  const tally = trackResizeObservers()
+  stubLayout(box, () => 0)
+  const { unmount } = render(<FitText text="abc" max={72} min={12} />)
+  expect(tally.created).toBeGreaterThan(0)
+  unmount()
+  expect(tally.disconnected).toBe(tally.created)
 })
 
 test('fits again when the font has loaded', async () => {

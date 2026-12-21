@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { Team } from '../slide-types'
-import { fontSizeOf, stubLayout } from './layout-stubs'
+import { fontSizeOf, stubLayout, trackResizeObservers } from './layout-stubs'
 import { LobbySlide } from './LobbySlide'
 
 function teams(count: number): Team[] {
@@ -11,6 +11,15 @@ function teams(count: number): Team[] {
     color: index,
   }))
 }
+
+test('stops watching the team list when the slide is removed', () => {
+  const tally = trackResizeObservers()
+  stubLayout({ clientHeight: 400, clientWidth: 600 }, () => 0)
+  const { unmount } = render(<LobbySlide quizName="Quiz" teams={teams(5)} />)
+  expect(tally.created).toBeGreaterThan(0)
+  unmount()
+  expect(tally.disconnected).toBe(tally.created)
+})
 
 test('shows the quiz name, the tagline and the closing line', () => {
   render(<LobbySlide quizName="Świąteczny Quiz 2026" teams={null} />)

@@ -55,6 +55,24 @@ export function stubResizeObserver() {
   return callbacks
 }
 
+export function trackResizeObservers() {
+  const tally = { created: 0, disconnected: 0 }
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor() {
+        tally.created += 1
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        tally.disconnected += 1
+      }
+    },
+  )
+  return tally
+}
+
 afterEach(() => {
   for (const key of ['scrollHeight', 'clientHeight', 'clientWidth', 'scrollWidth']) {
     delete (HTMLElement.prototype as unknown as Record<string, unknown>)[key]

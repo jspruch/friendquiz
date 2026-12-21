@@ -166,6 +166,12 @@ describe('buildSequence', () => {
     expect(audience('final')).toBe('final')
   })
 
+  it('treats more than 3 tie-breakers as 3', () => {
+    const three = buildSequence(input({ tieBreakers: 3 }))
+    expect(buildSequence(input({ tieBreakers: 5 }))).toEqual(three)
+    expect(buildSequence(input({ tieBreakers: 100 }))).toEqual(three)
+  })
+
   it('keeps the keys and their order when tie-breakers are added later', () => {
     const without = buildSequence(input()).map((s) => s.key)
     const withTies = buildSequence(input({ tieBreakers: 3 })).map((s) => s.key)

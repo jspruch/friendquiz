@@ -15,6 +15,7 @@ type SequenceInput = {
 const QUESTIONS_PER_CATEGORY = 5
 const CATEGORIES_PER_ROUND = 3
 const ROUNDS = [1, 2, 3] as const
+const MAX_TIE_BREAKERS = 3
 
 function pageKey(base: string, page: number): string {
   return page === 1 ? base : `${base}-${page}`
@@ -54,7 +55,7 @@ export function buildSequence(input: SequenceInput): Step[] {
     }
   }
 
-  for (let number = 1; number <= input.tieBreakers; number += 1) {
+  for (let number = 1; number <= Math.min(MAX_TIE_BREAKERS, input.tieBreakers); number += 1) {
     player(`tb${number}`, `★ Dogrywka ${number}`)
     adminOnly(`tb${number}-guesses`, `Odpowiedzi drużyn · dogrywka ${number}`)
     player(`tb${number}-answer`, `Odpowiedź · dogrywka ${number}`)

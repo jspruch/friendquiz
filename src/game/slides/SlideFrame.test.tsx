@@ -1,7 +1,7 @@
 import { act, render } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { SlideFrame } from './SlideFrame'
-import { stubLayout, stubResizeObserver } from './layout-stubs'
+import { stubLayout, stubResizeObserver, trackResizeObservers } from './layout-stubs'
 
 function parts(container: HTMLElement) {
   const frame = container.firstElementChild as HTMLElement
@@ -24,6 +24,15 @@ test('draws the slide on a 1440 by 810 stage', () => {
   expect(stage.style.width).toBe('1440px')
   expect(stage.style.height).toBe('810px')
   expect(stage.contains(getByText('Treść'))).toBe(true)
+})
+
+test('stops watching its container when it is removed', () => {
+  const tally = trackResizeObservers()
+  stubLayout({ clientWidth: 800, clientHeight: 600 }, () => 0)
+  const { unmount } = render(<SlideFrame>x</SlideFrame>)
+  expect(tally.created).toBe(1)
+  unmount()
+  expect(tally.disconnected).toBe(1)
 })
 
 test('scales the stage up to fill a larger container', () => {

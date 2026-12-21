@@ -128,6 +128,14 @@ test('shows a crown above every winner', () => {
   expect(document.querySelectorAll('svg[data-crown]').length).toBe(2)
 })
 
+test('shows the shared place of teams that tie below the podium', () => {
+  show([row(0, 1), row(1, 2), row(2, 3), row(3, 4), row(4, 4), row(5, 6)])
+  const places = Array.from(document.querySelectorAll('tbody tr')).map(
+    (tr) => tr.firstElementChild?.textContent,
+  )
+  expect(places).toEqual(['4.', '4.', '6.'])
+})
+
 test('shows only the table on page 2 and later', () => {
   show(distinct(30).slice(13, 25), 2, 3)
   expect(screen.queryByText('Zwycięzcy wieczoru')).toBeNull()

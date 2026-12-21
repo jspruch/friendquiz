@@ -485,6 +485,57 @@ test('makes the player taller than the picture when the title is hidden', async 
   expect(parseFloat(frame.style.top)).toBeLessThan(0)
 })
 
+test('pushes the title out of the picture by 120 of 540 design pixels on both sides', async () => {
+  await mount()
+  const frame = screen.getByTestId('clip-player')
+  expect(parseFloat(frame.style.height)).toBeCloseTo(100 * (1 + 240 / 540), 2)
+  expect(parseFloat(frame.style.top)).toBeCloseTo((-100 * 120) / 540, 2)
+})
+
+test('keeps the pointer away from the player so that YouTube gets no clicks', async () => {
+  await mount()
+  expect(screen.getByTestId('clip-player').className).toContain('pointer-events-none')
+})
+
+test('keeps the cover on while the player loads', async () => {
+  render(<ClipStage {...props()} />)
+  await act(async () => {})
+  await act(async () => {})
+  expect(FakePlayer.instances).toHaveLength(1)
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
+})
+
+test('stops following the clip when it is removed while playing', async () => {
+  vi.useFakeTimers()
+  const { player, view } = await mount({ playing: true })
+  await settle(player)
+  expect(vi.getTimerCount()).toBeGreaterThan(0)
+  view.unmount()
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('stops following the clip once it is no longer playing', async () => {
+  vi.useFakeTimers()
+  const { player } = await mount({ playing: true })
+  await settle(player)
+  expect(vi.getTimerCount()).toBeGreaterThan(0)
+  await act(async () => player.emit(2))
+  expect(vi.getTimerCount()).toBe(0)
+})
+
+test('does not create a player when the player script arrives after the clip was removed', async () => {
+  delete (window as typeof globalThis & { YT?: unknown }).YT
+  const view = render(<ClipStage {...props()} />)
+  await act(async () => {})
+  await act(async () => {})
+  view.unmount()
+  ;(window as typeof globalThis & { YT?: unknown }).YT = { Player: FakePlayer }
+  await act(async () => {
+    ;(window as typeof globalThis & { onYouTubeIframeAPIReady?: () => void }).onYouTubeIframeAPIReady?.()
+  })
+  expect(FakePlayer.instances).toHaveLength(0)
+})
+
 test('keeps the player as tall as the picture when the title may show', async () => {
   await mount({ clip: { ...clip, hideTitle: false } })
   const frame = screen.getByTestId('clip-player')
