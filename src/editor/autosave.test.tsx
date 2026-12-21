@@ -68,6 +68,50 @@ test('reports saving until the save finishes', async () => {
   expect(result.current.tracker.state).toBe('saved')
 })
 
+test('revert drops a waiting value without saving it and shows the saved one', async () => {
+  const save = vi.fn().mockResolvedValue(undefined)
+  const { result } = setup(save)
+  act(() => result.current.field.setValue('b'))
+  expect(result.current.tracker.state).toBe('saving')
+  let shown = ''
+  act(() => {
+    shown = result.current.field.revert()
+  })
+  expect(shown).toBe('a')
+  expect(result.current.field.value).toBe('a')
+  expect(result.current.tracker.state).toBe('saved')
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  expect(save).not.toHaveBeenCalled()
+})
+
+test('revert keeps the value that is already being saved', async () => {
+  const pending = deferred()
+  const save = vi.fn().mockReturnValue(pending.promise)
+  const { result } = setup(save)
+  act(() => result.current.field.setValue('b'))
+  await act(() => vi.advanceTimersByTimeAsync(800))
+  let shown = ''
+  act(() => {
+    shown = result.current.field.revert()
+  })
+  expect(shown).toBe('b')
+  await act(async () => pending.resolve())
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  expect(save).toHaveBeenCalledTimes(1)
+  expect(save).toHaveBeenCalledWith('b')
+})
+
+test('revert does nothing when nothing is waiting', () => {
+  const save = vi.fn().mockResolvedValue(undefined)
+  const { result } = setup(save)
+  let shown = ''
+  act(() => {
+    shown = result.current.field.revert()
+  })
+  expect(shown).toBe('a')
+  expect(save).not.toHaveBeenCalled()
+})
+
 test('saves right away on flush', async () => {
   const save = vi.fn().mockResolvedValue(undefined)
   const { result } = setup(save)

@@ -31,7 +31,7 @@ function readDrafts(drafts: Drafts): {
   const end = drafts.end.trim() === '' ? null : parseTime(drafts.end)
   const startInvalid = drafts.start.trim() !== '' && start === null
   const endInvalid = drafts.end.trim() !== '' && end === null
-  const order = start !== null && end !== null && end <= start
+  const order = end !== null && end <= (start ?? 0)
   const range = startInvalid || endInvalid || order ? null : { start, end }
   return { range, startInvalid, endInvalid, order }
 }
@@ -45,7 +45,7 @@ function fragmentLabel(range: Range, duration: number | null): string | null {
   const from = range.start ?? 0
   const to = range.end ?? duration
   if (to === null || to <= from) return null
-  return `Podgląd fragmentu ${formatTime(from)}–${formatTime(to)} (${to - from} s)`
+  return `Podgląd fragmentu ${formatTime(from)}–${formatTime(to)} (${Math.round(to - from)} s)`
 }
 
 function FieldError({ id, children }: { id: string; children: string }) {
@@ -140,9 +140,22 @@ export function YouTubeEditor({
     const next = { ...drafts, [field]: value }
     setDrafts(next)
     const result = readDrafts(next)
-    if (result.range === null) return
+    if (result.range === null) {
+      setOwnRange(range.revert())
+      return
+    }
     setOwnRange(result.range)
     range.setValue(result.range)
+  }
+
+  function commitTime() {
+    void range.flush()
+  }
+
+  function onTimeKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    commitTime()
   }
 
   function changeOption(field: keyof Options, checked: boolean) {
@@ -210,6 +223,8 @@ export function YouTubeEditor({
                 aria-invalid={parsed.startInvalid}
                 aria-describedby={parsed.startInvalid ? `yt-start-error-${id}` : undefined}
                 onChange={(event) => changeTime('start', event.target.value)}
+                onBlur={commitTime}
+                onKeyDown={onTimeKeyDown}
                 className={timeInputClass}
               />
               {parsed.startInvalid && (
@@ -229,6 +244,8 @@ export function YouTubeEditor({
                   parsed.endInvalid || parsed.order ? `yt-end-error-${id}` : undefined
                 }
                 onChange={(event) => changeTime('end', event.target.value)}
+                onBlur={commitTime}
+                onKeyDown={onTimeKeyDown}
                 className={timeInputClass}
               />
               {parsed.endInvalid && (

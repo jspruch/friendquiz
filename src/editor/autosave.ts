@@ -18,6 +18,7 @@ type Entry = {
   key: string
   latest: unknown
   saved: unknown
+  inFlight: unknown
   status: 'waiting' | 'saving' | 'failed'
   save: (value: never) => Promise<void>
   equals: Equals<never>
@@ -88,6 +89,7 @@ function createStore() {
     try {
       while (!entry.discarded && !same(entry)) {
         const value = entry.latest
+        entry.inFlight = value
         entry.status = 'saving'
         update()
         try {
@@ -140,6 +142,7 @@ function createStore() {
           key,
           latest: value,
           saved: options.baseline,
+          inFlight: options.baseline,
           status: 'waiting',
           save: options.save as Entry['save'],
           equals: options.equals as Entry['equals'],
@@ -166,6 +169,14 @@ function createStore() {
         void drain(current)
       }, current.delayMs)
       update()
+    },
+    revert<T>(key: string): { value: T } | null {
+      const entry = entries.get(key)
+      if (!entry) return null
+      entry.latest = entry.running ? entry.inFlight : entry.saved
+      clearTimer(entry)
+      if (!entry.running) remove(entry)
+      return { value: entry.latest as T }
     },
     flush(key: string): Promise<void> {
       const entry = entries.get(key)
@@ -265,7 +276,12 @@ export function useAutosavedValue<T>(
   cached: T,
   save: (value: T) => Promise<void>,
   options?: { delayMs?: number; equals?: Equals<T> },
-): { value: T; setValue: (value: T) => void; flush: () => Promise<void> } {
+): {
+  value: T
+  setValue: (value: T) => void
+  flush: () => Promise<void>
+  revert: () => T
+} {
   const store = useStore()
   const delayMs = options?.delayMs ?? 800
   const equals = options?.equals ?? sameValue
@@ -296,5 +312,10 @@ export function useAutosavedValue<T>(
       store.write(key, next, { baseline: cached, save, equals, delayMs })
     },
     flush: () => store.flush(key),
+    revert: () => {
+      const back = store.revert<T>(key)?.value ?? cached
+      setValueState(back)
+      return back
+    },
   }
 }

@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { makeQuestion } from './test-helpers'
 import type { Question, QuestionPatch } from './types'
@@ -25,7 +26,7 @@ const ID = 'dQw4w9WgXcQ'
 const CANONICAL = `https://www.youtube.com/watch?v=${ID}`
 
 beforeEach(() => {
-  vi.useFakeTimers()
+  vi.useFakeTimers({ shouldAdvanceTime: true })
   preview.props = null
 })
 
@@ -251,6 +252,104 @@ test('refuses a start that moves past the end and saves once the end is fixed', 
   expect(screen.queryByText('Koniec musi być po starcie.')).toBeNull()
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith({ yt_start: 120, yt_end: 180 })
+})
+
+function typist() {
+  return userEvent.setup({ delay: null })
+}
+
+test('saves nothing while a start is typed key by key towards an end that is not after it', async () => {
+  const { onChange } = setup({ yt_start: 42, yt_end: 65 })
+  const person = typist()
+  await person.clear(start())
+  await person.type(start(), '1:30')
+  await settle(5000)
+  expect(screen.getByText('Koniec musi być po starcie.')).toBeTruthy()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('drops a valid time that was waiting when the next key makes the text invalid', async () => {
+  const { onChange } = setup()
+  const person = typist()
+  await person.type(start(), '1')
+  await person.type(start(), ':')
+  await settle(5000)
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('saves the time that is complete after typing key by key', async () => {
+  const { onChange } = setup()
+  await typist().type(end(), '1:05')
+  await settle()
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ yt_start: null, yt_end: 65 })
+})
+
+test('saves the time as it is when the person leaves the field', async () => {
+  const { onChange } = setup()
+  const person = typist()
+  await person.type(start(), '1:05')
+  expect(onChange).not.toHaveBeenCalled()
+  await act(async () => {
+    start().blur()
+  })
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ yt_start: 65, yt_end: null })
+})
+
+test('saves the time when Enter is pressed in the field', async () => {
+  const { onChange } = setup()
+  await typist().type(end(), '1:05{Enter}')
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ yt_start: null, yt_end: 65 })
+})
+
+test('saves nothing when the person leaves the field with an invalid time', async () => {
+  const { onChange } = setup()
+  const person = typist()
+  await person.type(start(), '1:75')
+  await act(async () => {
+    start().blur()
+  })
+  await settle(5000)
+  expect(screen.getByText('Wpisz czas jako m:ss, np. 1:05.')).toBeTruthy()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('refuses an end of 0:00 when there is no start', async () => {
+  const { onChange } = setup()
+  await typist().type(end(), '0:00')
+  await settle(5000)
+  expect(screen.getByText('Koniec musi być po starcie.')).toBeTruthy()
+  expect(onChange).not.toHaveBeenCalled()
+})
+
+test('saves a start when leaving it and refuses an end typed next that is not after it', async () => {
+  const { onChange } = setup()
+  const person = typist()
+  await person.type(start(), '1:00')
+  await person.type(end(), '0:30')
+  await settle(5000)
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ yt_start: 60, yt_end: null })
+  expect(screen.getByText('Koniec musi być po starcie.')).toBeTruthy()
+  await person.clear(end())
+  await person.type(end(), '2:00')
+  await settle()
+  expect(onChange).toHaveBeenCalledTimes(2)
+  expect(onChange).toHaveBeenLastCalledWith({ yt_start: 60, yt_end: 120 })
+})
+
+test('keeps the typed text in the field after an earlier value was dropped', async () => {
+  setup({ yt_start: 42, yt_end: 65 })
+  await typist().type(start(), '9')
+  expect(start().value).toBe('0:429')
+})
+
+test('shows whole seconds in the fragment label', () => {
+  setup({ yt_start: 5 })
+  act(() => preview.props?.onMeta({ title: 'Film', duration: 1343.661 }))
+  expect(screen.getByText('Podgląd fragmentu 0:05–22:23 (1339 s)')).toBeTruthy()
 })
 
 test('does not reformat what the person is typing', async () => {
