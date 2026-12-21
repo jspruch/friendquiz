@@ -11,23 +11,12 @@ vi.mock('./images', async () => {
 })
 
 import { ImageEditor } from './ImageEditor'
+import { idleImage, type ImageStatus } from './image-status'
 import { makeQuestion } from './test-helpers'
 import type { Question } from './types'
 
-function file(name: string, type = 'image/png', size = 100) {
-  const result = new File(['x'], name, { type })
-  Object.defineProperty(result, 'size', { value: size })
-  return result
-}
-
-function deferred() {
-  let resolve!: () => void
-  let reject!: (reason: unknown) => void
-  const promise = new Promise<void>((done, fail) => {
-    resolve = done
-    reject = fail
-  })
-  return { promise, resolve, reject }
+function file(name: string, type = 'image/png') {
+  return new File(['x'], name, { type })
 }
 
 const withImage = makeQuestion({
@@ -36,17 +25,19 @@ const withImage = makeQuestion({
   image_name: 'kadr_01.jpg',
 })
 
-function setup(question: Question = makeQuestion({ media_type: 'image' }), onUpload?: (file: File) => Promise<void>) {
-  const handler = onUpload ?? vi.fn().mockResolvedValue(undefined)
-  const view = render(<ImageEditor question={question} onUpload={handler} />)
-  return { onUpload: handler as ReturnType<typeof vi.fn>, ...view }
+function setup(question: Question = makeQuestion({ media_type: 'image' }), status: ImageStatus = idleImage) {
+  const onUpload = vi.fn()
+  const view = render(<ImageEditor question={question} status={status} onUpload={onUpload} />)
+  const show = (next: ImageStatus) =>
+    view.rerender(<ImageEditor question={question} status={next} onUpload={onUpload} />)
+  return { onUpload, show, ...view }
 }
 
 const input = () => screen.getByLabelText('Plik obrazu') as HTMLInputElement
 const zone = () => screen.getByText(/Upuść obraz/).closest('div') as HTMLElement
 
 function drop(target: HTMLElement, files: File[]) {
-  fireEvent.drop(target, { dataTransfer: { files } })
+  return fireEvent.drop(target, { dataTransfer: { files } })
 }
 
 beforeEach(() => {
@@ -70,14 +61,44 @@ test('shows the image with its file name and the replace hint', async () => {
   expect(screen.getByText('Upuść obraz, aby podmienić')).toBeTruthy()
 })
 
-test('uploads a dropped file', async () => {
+test('hands a dropped file to the page', async () => {
   const { onUpload } = setup()
   const dropped = file('kadr.png')
-  await act(async () => drop(zone(), [dropped]))
+  await act(async () => {
+    drop(zone(), [dropped])
+  })
   expect(onUpload).toHaveBeenCalledWith(dropped)
 })
 
-test('uploads a chosen file', async () => {
+test('replaces the picture when a file is dropped on it', async () => {
+  const { onUpload } = setup(withImage)
+  const dropped = file('nowy.png')
+  const picture = await screen.findByRole('img')
+  let notPrevented = true
+  await act(async () => {
+    notPrevented = drop(picture, [dropped])
+  })
+  expect(onUpload).toHaveBeenCalledWith(dropped)
+  expect(notPrevented).toBe(false)
+})
+
+test('lets a file be dropped by cancelling the drag over the picture', async () => {
+  setup(withImage)
+  const picture = await screen.findByRole('img')
+  expect(fireEvent.dragOver(picture)).toBe(false)
+})
+
+test('lets a file be dropped by cancelling the drag over the drop zone', () => {
+  setup()
+  expect(fireEvent.dragOver(zone())).toBe(false)
+})
+
+test('keeps the browser from opening a file dropped on the drop zone', () => {
+  setup()
+  expect(drop(zone(), [file('kadr.png')])).toBe(false)
+})
+
+test('hands a chosen file to the page', async () => {
   const { onUpload } = setup()
   const chosen = file('wybrany.png')
   await act(async () => {
@@ -93,64 +114,28 @@ test('opens the file picker from the button', () => {
   expect(click).toHaveBeenCalled()
 })
 
-test('shows that it is uploading until the upload finishes', async () => {
-  const pending = deferred()
-  setup(makeQuestion({ media_type: 'image' }), () => pending.promise)
-  await act(async () => drop(zone(), [file('a.png')]))
-  expect(screen.getByText('Wysyłanie…')).toBeTruthy()
-  await act(async () => pending.resolve())
-  expect(screen.queryByText('Wysyłanie…')).toBeNull()
+test('announces that it is uploading while the page says so', () => {
+  const { show } = setup(makeQuestion({ media_type: 'image' }))
+  expect(screen.queryByRole('status')).toBeNull()
+  show({ ...idleImage, uploading: true })
+  expect(screen.getByRole('status').textContent).toBe('Wysyłanie…')
+  show(idleImage)
+  expect(screen.queryByRole('status')).toBeNull()
 })
 
-test('refuses a file that is not an image without uploading', async () => {
-  const { onUpload } = setup()
-  await act(async () => drop(zone(), [file('a.pdf', 'application/pdf')]))
-  expect(onUpload).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert').textContent).toBe(
-    'Ten plik nie jest obrazem JPG, PNG, GIF ani WebP.',
-  )
+test.each([
+  ['type', 'Ten plik nie jest obrazem JPG, PNG, GIF ani WebP.'],
+  ['size', 'Obraz może mieć maksymalnie 10 MB.'],
+  ['upload', 'Nie udało się wysłać obrazu. Spróbuj ponownie.'],
+] as const)('shows the %s error from the page', (error, text) => {
+  setup(makeQuestion({ media_type: 'image' }), { ...idleImage, error })
+  expect(screen.getByRole('alert').textContent).toBe(text)
 })
 
-test('refuses an image over 10 MB without uploading', async () => {
-  const { onUpload } = setup()
-  await act(async () => drop(zone(), [file('duzy.png', 'image/png', 10 * 1024 * 1024 + 1)]))
-  expect(onUpload).not.toHaveBeenCalled()
-  expect(screen.getByRole('alert').textContent).toBe('Obraz może mieć maksymalnie 10 MB.')
-})
-
-test('shows the error and keeps the old image when the upload fails', async () => {
-  setup(withImage, vi.fn().mockRejectedValue(new Error('network')))
-  await screen.findByRole('img')
-  await act(async () => drop(zone(), [file('a.png')]))
-  expect(screen.getByRole('alert').textContent).toBe(
-    'Nie udało się wysłać obrazu. Spróbuj ponownie.',
-  )
-  expect((screen.getByRole('img') as HTMLImageElement).src).toBe('https://signed/1')
+test('keeps the old image while showing an upload error', async () => {
+  setup(withImage, { ...idleImage, error: 'upload' })
+  expect((await screen.findByRole('img') as HTMLImageElement).src).toBe('https://signed/1')
   expect(screen.getByText('kadr_01.jpg')).toBeTruthy()
-})
-
-test('clears the error when the next upload starts', async () => {
-  const onUpload = vi.fn().mockRejectedValueOnce(new Error('network')).mockResolvedValue(undefined)
-  setup(makeQuestion({ media_type: 'image' }), onUpload)
-  await act(async () => drop(zone(), [file('a.png')]))
-  expect(screen.getByRole('alert')).toBeTruthy()
-  await act(async () => drop(zone(), [file('b.png')]))
-  expect(screen.queryByRole('alert')).toBeNull()
-})
-
-test('shows only the result of the latest of two quick uploads', async () => {
-  const first = deferred()
-  const second = deferred()
-  const onUpload = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise)
-  setup(makeQuestion({ media_type: 'image' }), onUpload)
-  const target = zone()
-  await act(async () => drop(target, [file('a.png')]))
-  await act(async () => drop(target, [file('b.png')]))
-  await act(async () => first.reject(new Error('late failure')))
-  expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.getByText('Wysyłanie…')).toBeTruthy()
-  await act(async () => second.resolve())
-  expect(screen.queryByText('Wysyłanie…')).toBeNull()
 })
 
 test('asks for a new signed url once when the image fails to load', async () => {
@@ -187,10 +172,10 @@ test('retries again after an image loaded successfully', async () => {
   expect((screen.getByRole('img') as HTMLImageElement).src).toBe('https://signed/c')
 })
 
-test('loads the image again after a successful upload to the same path', async () => {
+test('loads the image again when the page reports a new version of the same path', async () => {
   mocks.imageUrl.mockResolvedValueOnce('https://signed/before').mockResolvedValueOnce('https://signed/after')
-  setup(withImage)
+  const { show } = setup(withImage)
   await screen.findByRole('img')
-  await act(async () => drop(zone(), [file('a.png')]))
+  await act(async () => show({ ...idleImage, version: 1 }))
   expect((screen.getByRole('img') as HTMLImageElement).src).toBe('https://signed/after')
 })

@@ -63,12 +63,31 @@ async function removeFile(path: string) {
   }
 }
 
+function serverRefused(failure: unknown): boolean {
+  if (typeof failure !== 'object' || failure === null || !('code' in failure)) return false
+  return typeof failure.code === 'string' && failure.code !== ''
+}
+
 export async function uploadImage(
   ownerId: string,
   quizId: string,
   question: Question,
   file: File,
-): Promise<Question> {
+): Promise<Question>
+export async function uploadImage(
+  ownerId: string,
+  quizId: string,
+  question: Question,
+  file: File,
+  beforeSave: () => boolean,
+): Promise<Question | null>
+export async function uploadImage(
+  ownerId: string,
+  quizId: string,
+  question: Question,
+  file: File,
+  beforeSave?: () => boolean,
+): Promise<Question | null> {
   const extension = checkImage(file)
   const path = `${ownerId}/${quizId}/${question.id}.${extension}`
   const { error } = await supabase.storage
@@ -76,6 +95,10 @@ export async function uploadImage(
     .upload(path, file, { upsert: true, contentType: file.type })
   if (error) throw error
   forgetImageUrl(path)
+  if (beforeSave && !beforeSave()) {
+    if (question.image_path !== path) await removeFile(path)
+    return null
+  }
   let saved: Question
   try {
     saved = await updateQuestion(question.id, {
@@ -84,7 +107,7 @@ export async function uploadImage(
       image_name: file.name.slice(0, MAX_NAME_LENGTH),
     })
   } catch (failure) {
-    if (question.image_path !== path) await removeFile(path)
+    if (serverRefused(failure) && question.image_path !== path) await removeFile(path)
     throw failure
   }
   const old = question.image_path

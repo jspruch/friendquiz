@@ -1,28 +1,30 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Button } from '@/components/ui/button'
-import { checkImage, forgetImageUrl, ImageError, imageUrl } from './images'
+import type { ImageStatus } from './image-status'
+import { forgetImageUrl, imageUrl } from './images'
 import type { Question } from './types'
 
-const TYPE_ERROR = 'Ten plik nie jest obrazem JPG, PNG, GIF ani WebP.'
-const SIZE_ERROR = 'Obraz może mieć maksymalnie 10 MB.'
-const UPLOAD_ERROR = 'Nie udało się wysłać obrazu. Spróbuj ponownie.'
+const ERRORS = {
+  type: 'Ten plik nie jest obrazem JPG, PNG, GIF ani WebP.',
+  size: 'Obraz może mieć maksymalnie 10 MB.',
+  upload: 'Nie udało się wysłać obrazu. Spróbuj ponownie.',
+}
 
 type Loaded = { path: string; version: number; url: string }
 
 export function ImageEditor({
   question,
+  status,
   onUpload,
 }: {
   question: Question
-  onUpload: (file: File) => Promise<void>
+  status: ImageStatus
+  onUpload: (file: File) => void
 }) {
   const path = question.image_path
-  const [version, setVersion] = useState(0)
+  const { uploading, error, version } = status
   const [loaded, setLoaded] = useState<Loaded | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const retried = useRef(false)
-  const calls = useRef(0)
   const picker = useRef<HTMLInputElement>(null)
 
   function load(target: string, current: number, isCancelled: () => boolean = () => false) {
@@ -53,38 +55,19 @@ export function ImageEditor({
     load(path, version)
   }
 
-  async function send(file: File) {
-    try {
-      checkImage(file)
-    } catch (failure) {
-      setError(failure instanceof ImageError && failure.code === 'size' ? SIZE_ERROR : TYPE_ERROR)
-      return
-    }
-    calls.current += 1
-    const id = calls.current
-    setError(null)
-    setUploading(true)
-    try {
-      await onUpload(file)
-      if (id !== calls.current) return
-      setVersion((current) => current + 1)
-      setUploading(false)
-    } catch {
-      if (id !== calls.current) return
-      setError(UPLOAD_ERROR)
-      setUploading(false)
-    }
-  }
-
   function onDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     const file = event.dataTransfer.files[0]
-    if (file) void send(file)
+    if (file) onUpload(file)
   }
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <div className="flex flex-wrap items-stretch gap-4">
+      <div
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={onDrop}
+        className="flex flex-wrap items-stretch gap-4"
+      >
         {path && (
           <div className="relative aspect-video min-w-0 flex-[0_1_260px] overflow-hidden rounded-[10px] bg-[#E0E7FF]">
             {url && (
@@ -105,14 +88,16 @@ export function ImageEditor({
             )}
           </div>
         )}
-        <div
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={onDrop}
-          className="flex min-w-0 flex-[1_1_220px] flex-col items-center justify-center gap-1.5 rounded-[10px] border-2 border-dashed border-[#A5B4FC] bg-background p-4 text-center"
-        >
-          <span className="text-sm font-semibold text-secondary-foreground">
-            {uploading ? 'Wysyłanie…' : path ? 'Upuść obraz, aby podmienić' : 'Upuść obraz tutaj'}
-          </span>
+        <div className="flex min-w-0 flex-[1_1_220px] flex-col items-center justify-center gap-1.5 rounded-[10px] border-2 border-dashed border-[#A5B4FC] bg-background p-4 text-center">
+          {uploading ? (
+            <span role="status" className="text-sm font-semibold text-secondary-foreground">
+              Wysyłanie…
+            </span>
+          ) : (
+            <span className="text-sm font-semibold text-secondary-foreground">
+              {path ? 'Upuść obraz, aby podmienić' : 'Upuść obraz tutaj'}
+            </span>
+          )}
           <span className="text-xs text-muted-foreground">JPG, PNG, GIF, WebP · do 10 MB</span>
           <Button
             type="button"
@@ -131,14 +116,14 @@ export function ImageEditor({
             onChange={(event) => {
               const file = event.target.files?.[0]
               event.target.value = ''
-              if (file) void send(file)
+              if (file) onUpload(file)
             }}
           />
         </div>
       </div>
       {error && (
         <span role="alert" className="text-[13px] text-destructive">
-          {error}
+          {ERRORS[error]}
         </span>
       )}
     </div>

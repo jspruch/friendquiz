@@ -131,23 +131,72 @@ test('keeps the file when the path stays the same', async () => {
   expect(mocks.remove).not.toHaveBeenCalled()
 })
 
-test('does not remove the old file when saving the row fails', async () => {
-  mocks.updateQuestion.mockRejectedValue(new Error('offline'))
+function refusal() {
+  return Object.assign(new Error('violates check constraint'), { code: '23514' })
+}
+
+test('removes only the new file and keeps the old one when the server refuses the row', async () => {
+  mocks.updateQuestion.mockRejectedValue(refusal())
   const old = `${OWNER}/${QUIZ}/${QUESTION}.png`
   await expect(
     uploadImage(OWNER, QUIZ, question({ image_path: old }), file('a', 'image/jpeg')),
-  ).rejects.toThrow('offline')
+  ).rejects.toThrow('violates check constraint')
   expect(mocks.remove).toHaveBeenCalledTimes(1)
   expect(mocks.remove).toHaveBeenCalledWith([`${OWNER}/${QUIZ}/${QUESTION}.jpg`])
 })
 
+test('keeps the new file when the answer to the row save is lost', async () => {
+  mocks.updateQuestion.mockRejectedValue(Object.assign(new Error('FetchError: offline'), { code: '' }))
+  await expect(
+    uploadImage(OWNER, QUIZ, question(), file('a', 'image/png')),
+  ).rejects.toThrow('FetchError: offline')
+  expect(mocks.remove).not.toHaveBeenCalled()
+})
+
 test('keeps the new file when saving fails but the row already points to its path', async () => {
-  mocks.updateQuestion.mockRejectedValue(new Error('offline'))
+  mocks.updateQuestion.mockRejectedValue(refusal())
   const same = `${OWNER}/${QUIZ}/${QUESTION}.png`
   await expect(
     uploadImage(OWNER, QUIZ, question({ image_path: same }), file('a', 'image/png')),
-  ).rejects.toThrow('offline')
+  ).rejects.toThrow('violates check constraint')
   expect(mocks.remove).not.toHaveBeenCalled()
+})
+
+test('asks whether the upload is still wanted after the file is uploaded and before the row is saved', async () => {
+  const order: string[] = []
+  mocks.upload.mockImplementation(async () => {
+    order.push('upload')
+    return { data: {}, error: null }
+  })
+  mocks.updateQuestion.mockImplementation(async () => {
+    order.push('save')
+    return question()
+  })
+  await uploadImage(OWNER, QUIZ, question(), file('a', 'image/png'), () => {
+    order.push('ask')
+    return true
+  })
+  expect(order).toEqual(['upload', 'ask', 'save'])
+})
+
+test('saves nothing and removes the new file when the upload is no longer wanted', async () => {
+  const saved = await uploadImage(OWNER, QUIZ, question(), file('a', 'image/png'), () => false)
+  expect(saved).toBeNull()
+  expect(mocks.updateQuestion).not.toHaveBeenCalled()
+  expect(mocks.remove).toHaveBeenCalledWith([`${OWNER}/${QUIZ}/${QUESTION}.png`])
+})
+
+test('keeps the file of the current picture when an unwanted upload went to the same path', async () => {
+  const same = `${OWNER}/${QUIZ}/${QUESTION}.png`
+  await uploadImage(OWNER, QUIZ, question({ image_path: same }), file('a', 'image/png'), () => false)
+  expect(mocks.remove).not.toHaveBeenCalled()
+})
+
+test('removes the new file and not the old one when an unwanted upload went to a new path', async () => {
+  const old = `${OWNER}/${QUIZ}/${QUESTION}.png`
+  await uploadImage(OWNER, QUIZ, question({ image_path: old }), file('a', 'image/jpeg'), () => false)
+  expect(mocks.remove).toHaveBeenCalledTimes(1)
+  expect(mocks.remove).toHaveBeenCalledWith([`${OWNER}/${QUIZ}/${QUESTION}.jpg`])
 })
 
 test('keeps the old image and saves nothing when the upload fails', async () => {

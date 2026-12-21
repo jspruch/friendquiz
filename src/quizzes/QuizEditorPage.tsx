@@ -25,7 +25,8 @@ import {
   type Category,
   type EditorData,
 } from '@/editor/editor-data'
-import { uploadImage } from '@/editor/images'
+import { idleImage, type ImageStatus } from '@/editor/image-status'
+import { checkImage, ImageError, uploadImage } from '@/editor/images'
 import type { Question, QuestionPatch } from '@/editor/types'
 import { useAutosavedText } from '@/editor/useAutosavedText'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
@@ -51,6 +52,7 @@ function CategoryView({
   isFirst,
   onNameChange,
   onChange,
+  images,
   onUpload,
   onMove,
   onClear,
@@ -62,7 +64,8 @@ function CategoryView({
   isFirst: boolean
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
-  onUpload: (id: string, file: File) => Promise<void>
+  images: Record<string, ImageStatus>
+  onUpload: (id: string, file: File) => void
   onMove: (id: string, direction: 'up' | 'down') => Promise<MoveResult>
   onClear: (id: string) => void
   clearCounts: Record<string, number>
@@ -106,6 +109,7 @@ function CategoryView({
             media={
               <MediaEditor
                 question={question}
+                image={images[question.id] ?? idleImage}
                 onChange={(patch) => onChange(question.id, patch)}
                 onUpload={(file) => onUpload(question.id, file)}
               />
@@ -159,12 +163,14 @@ function TieBreakerView({
   quizId,
   questions,
   onChange,
+  images,
   onUpload,
 }: {
   quizId: string
   questions: Question[]
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
-  onUpload: (id: string, file: File) => Promise<void>
+  images: Record<string, ImageStatus>
+  onUpload: (id: string, file: File) => void
 }) {
   return (
     <>
@@ -180,6 +186,7 @@ function TieBreakerView({
           media={
             <MediaEditor
               question={question}
+              image={images[question.id] ?? idleImage}
               onChange={(patch) => onChange(question.id, patch)}
               onUpload={(file) => onUpload(question.id, file)}
             />
@@ -264,7 +271,12 @@ function EditorBody({
   const moving = useRef(false)
   const savesSent = useRef<Record<string, number>>({})
   const savesShown = useRef<Record<string, number>>({})
-  const imageQueues = useRef<Record<string, { latest: number; tail: Promise<unknown> }>>({})
+  const [images, setImages] = useState<Record<string, ImageStatus>>({})
+  const uploadEpochs = useRef<Record<string, number>>({})
+  const latestDrops = useRef<Record<string, File | undefined>>({})
+  const runningUploads = useRef(new Set<Promise<void>>())
+  const clearsInProgress = useRef(new Set<string>())
+  const uploadsStopped = useRef(false)
   const finishedAsked = useRef(0)
   const finishedShown = useRef(0)
   const flushRef = useRef(tracker.flushAll)
@@ -274,6 +286,18 @@ function EditorBody({
   useEffect(() => {
     flushRef.current = tracker.flushAll
   })
+
+  useEffect(() => {
+    function keepFileOutOfTheBrowser(event: DragEvent) {
+      if (Array.from(event.dataTransfer?.types ?? []).includes('Files')) event.preventDefault()
+    }
+    window.addEventListener('dragover', keepFileOutOfTheBrowser)
+    window.addEventListener('drop', keepFileOutOfTheBrowser)
+    return () => {
+      window.removeEventListener('dragover', keepFileOutOfTheBrowser)
+      window.removeEventListener('drop', keepFileOutOfTheBrowser)
+    }
+  }, [])
 
   useEffect(
     () => () => {
@@ -314,7 +338,22 @@ function EditorBody({
     }
   }
 
+  function setImage(id: string, change: Partial<ImageStatus> | ((old: ImageStatus) => ImageStatus)) {
+    setImages((all) => {
+      const old = all[id] ?? idleImage
+      return { ...all, [id]: typeof change === 'function' ? change(old) : { ...old, ...change } }
+    })
+  }
+
+  async function cancelUploads(id: string) {
+    uploadEpochs.current[id] = (uploadEpochs.current[id] ?? 0) + 1
+    latestDrops.current[id] = undefined
+    setImage(id, { uploading: false, error: null })
+    await tracker.discard(`question:${id}:image`)
+  }
+
   async function saveQuestion(id: string, patch: QuestionPatch) {
+    if (patch.media_type !== undefined && patch.media_type !== 'image') await cancelUploads(id)
     const order = (savesSent.current[id] ?? 0) + 1
     savesSent.current[id] = order
     const saved = await updateQuestion(id, patch)
@@ -331,45 +370,91 @@ function EditorBody({
     await refreshFinished()
   }
 
-  async function uploadQuestionImage(id: string, file: File) {
-    const latest = queryClient.getQueryData<EditorData | null>(key)
-    const question = latest?.questions.find((item) => item.id === id)
-    if (!latest || !question) throw new Error('The question is gone')
-    const order = (savesSent.current[id] ?? 0) + 1
-    savesSent.current[id] = order
-    const saved = await uploadImage(userId, latest.quiz.id, question, file)
-    const newest = order > (savesShown.current[id] ?? 0)
-    if (newest) savesShown.current[id] = order
-    await updateCache((old) => ({
-      ...old,
-      questions: old.questions.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              media_type: saved.media_type,
-              image_path: saved.image_path,
-              image_name: saved.image_name,
-              ...(newest ? { is_complete: saved.is_complete } : {}),
-            }
-          : item,
-      ),
-    }))
-    await refreshFinished()
+  async function uploadQuestionImage(id: string, file: File, wanted: () => boolean) {
+    const newerDropWaiting = () => {
+      const latestDrop = latestDrops.current[id]
+      return latestDrop !== undefined && latestDrop !== file
+    }
+    setImage(id, { uploading: true, error: null })
+    try {
+      const latest = queryClient.getQueryData<EditorData | null>(key)
+      const question = latest?.questions.find((item) => item.id === id)
+      if (!latest || !question) throw new Error('The question is gone')
+      let order = 0
+      const saved = await uploadImage(userId, latest.quiz.id, question, file, () => {
+        if (!wanted()) return false
+        order = (savesSent.current[id] ?? 0) + 1
+        savesSent.current[id] = order
+        return true
+      })
+      if (!saved) return
+      const newest = order > (savesShown.current[id] ?? 0)
+      if (newest) savesShown.current[id] = order
+      await updateCache((old) => ({
+        ...old,
+        questions: old.questions.map((item) =>
+          item.id === id
+            ? {
+                ...item,
+                media_type: saved.media_type,
+                image_path: saved.image_path,
+                image_name: saved.image_name,
+                ...(newest ? { is_complete: saved.is_complete } : {}),
+              }
+            : item,
+        ),
+      }))
+      if (latestDrops.current[id] === file) latestDrops.current[id] = undefined
+      if (wanted()) {
+        setImage(id, (old) => ({
+          uploading: newerDropWaiting(),
+          error: null,
+          version: old.version + 1,
+        }))
+      } else {
+        setImage(id, (old) => ({ ...old, version: old.version + 1 }))
+      }
+      await refreshFinished()
+    } catch (failure) {
+      if (!wanted() || newerDropWaiting()) return
+      setImage(id, { uploading: false, error: 'upload' })
+      throw failure
+    }
   }
 
-  function saveImage(id: string, file: File) {
-    const queue = imageQueues.current[id] ?? { latest: 0, tail: Promise.resolve() }
-    imageQueues.current[id] = queue
-    queue.latest += 1
-    const ticket = queue.latest
-    const run = queue.tail.then(() =>
-      ticket === queue.latest ? uploadQuestionImage(id, file) : undefined,
-    )
-    queue.tail = run.then(
+  async function runUpload(id: string, file: File) {
+    const epoch = uploadEpochs.current[id] ?? 0
+    const wanted = () => !uploadsStopped.current && (uploadEpochs.current[id] ?? 0) === epoch
+    if (!wanted()) return
+    const task = uploadQuestionImage(id, file, wanted)
+    const settled = task.then(
       () => undefined,
       () => undefined,
     )
-    return run
+    runningUploads.current.add(settled)
+    try {
+      await task
+    } finally {
+      runningUploads.current.delete(settled)
+    }
+  }
+
+  function dropImage(id: string, file: File) {
+    if (uploadsStopped.current || clearsInProgress.current.has(id)) return
+    try {
+      checkImage(file)
+    } catch (failure) {
+      setImage(id, { error: failure instanceof ImageError && failure.code === 'size' ? 'size' : 'type' })
+      return
+    }
+    latestDrops.current[id] = file
+    setImage(id, { uploading: true, error: null })
+    tracker.track<File | null>(`question:${id}:image`, file, {
+      baseline: null,
+      save: (next) => (next ? runUpload(id, next) : Promise.resolve()),
+      equals: (a, b) => a === b,
+      delayMs: 0,
+    })
   }
 
   async function saveCategoryName(id: string, name: string) {
@@ -422,18 +507,24 @@ function EditorBody({
   }
 
   async function confirmClear(id: string) {
-    await tracker.discard(`question:${id}:`)
-    const latest = queryClient.getQueryData<EditorData | null>(key)
-    const question = latest?.questions.find((item) => item.id === id)
-    if (!question) return
-    const cleared = await clearQuestion(question, userId)
-    await updateCache((old) => ({
-      ...old,
-      questions: old.questions.map((item) => (item.id === id ? cleared : item)),
-    }))
-    await refreshFinished()
-    setClearCounts((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
-    setClearing(null)
+    clearsInProgress.current.add(id)
+    try {
+      await cancelUploads(id)
+      await tracker.discard(`question:${id}:`)
+      const latest = queryClient.getQueryData<EditorData | null>(key)
+      const question = latest?.questions.find((item) => item.id === id)
+      if (!question) return
+      const cleared = await clearQuestion(question, userId)
+      await updateCache((old) => ({
+        ...old,
+        questions: old.questions.map((item) => (item.id === id ? cleared : item)),
+      }))
+      await refreshFinished()
+      setClearCounts((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
+      setClearing(null)
+    } finally {
+      clearsInProgress.current.delete(id)
+    }
   }
 
   function restoreClearFocus(event: Event) {
@@ -444,7 +535,14 @@ function EditorBody({
 
   async function removeQuiz() {
     if (!data) return
-    await deleteQuiz(userId, data.quiz.id)
+    uploadsStopped.current = true
+    try {
+      await Promise.all([...runningUploads.current])
+      await deleteQuiz(userId, data.quiz.id)
+    } catch (failure) {
+      uploadsStopped.current = false
+      throw failure
+    }
     leaving.current = true
     await navigate({ to: '/quizzes' })
     queryClient.removeQueries({ queryKey: key })
@@ -529,7 +627,8 @@ function EditorBody({
               isFirst={category.position === 1}
               onNameChange={(name) => saveCategoryName(category.id, name)}
               onChange={saveQuestion}
-              onUpload={saveImage}
+              images={images}
+              onUpload={dropImage}
               onMove={(id, direction) => move(categoryQuestions, id, direction)}
               onClear={(id) => {
                 clearedId.current = id
@@ -542,7 +641,8 @@ function EditorBody({
               quizId={quizId}
               questions={tieBreakers}
               onChange={saveQuestion}
-              onUpload={saveImage}
+              images={images}
+              onUpload={dropImage}
             />
           )}
         </main>

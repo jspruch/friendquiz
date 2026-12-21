@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session } from '@supabase/supabase-js'
 import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '@/App'
 import { AuthProvider } from '@/auth/AuthProvider'
+import { forgetImageUrl } from '@/editor/images'
 import type { Question } from '@/editor/types'
 
 type Category = { id: string; position: number; name: string }
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
     failQuestionUpdates: 0,
     failAllQuestionUpdates: false,
     failCategoryUpdates: false,
+    gate: null as null | ((patch: Record<string, unknown>) => Promise<void> | undefined),
     serverText: null as string | null,
     updates: [] as unknown[],
     deletedQuizzes: [] as string[],
@@ -78,9 +80,16 @@ function filled(text: string) {
 }
 
 function isComplete(question: Question) {
+  const media =
+    question.media_type === 'image'
+      ? filled(question.image_path ?? '')
+      : question.media_type === 'youtube'
+        ? filled(question.youtube_url ?? '')
+        : true
   return (
     filled(question.text) &&
-    (question.category_id === null ? question.answer_number !== null : filled(question.answer))
+    (question.category_id === null ? question.answer_number !== null : filled(question.answer)) &&
+    media
   )
 }
 
@@ -144,6 +153,7 @@ function seed({ finished }: { finished: boolean }) {
   db.failQuestionUpdates = 0
   db.failAllQuestionUpdates = false
   db.failCategoryUpdates = false
+  db.gate = null
   db.serverText = null
   db.updates = []
   db.deletedQuizzes = []
@@ -239,15 +249,19 @@ beforeEach(() => {
             select: () => ({
               single: () => {
                 db.updates.push({ table, id, patch })
-                if (db.failAllQuestionUpdates || db.failQuestionUpdates > 0) {
-                  db.failQuestionUpdates = Math.max(0, db.failQuestionUpdates - 1)
-                  return Promise.resolve({ data: null, error: new Error('boom') })
+                const apply = () => {
+                  if (db.failAllQuestionUpdates || db.failQuestionUpdates > 0) {
+                    db.failQuestionUpdates = Math.max(0, db.failQuestionUpdates - 1)
+                    return { data: null, error: new Error('boom') }
+                  }
+                  const row = (db.questions as Question[]).find((question) => question.id === id)
+                  if (!row) return { data: null, error: new Error('missing') }
+                  Object.assign(row, patch)
+                  row.is_complete = isComplete(row)
+                  return { data: { ...row }, error: null }
                 }
-                const row = (db.questions as Question[]).find((question) => question.id === id)
-                if (!row) return Promise.resolve({ data: null, error: new Error('missing') })
-                Object.assign(row, patch)
-                row.is_complete = isComplete(row)
-                return Promise.resolve({ data: { ...row }, error: null })
+                const gate = db.gate?.(patch)
+                return gate ? gate.then(apply) : Promise.resolve(apply())
               },
             }),
           }),
@@ -1092,9 +1106,8 @@ test('shows an error and keeps the old image when the upload fails', async () =>
   await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
   mocks.upload.mockResolvedValue({ data: null, error: new Error('offline') })
   await userEvent.upload(await chooseImageType(), png())
-  expect((await screen.findByRole('alert')).textContent).toBe(
-    'Nie udało się wysłać obrazu. Spróbuj ponownie.',
-  )
+  expect(await screen.findByText('Nie udało się wysłać obrazu. Spróbuj ponownie.')).toBeTruthy()
+  expect(await screen.findByText(FAILED, { exact: false })).toBeTruthy()
   expect(updates().filter((update) => 'image_path' in update.patch)).toEqual([])
 })
 
@@ -1127,4 +1140,341 @@ test('keeps only the later of two quick uploads', async () => {
   const saved = updates().filter((update) => 'image_path' in update.patch)
   expect(saved.at(-1)?.patch).toMatchObject({ image_name: 'drugi.jpg' })
   expect(mocks.upload.mock.calls.at(-1)?.[0]).toBe(`u1/${QUIZ_ID}/q-2-5.jpg`)
+})
+
+const PATH = `u1/${QUIZ_ID}/q-2-5.png`
+const UPLOAD_ERROR = 'Nie udało się wysłać obrazu. Spróbuj ponownie.'
+
+type HeldUpload = { path: string; finish: () => void; fail: () => void }
+
+function holdUploads() {
+  const held: HeldUpload[] = []
+  mocks.upload.mockImplementation(
+    (path: string) =>
+      new Promise((resolve) => {
+        held.push({
+          path,
+          finish: () => resolve({ data: {}, error: null }),
+          fail: () => resolve({ data: null, error: new Error('offline') }),
+        })
+      }),
+  )
+  return held
+}
+
+function holdRowSaves() {
+  const gates: Array<() => void> = []
+  mocks.db.gate = (patch) =>
+    patch.image_path
+      ? new Promise<void>((resolve) => {
+          gates.push(resolve)
+        })
+      : undefined
+  return gates
+}
+
+function seedPicture() {
+  const row = (mocks.db.questions as Question[]).find((question) => question.id === 'q-2-5')
+  Object.assign(row ?? {}, { media_type: 'image', image_path: PATH, image_name: 'stary.png' })
+  forgetImageUrl(PATH)
+}
+
+async function startHeldUpload(file = png()) {
+  const held = holdUploads()
+  await userEvent.upload(await screen.findByLabelText('Plik obrazu'), file)
+  await waitFor(() => expect(held).toHaveLength(1), waitLong)
+  return held
+}
+
+async function observe() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  })
+}
+
+function storedQuestion() {
+  return (mocks.db.questions as Question[]).find((question) => question.id === 'q-2-5') as Question
+}
+
+async function confirmClearing() {
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
+  )
+}
+
+const clearsTheRow = (update: Update) => 'yt_hide_title' in update.patch
+
+test('counts a running upload as unsaved work', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  await screen.findByText(SAVED)
+  const held = await startHeldUpload()
+  expect(screen.getByText('Zapisywanie…')).toBeTruthy()
+  const closing = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(closing)
+  expect(closing.defaultPrevented).toBe(true)
+  await act(async () => held[0].finish())
+  await screen.findByText(SAVED)
+  const closed = new Event('beforeunload', { cancelable: true })
+  window.dispatchEvent(closed)
+  expect(closed.defaultPrevented).toBe(false)
+})
+
+test('waits for a running upload before leaving the editor', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  await observe()
+  expect(screen.queryByRole('heading', { level: 1, name: 'Moje quizy' })).toBeNull()
+  expect(updates().filter((update) => 'image_path' in update.patch)).toEqual([])
+  await act(async () => held[0].finish())
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(storedQuestion().image_path).toBe(PATH)
+})
+
+test('shows the failure of an upload after switching category and back', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('link', { name: 'Kategoria 3 →' }))
+  await screen.findByLabelText('Kategoria 3 · nazwa')
+  await act(async () => held[0].fail())
+  expect(await screen.findByText(FAILED, { exact: false })).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 2' }))
+  expect(await screen.findByText(UPLOAD_ERROR)).toBeTruthy()
+})
+
+test('still says it is uploading after switching category and back', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('link', { name: 'Kategoria 3 →' }))
+  await screen.findByLabelText('Kategoria 3 · nazwa')
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 2' }))
+  expect(await screen.findByText('Wysyłanie…')).toBeTruthy()
+  await act(async () => held[0].finish())
+  expect(await screen.findByText('kadr.png')).toBeTruthy()
+  expect(screen.queryByText('Wysyłanie…')).toBeNull()
+})
+
+test('shows the new picture of a same-type replacement finished while another category was open', async () => {
+  seedPicture()
+  mocks.createSignedUrl
+    .mockResolvedValueOnce({ data: { signedUrl: 'https://signed/before' }, error: null })
+    .mockResolvedValueOnce({ data: { signedUrl: 'https://signed/after' }, error: null })
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(((await screen.findByRole('img')) as HTMLImageElement).src).toBe('https://signed/before')
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('link', { name: 'Kategoria 3 →' }))
+  await screen.findByLabelText('Kategoria 3 · nazwa')
+  await act(async () => held[0].finish())
+  await observe()
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 2' }))
+  await waitFor(
+    () => expect((screen.getByRole('img') as HTMLImageElement).src).toBe('https://signed/after'),
+    waitLong,
+  )
+  expect(await screen.findByText('kadr.png')).toBeTruthy()
+})
+
+test('shows the new picture of a same-type replacement finished after returning to the category', async () => {
+  seedPicture()
+  mocks.createSignedUrl
+    .mockResolvedValueOnce({ data: { signedUrl: 'https://signed/before' }, error: null })
+    .mockResolvedValueOnce({ data: { signedUrl: 'https://signed/after' }, error: null })
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await screen.findByRole('img')
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('link', { name: 'Kategoria 3 →' }))
+  await screen.findByLabelText('Kategoria 3 · nazwa')
+  await userEvent.click(screen.getByRole('link', { name: '← Kategoria 2' }))
+  await screen.findByText('Wysyłanie…')
+  await act(async () => held[0].finish())
+  await waitFor(
+    () => expect((screen.getByRole('img') as HTMLImageElement).src).toBe('https://signed/after'),
+    waitLong,
+  )
+})
+
+test('does not bring the image back when a question is cleared during an upload', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await confirmClearing()
+  await observe()
+  expect(updates().some(clearsTheRow)).toBe(false)
+  await act(async () => held[0].finish())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), waitLong)
+  await observe()
+  expect(storedQuestion()).toMatchObject({ media_type: 'none', image_path: null, image_name: null })
+  expect(updates().filter((update) => update.patch.image_path)).toEqual([])
+  expect(mocks.remove).toHaveBeenCalledWith([PATH])
+  expect(screen.queryByLabelText('Plik obrazu')).toBeNull()
+  expect(screen.getByRole('radio', { name: 'Brak' }).getAttribute('aria-checked')).toBe('true')
+})
+
+test('does not upload a queued file when the question is cleared', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.upload(input, new File(['y'], 'drugi.jpg', { type: 'image/jpeg' }))
+  await confirmClearing()
+  await act(async () => held[0].finish())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), waitLong)
+  await observe()
+  expect(mocks.upload).toHaveBeenCalledTimes(1)
+  expect(updates().filter((update) => update.patch.image_path)).toEqual([])
+  expect(storedQuestion().media_type).toBe('none')
+})
+
+test('clears a question whose picture row is being saved and leaves no file behind', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const gates = holdRowSaves()
+  const held = await startHeldUpload()
+  await act(async () => held[0].finish())
+  await waitFor(() => expect(gates).toHaveLength(1), waitLong)
+  await confirmClearing()
+  await observe()
+  expect(updates().some(clearsTheRow)).toBe(false)
+  await act(async () => gates[0]())
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), waitLong)
+  expect(storedQuestion()).toMatchObject({ media_type: 'none', image_path: null })
+  expect(mocks.remove).toHaveBeenCalledWith([PATH])
+  expect(screen.queryByLabelText('Plik obrazu')).toBeNull()
+})
+
+test.each(['Brak', 'YouTube'])('keeps %s chosen when it is picked during an upload', async (label) => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('radio', { name: label }))
+  await act(async () => held[0].finish())
+  await screen.findByText(SAVED)
+  await observe()
+  expect(screen.getByRole('radio', { name: label }).getAttribute('aria-checked')).toBe('true')
+  expect(storedQuestion().media_type).toBe(label === 'Brak' ? 'none' : 'youtube')
+  expect(updates().filter((update) => update.patch.image_path)).toEqual([])
+  expect(mocks.remove).toHaveBeenCalledWith([PATH])
+})
+
+test('keeps the picture file of the question when an upload to the same path is cancelled', async () => {
+  seedPicture()
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('radio', { name: 'Brak' }))
+  await act(async () => held[0].finish())
+  await screen.findByText(SAVED)
+  expect(mocks.remove).not.toHaveBeenCalled()
+  expect(storedQuestion().image_path).toBe(PATH)
+})
+
+test('takes the progress from the upload even when text is saved while it uploads', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  await chooseImageType()
+  await screen.findByText(SAVED)
+  const held = await startHeldUpload()
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.tab()
+  await waitFor(
+    () =>
+      expect(updates()).toContainEqual({
+        table: 'questions',
+        id: 'q-2-5',
+        patch: { text: 'Pytanie' },
+      }),
+    waitLong,
+  )
+  expect(navRow(/Sporty zimowe/).textContent).toContain('4/5')
+  await act(async () => held[0].finish())
+  await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
+  await screen.findByText(SAVED)
+})
+
+test('refreshes whether the quiz is finished after an upload completes the last question', async () => {
+  seedPicture()
+  const row = storedQuestion()
+  Object.assign(row, { text: 'Pytanie', answer: 'Odpowiedź', image_path: null })
+  row.is_complete = isComplete(row)
+  for (const question of mocks.db.questions as Question[]) {
+    if (question.id !== 'q-2-5') question.is_complete = true
+  }
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(startButton().disabled).toBe(true)
+  await userEvent.upload(await screen.findByLabelText('Plik obrazu'), png())
+  await waitFor(() => expect(startButton().disabled).toBe(false), waitLong)
+})
+
+test('waits for a running upload before deleting the quiz', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Usuń quiz' }),
+  )
+  await observe()
+  expect(mocks.db.deletedQuizzes).toEqual([])
+  expect(mocks.list).not.toHaveBeenCalled()
+  await act(async () => held[0].finish())
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(mocks.db.deletedQuizzes).toEqual([QUIZ_ID])
+  expect(updates().filter((update) => update.patch.image_path)).toEqual([])
+  expect(mocks.remove).toHaveBeenCalledWith([PATH])
+})
+
+test('uploads again from the retry button after a failed upload', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await chooseImageType()
+  const held = await startHeldUpload()
+  await act(async () => held[0].fail())
+  await screen.findByText(UPLOAD_ERROR)
+  mocks.upload.mockResolvedValue({ data: {}, error: null })
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(await screen.findByText('kadr.png')).toBeTruthy()
+  expect(screen.queryByText(UPLOAD_ERROR)).toBeNull()
+  await screen.findByText(SAVED)
+  expect(storedQuestion().image_path).toBe(PATH)
+})
+
+test('goes on with the newer file when an older upload fails late', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  const held = await startHeldUpload()
+  await userEvent.upload(input, new File(['y'], 'drugi.jpg', { type: 'image/jpeg' }))
+  await act(async () => held[0].fail())
+  await waitFor(() => expect(held).toHaveLength(2), waitLong)
+  expect(screen.queryByText(UPLOAD_ERROR)).toBeNull()
+  expect(screen.getByText('Wysyłanie…')).toBeTruthy()
+  await act(async () => held[1].finish())
+  expect(await screen.findByText('drugi.jpg')).toBeTruthy()
+  expect(screen.queryByText(UPLOAD_ERROR)).toBeNull()
+  await screen.findByText(SAVED)
+})
+
+test('does not delete the file when the answer to the row save is lost', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  mocks.db.gate = (patch) =>
+    patch.image_path ? Promise.reject(new Error('FetchError: offline')) : undefined
+  await userEvent.upload(input, png())
+  await screen.findByText(UPLOAD_ERROR)
+  expect(mocks.remove).not.toHaveBeenCalled()
+})
+
+test('keeps the browser from opening a file dropped anywhere on the page', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const files = createEvent.drop(document.body, { dataTransfer: { types: ['Files'], files: [png()] } })
+  fireEvent(document.body, files)
+  expect(files.defaultPrevented).toBe(true)
+  const over = createEvent.dragOver(document.body, { dataTransfer: { types: ['Files'] } })
+  fireEvent(document.body, over)
+  expect(over.defaultPrevented).toBe(true)
+  const text = createEvent.drop(document.body, { dataTransfer: { types: ['text/plain'] } })
+  fireEvent(document.body, text)
+  expect(text.defaultPrevented).toBe(false)
 })

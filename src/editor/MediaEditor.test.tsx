@@ -13,6 +13,7 @@ vi.mock('@/lib/supabase', () => ({
 
 vi.mock('./YouTubePreview', () => ({ YouTubePreview: () => <div /> }))
 
+import { idleImage } from './image-status'
 import { MediaEditor } from './MediaEditor'
 import { makeQuestion } from './test-helpers'
 import type { Question } from './types'
@@ -21,8 +22,9 @@ function setup(question: Question) {
   render(
     <MediaEditor
       question={question}
+      image={idleImage}
       onChange={vi.fn().mockResolvedValue(undefined)}
-      onUpload={vi.fn().mockResolvedValue(undefined)}
+      onUpload={vi.fn()}
     />,
   )
 }

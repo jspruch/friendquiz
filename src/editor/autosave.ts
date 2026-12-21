@@ -27,7 +27,7 @@ type Entry = {
   discarded: boolean
 }
 
-type Write<T> = {
+export type Write<T> = {
   baseline: T
   save: (value: T) => Promise<void>
   equals: Equals<T>
@@ -243,6 +243,7 @@ export function useSaveTracker(): {
   flushAll: () => Promise<void>
   discard: (prefix: string) => Promise<void>
   getState: () => SaveState
+  track: <T>(key: string, value: T, options: Write<T>) => void
 } {
   const store = useStore()
   const state =useSyncExternalStore(store.subscribe, store.getState, store.getState)
@@ -253,6 +254,7 @@ export function useSaveTracker(): {
       flushAll: () => store.flushAll(),
       discard: (prefix: string) => store.discard(prefix),
       getState: () => store.getState(),
+      track: <T>(key: string, value: T, options: Write<T>) => store.write(key, value, options),
     }),
     [state, store],
   )
