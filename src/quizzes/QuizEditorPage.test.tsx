@@ -526,6 +526,40 @@ test('keeps typed text when the quiz is loaded again with another value', async 
   expect(field.value).toBe('Moje słowa')
 })
 
+test('keeps saved text when a refetch that started earlier lands with the old value', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const from = mocks.from.getMockImplementation()!
+  let release: () => void = () => {}
+  mocks.from.mockImplementation((table: string) => {
+    if (table !== 'questions') return from(table)
+    return {
+      ...from(table),
+      select: () => ({
+        eq: () => ({
+          order: () => {
+            const snapshot = sorted((mocks.db.questions as Question[]).map((q) => ({ ...q })))
+            return new Promise((resolve) => {
+              release = () => resolve({ data: snapshot, error: null })
+            })
+          },
+        }),
+      }),
+    }
+  })
+  const field = screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
+  await userEvent.type(field, 'Abc')
+  await act(async () => {
+    window.dispatchEvent(new Event('visibilitychange'))
+  })
+  await waitFor(() => expect(updates()).toHaveLength(1), waitLong)
+  await screen.findByText(SAVED)
+  await act(async () => release())
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  expect(field.value).toBe('Abc')
+  expect(updates().map((update) => update.patch)).toEqual([{ text: 'Abc' }])
+  expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-2-5')?.text).toBe('Abc')
+})
+
 test('swaps two questions', async () => {
   await openEditor()
   await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
