@@ -3,6 +3,8 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ imageUrl: vi.fn(), forgetImageUrl: vi.fn() }))
 
+vi.mock('@/lib/supabase', () => ({ supabase: {} }))
+
 vi.mock('./images', async () => {
   const actual = await vi.importActual<typeof import('./images')>('./images')
   return { ...actual, imageUrl: mocks.imageUrl, forgetImageUrl: mocks.forgetImageUrl }
