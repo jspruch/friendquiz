@@ -35,7 +35,15 @@ export type SlidePayload =
       round: 1 | 2 | 3
       categories: { position: number; name: string; items: { question: string; answer: string }[] }[]
     }
-  | { kind: 'scoreboard'; quizName: string; round: 1 | 2 | 3; rows: ScoreRow[]; page: number; pages: number }
+  | {
+      kind: 'scoreboard'
+      quizName: string
+      round: 1 | 2 | 3
+      rows: ScoreRow[]
+      page: number
+      pages: number
+      total: number
+    }
   | { kind: 'tiebreak-question'; quizName: string; text: string; media: SlideMedia; teams: Team[] }
   | { kind: 'tiebreak-answer'; quizName: string; text: string; answer: number; guesses: Guess[] }
-  | { kind: 'final'; quizName: string; rows: FinalRow[]; page: number; pages: number }
+  | { kind: 'final'; quizName: string; rows: FinalRow[]; page: number; pages: number; total: number }

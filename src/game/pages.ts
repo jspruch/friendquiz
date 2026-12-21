@@ -10,8 +10,9 @@ export function pageOf<T>(rows: T[], page: number): T[] {
   return rows.slice((page - 1) * SCORE_PAGE_SIZE, page * SCORE_PAGE_SIZE)
 }
 
-export function finalPageCount(teams: number, podiumTeams = Math.min(3, teams)): number {
-  const rest = Math.max(0, teams - podiumTeams - FINAL_FIRST_PAGE_OTHERS)
+export function finalPageCount(rows: { place: number }[]): number {
+  const podium = rows.filter((row) => row.place <= 3).length
+  const rest = Math.max(0, rows.length - podium - FINAL_FIRST_PAGE_OTHERS)
   return 1 + Math.ceil(rest / FINAL_PAGE_SIZE)
 }
 

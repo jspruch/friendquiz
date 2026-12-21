@@ -3,11 +3,15 @@ import type { ScoreRow } from '../slide-types'
 import { SCORE_PAGE_SIZE } from '../pages'
 import { FitText } from './FitText'
 import { SlideTopBar } from './SlideTopBar'
-import { categoryColor, pad, teamColor, u } from './slide-utils'
+import { categoryColor, teamColor } from './slide-utils'
 
-const FULL_SIZE_ROWS = 7
+const DESIGN_ROW = 77
+const ROWS_BUDGET = 540
+const MIN_ROW = 40
 const PLACE_COLORS = ['#FBBF24', '#CBD5E1', '#D97706']
 const BORDER = '1px solid #312E81'
+const NAME_MAX = 26
+const NAME_MIN = 16
 
 function placeColor(place: number) {
   return PLACE_COLORS[place - 1] ?? '#312E81'
@@ -15,17 +19,16 @@ function placeColor(place: number) {
 
 function Change({ change }: { change: number | null }) {
   if (change === null) return null
-  if (change > 0) return <span style={{ color: '#4ADE80', fontSize: u(16), fontWeight: 700 }}>▲ {change}</span>
-  if (change < 0) return <span style={{ color: '#F87171', fontSize: u(16), fontWeight: 700 }}>▼ {-change}</span>
-  return <span style={{ color: '#818CF8', fontSize: u(16) }}>–</span>
+  if (change > 0) return <span style={{ color: '#4ADE80', fontSize: 16, fontWeight: 700 }}>▲ {change}</span>
+  if (change < 0) return <span style={{ color: '#F87171', fontSize: 16, fontWeight: 700 }}>▼ {-change}</span>
+  return <span style={{ color: '#818CF8', fontSize: 16 }}>–</span>
 }
 
-function placesLabel(page: number, pages: number, shown: number, total?: number) {
+function placesLabel(page: number, pages: number, shown: number, total: number) {
   if (pages <= 1) return null
   const first = (page - 1) * SCORE_PAGE_SIZE + 1
-  const last = first + shown - 1
-  const known = total ?? (page === pages ? last : null)
-  return known === null ? `Miejsca ${first}–${last}` : `Miejsca ${first}–${last} z ${known}`
+  if (shown === 1) return `Miejsce ${first} z ${total}`
+  return `Miejsca ${first}–${first + shown - 1} z ${total}`
 }
 
 export function ScoreboardSlide({
@@ -41,17 +44,29 @@ export function ScoreboardSlide({
   rows: ScoreRow[]
   page: number
   pages: number
-  total?: number
+  total: number
 }) {
-  const factor = rows.length <= FULL_SIZE_ROWS ? 1 : FULL_SIZE_ROWS / rows.length
+  const rowHeight = Math.max(MIN_ROW, Math.min(DESIGN_ROW, Math.floor(ROWS_BUDGET / Math.max(1, rows.length))))
+  const badge = Math.min(48, rowHeight - 8)
   const categories = rows[0]?.points.length ?? round * 3
   const label = placesLabel(page, pages, rows.length, total)
   const headStyle: CSSProperties = {
     borderBottom: '2px solid #4338CA',
-    fontSize: u(14),
+    fontSize: 14,
     fontWeight: 700,
     color: '#C7D2FE',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
   }
+  const cell = (extra: CSSProperties = {}, index = 0): CSSProperties => ({
+    height: rowHeight,
+    padding: '0 8px',
+    verticalAlign: 'middle',
+    borderBottom: index === rows.length - 1 ? 'none' : BORDER,
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    ...extra,
+  })
   const categoryWidth = `${42 / categories}%`
 
   return (
@@ -66,15 +81,12 @@ export function ScoreboardSlide({
         </div>
         <table
           className="w-full"
-          style={
-            {
-              '--f': String(Number(factor.toFixed(4))),
-              borderCollapse: 'separate',
-              borderSpacing: 0,
-              tableLayout: 'fixed',
-              overflow: 'clip',
-            } as CSSProperties
-          }
+          style={{
+            borderCollapse: 'separate',
+            borderSpacing: 0,
+            tableLayout: 'fixed',
+            overflow: 'clip',
+          }}
         >
           <colgroup>
             <col style={{ width: '6%' }} />
@@ -87,19 +99,19 @@ export function ScoreboardSlide({
           </colgroup>
           <thead>
             <tr>
-              <th scope="col" style={{ ...headStyle, padding: `0 ${u(8)} ${u(12)} 0`, textAlign: 'left' }}>#</th>
-              <th scope="col" style={{ ...headStyle, padding: `0 ${u(12)} ${u(12)}`, textAlign: 'left' }}>Drużyna</th>
-              <th scope="col" style={{ ...headStyle, padding: `0 ${u(8)} ${u(12)}`, textAlign: 'center' }}>Zmiana</th>
+              <th scope="col" style={{ ...headStyle, padding: '0 8px 10px 0', textAlign: 'left' }}>#</th>
+              <th scope="col" style={{ ...headStyle, padding: '0 12px 10px', textAlign: 'left' }}>Drużyna</th>
+              <th scope="col" style={{ ...headStyle, padding: '0 8px 10px', textAlign: 'center' }}>Zmiana</th>
               {Array.from({ length: categories }, (_, index) => (
                 <th
                   key={index}
                   scope="col"
-                  style={{ ...headStyle, padding: `0 ${u(8)} ${u(12)}`, textAlign: 'center' }}
+                  style={{ ...headStyle, padding: '0 8px 10px', textAlign: 'center' }}
                 >
                   <div
                     style={{
-                      height: u(5),
-                      marginBottom: u(8),
+                      height: 5,
+                      marginBottom: 6,
                       backgroundColor: categoryColor(index + 1),
                     }}
                   />
@@ -110,7 +122,7 @@ export function ScoreboardSlide({
                 scope="col"
                 style={{
                   ...headStyle,
-                  padding: `0 0 ${u(12)} ${u(16)}`,
+                  padding: '0 0 10px 16px',
                   textAlign: 'right',
                   color: '#FBBF24',
                 }}
@@ -120,77 +132,72 @@ export function ScoreboardSlide({
             </tr>
           </thead>
           <tbody>
-            {rows.map((row, index) => {
-              const border = index === rows.length - 1 ? 'none' : BORDER
-              return (
-                <tr key={row.team.id}>
-                  <td style={{ padding: pad(14, 8, 14, 0), borderBottom: border }}>
-                    <div
-                      className="flex items-center justify-center font-extrabold"
-                      style={{
-                        width: u(48),
-                        height: u(48),
-                        fontSize: u(24),
-                        backgroundColor: placeColor(row.place),
-                        color: row.place <= 3 ? '#1E1B4B' : '#FFFFFF',
-                      }}
-                    >
-                      {row.place}
-                    </div>
-                  </td>
-                  <th scope="row" style={{ padding: pad(10, 12), borderBottom: border, textAlign: 'left' }}>
-                    <div className="flex items-center" style={{ gap: u(12) }}>
-                      <span
-                        className="flex-none"
-                        style={{
-                          width: u(6),
-                          height: u(36),
-                          backgroundColor: teamColor(row.team.color),
-                        }}
-                      />
-                      <FitText
-                        as="div"
-                        text={row.team.name}
-                        max={Math.floor(26 * factor)}
-                        min={8}
-                        className="min-w-0 flex-1 font-bold"
-                        style={{ maxHeight: u(56) }}
-                      />
-                    </div>
-                  </th>
-                  <td style={{ padding: pad(10, 8), borderBottom: border, textAlign: 'center' }}>
-                    <Change change={row.change} />
-                  </td>
-                  {row.points.map((points, cell) => (
-                    <td
-                      key={cell}
-                      style={{
-                        padding: pad(10, 8),
-                        borderBottom: border,
-                        textAlign: 'center',
-                        fontSize: u(20),
-                        fontWeight: 600,
-                        color: '#E0E7FF',
-                      }}
-                    >
-                      {points ?? 0}
-                    </td>
-                  ))}
-                  <td
+            {rows.map((row, index) => (
+              <tr key={row.team.id}>
+                <td style={cell({ padding: '0 8px 0 0' }, index)}>
+                  <div
+                    className="flex items-center justify-center font-extrabold"
                     style={{
-                      padding: `${u(10)} 0 ${u(10)} ${u(16)}`,
-                      borderBottom: border,
-                      textAlign: 'right',
-                      fontSize: u(36),
-                      fontWeight: 800,
-                      color: '#FBBF24',
+                      width: badge,
+                      height: badge,
+                      fontSize: Math.min(24, Math.floor(badge * 0.55)),
+                      backgroundColor: placeColor(row.place),
+                      color: row.place <= 3 ? '#1E1B4B' : '#FFFFFF',
                     }}
                   >
-                    {row.total}
+                    {row.place}
+                  </div>
+                </td>
+                <th scope="row" style={cell({ padding: '0 12px', textAlign: 'left' }, index)}>
+                  <div className="flex items-center" style={{ gap: 12 }}>
+                    <span
+                      className="flex-none"
+                      style={{
+                        width: 6,
+                        height: Math.min(36, rowHeight - 12),
+                        backgroundColor: teamColor(row.team.color),
+                      }}
+                    />
+                    <FitText
+                      as="div"
+                      text={row.team.name}
+                      max={NAME_MAX}
+                      min={NAME_MIN}
+                      className="min-w-0 flex-1 truncate font-bold"
+                      style={{ lineHeight: '1.2' }}
+                    />
+                  </div>
+                </th>
+                <td style={cell({ textAlign: 'center' }, index)}>
+                  <Change change={row.change} />
+                </td>
+                {row.points.map((points, position) => (
+                  <td
+                    key={position}
+                    style={cell(
+                      { textAlign: 'center', fontSize: 20, fontWeight: 600, color: '#E0E7FF' },
+                      index,
+                    )}
+                  >
+                    {points ?? 0}
                   </td>
-                </tr>
-              )
-            })}
+                ))}
+                <td
+                  style={cell(
+                    {
+                      padding: '0 0 0 16px',
+                      textAlign: 'right',
+                      fontSize: Math.min(36, Math.floor((rowHeight - 6) / 1.25)),
+                      fontWeight: 800,
+                      color: '#FBBF24',
+                    },
+                    index,
+                  )}
+                >
+                  {row.total}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

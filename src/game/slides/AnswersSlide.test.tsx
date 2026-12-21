@@ -89,6 +89,43 @@ test('shrinks only the column whose answers do not fit', () => {
   expect(parseInt(second.style.fontSize)).toBeGreaterThanOrEqual(10)
 })
 
+test('never shrinks answers below 14px', () => {
+  stubLayout({ clientHeight: 100, clientWidth: 400 }, () => 100000)
+  render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
+  for (const list of Array.from(document.querySelectorAll('ol')) as HTMLElement[]) {
+    expect(list.style.fontSize).toBe('14px')
+  }
+})
+
+test('ends a long answer with an ellipsis after as many lines as fit at 14px', () => {
+  const naturalLines = (node: HTMLElement) => (node.textContent === 'długa' ? 10 : 1)
+  stubLayout({ clientHeight: 400, clientWidth: 400 }, (el) => {
+    const answers = Array.from(el.querySelectorAll<HTMLElement>('[data-answer]'))
+    const lines = answers.reduce((sum, node) => {
+      const limit = node.dataset.lines ? Number(node.dataset.lines) : Infinity
+      return sum + Math.min(limit, naturalLines(node))
+    }, 0)
+    return fontSizeOf(el) * 1.2 * lines + answers.length * 40
+  })
+  render(
+    <AnswersSlide
+      quizName="Quiz"
+      round={1}
+      categories={categories((c, i) => (c === 2 && i === 3 ? 'długa' : 'x'))}
+    />,
+  )
+  const [first, second] = Array.from(document.querySelectorAll('ol')) as HTMLElement[]
+  expect(second.style.fontSize).toBe('14px')
+  expect(screen.getByText('długa').dataset.lines).toBe('7')
+  expect(first.querySelector<HTMLElement>('[data-answer]')?.dataset.lines).toBeUndefined()
+})
+
+test('does not cut an answer that fits', () => {
+  stubLayout({ clientHeight: 100, clientWidth: 400 }, (el) => fontSizeOf(el) * 2)
+  render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
+  expect(document.querySelector('[data-lines]')).toBeNull()
+})
+
 test('shows a 200-character answer in full', () => {
   const long = 'odpowiedź '.repeat(20).trim()
   render(<AnswersSlide quizName="Quiz" round={1} categories={categories((c, i) => (c === 1 && i === 1 ? long : 'x'))} />)

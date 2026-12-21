@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { FinalRow } from '../slide-types'
 import { FinalSlide } from './FinalSlide'
+import { fontSizeOf, stubLayout } from './layout-stubs'
 
 function row(index: number, place: number, total = 40 - index): FinalRow {
   return {
@@ -16,8 +17,16 @@ function distinct(count: number) {
   return Array.from({ length: count }, (_, index) => row(index, index + 1))
 }
 
-function show(rows: FinalRow[], page = 1, pages = 1) {
-  return render(<FinalSlide quizName="Świąteczny Quiz 2026" rows={rows} page={page} pages={pages} />)
+function show(rows: FinalRow[], page = 1, pages = 1, total = 30) {
+  return render(
+    <FinalSlide quizName="Świąteczny Quiz 2026" rows={rows} page={page} pages={pages} total={total} />,
+  )
+}
+
+function rowHeights() {
+  return Array.from(document.querySelectorAll('tbody tr')).map((tr) =>
+    parseFloat((tr.firstElementChild as HTMLElement).style.height),
+  )
 }
 
 function step(name: string) {
@@ -127,17 +136,67 @@ test('shows only the table on page 2 and later', () => {
   expect(screen.getAllByRole('row').length).toBe(13)
 })
 
-test('says which places a later page shows', () => {
+test('says which places a later page shows and out of how many teams', () => {
   show(distinct(30).slice(25), 3, 3)
-  expect(screen.getByText(/^Miejsca 26–30/)).toBeTruthy()
+  expect(screen.getByText('Miejsca 26–30 z 30')).toBeTruthy()
 })
 
-test('keeps design size for up to 10 table rows and shrinks them evenly after', () => {
+test('says Miejsca with the first and last place of a later page', () => {
+  show(distinct(30).slice(13, 25), 2, 3)
+  expect(screen.getByText('Miejsca 14–25 z 30')).toBeTruthy()
+})
+
+test('says Miejsce for a later page that holds one row', () => {
+  show(distinct(14).slice(13), 2, 2, 14)
+  expect(screen.getByText('Miejsce 14 z 14')).toBeTruthy()
+})
+
+test('says Miejsce for a later page whose rows share one place', () => {
+  show([row(0, 21), row(1, 21), row(2, 21)], 3, 3)
+  expect(screen.getByText('Miejsce 21 z 30')).toBeTruthy()
+})
+
+test('keeps the design row height for up to 10 table rows and shrinks them evenly after', () => {
   const { unmount } = show(distinct(13))
-  expect(screen.getByRole('table').style.getPropertyValue('--f')).toBe('1')
+  expect(new Set(rowHeights())).toEqual(new Set([49]))
+  expect(10 * 49).toBeLessThanOrEqual(490)
   unmount()
   show(distinct(30).slice(13, 25), 2, 3)
-  expect(parseFloat(screen.getByRole('table').style.getPropertyValue('--f'))).toBeCloseTo(10 / 12, 3)
+  expect(new Set(rowHeights())).toEqual(new Set([46]))
+  expect(12 * 46).toBeLessThanOrEqual(552)
+})
+
+test('keeps table headers and table texts at readable sizes', () => {
+  show(distinct(30).slice(13, 25), 2, 3)
+  const size = (element: HTMLElement) => parseFloat(element.style.fontSize)
+  for (const header of Array.from(document.querySelectorAll('thead th')) as HTMLElement[]) {
+    expect(size(header)).toBeGreaterThanOrEqual(14)
+  }
+  for (const cell of Array.from(document.querySelectorAll('tbody td')) as HTMLElement[]) {
+    expect(size(cell)).toBeGreaterThanOrEqual(18)
+  }
+})
+
+test('keeps a team name on one line in the table and on the podium', () => {
+  const name = 'Ś'.repeat(60)
+  show(distinct(6).map((r, index) => (index === 0 || index === 4 ? { ...r, team: { ...r.team, name } } : r)))
+  for (const element of screen.getAllByText(name)) {
+    expect(element.className).toContain('truncate')
+    expect(element.style.lineHeight).toBe('1.2')
+  }
+})
+
+test('shrinks a name that does not fit down to 16px and no further', () => {
+  stubLayout({ clientHeight: 100, clientWidth: 100 }, () => 0)
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return fontSizeOf(this) * (this.textContent ?? '').length * 0.5
+    },
+  })
+  const name = 'Ś'.repeat(60)
+  show(distinct(6).map((r, index) => (index === 0 || index === 4 ? { ...r, team: { ...r.team, name } } : r)))
+  for (const element of screen.getAllByText(name)) expect(fontSizeOf(element)).toBe(16)
 })
 
 test('shows a 60-character team name on the podium and in the table', () => {

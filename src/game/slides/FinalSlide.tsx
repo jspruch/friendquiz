@@ -2,9 +2,15 @@ import type { CSSProperties } from 'react'
 import type { FinalRow } from '../slide-types'
 import { FitText } from './FitText'
 import { SlideTopBar } from './SlideTopBar'
-import { pad, teamColor, u } from './slide-utils'
+import { teamColor } from './slide-utils'
 
-const FULL_SIZE_ROWS = 10
+const DESIGN_ROW = 50
+const MIN_ROW = 36
+const FIRST_PAGE_BUDGET = 490
+const LATER_PAGE_BUDGET = 552
+const NAME_MIN = 16
+const WIDE_COLUMNS = [12, 48, 10, 10, 10, 10]
+const NARROW_COLUMNS = [11, 47, 9, 9, 9, 15]
 const STEPS = [
   { place: 2, order: 0, color: '#CBD5E1', height: 290, name: 24, points: 34 },
   { place: 1, order: 1, color: '#FBBF24', height: 360, name: 30, points: 44 },
@@ -27,8 +33,9 @@ function Block({ row, step }: { row: FinalRow; step: (typeof STEPS)[number] }) {
         as="div"
         text={row.team.name}
         max={step.name}
-        min={10}
-        className="max-h-[3.7em] w-full text-center font-extrabold"
+        min={NAME_MIN}
+        className="w-full truncate text-center font-extrabold"
+        style={{ lineHeight: '1.2' }}
       />
       <div className="font-extrabold text-[#FBBF24]" style={{ fontSize: step.points }}>
         {row.total} <span className="text-[18px] font-medium text-[#C7D2FE]">pkt</span>
@@ -69,128 +76,118 @@ function Podium({ rows }: { rows: FinalRow[] }) {
   )
 }
 
-function FinalTable({ rows }: { rows: FinalRow[] }) {
-  const factor = rows.length <= FULL_SIZE_ROWS ? 1 : FULL_SIZE_ROWS / rows.length
+function FinalTable({
+  rows,
+  budget,
+  widths,
+}: {
+  rows: FinalRow[]
+  budget: number
+  widths: number[]
+}) {
+  const rowHeight = Math.max(MIN_ROW, Math.min(DESIGN_ROW, Math.floor(budget / Math.max(1, rows.length))))
   const head: CSSProperties = {
     borderBottom: '2px solid #4338CA',
-    fontSize: u(13),
+    fontSize: 14,
     color: '#C7D2FE',
     fontWeight: 700,
+    padding: '0 8px 8px',
+    whiteSpace: 'nowrap',
   }
-  const border = '1px solid #312E81'
+  const cell = (index: number, extra: CSSProperties = {}): CSSProperties => ({
+    height: rowHeight,
+    padding: '0 8px',
+    verticalAlign: 'middle',
+    borderBottom: index === rows.length - 1 ? 'none' : '1px solid #312E81',
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    ...extra,
+  })
   return (
     <table
       className="w-full"
-      style={
-        {
-          '--f': String(Number(factor.toFixed(4))),
-          borderCollapse: 'separate',
-          borderSpacing: 0,
-          overflow: 'clip',
-        } as CSSProperties
-      }
+      style={{ borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed', overflow: 'clip' }}
     >
+      <colgroup>
+        {widths.map((width, index) => (
+          <col key={index} style={{ width: `${width}%` }} />
+        ))}
+      </colgroup>
       <thead>
         <tr>
-          <th scope="col" style={{ ...head, width: '12%', padding: `0 ${u(12)} ${u(8)}`, textAlign: 'left' }}>#</th>
-          <th scope="col" style={{ ...head, width: '48%', padding: `0 ${u(12)} ${u(8)}`, textAlign: 'left' }}>Drużyna</th>
+          <th scope="col" style={{ ...head, textAlign: 'left' }}>#</th>
+          <th scope="col" style={{ ...head, textAlign: 'left' }}>Drużyna</th>
           {['R1', 'R2', 'R3'].map((label) => (
-            <th
-              key={label}
-              scope="col"
-              style={{ ...head, width: '10%', padding: `0 ${u(12)} ${u(8)}`, textAlign: 'center' }}
-            >
+            <th key={label} scope="col" style={{ ...head, textAlign: 'center' }}>
               {label}
             </th>
           ))}
-          <th
-            scope="col"
-            style={{
-              ...head,
-              width: '10%',
-              padding: `0 ${u(12)} ${u(8)}`,
-              textAlign: 'right',
-              color: '#FBBF24',
-            }}
-          >
+          <th scope="col" style={{ ...head, textAlign: 'right', color: '#FBBF24' }}>
             Razem
           </th>
         </tr>
       </thead>
       <tbody>
-        {rows.map((row, index) => {
-          const bottom = index === rows.length - 1 ? 'none' : border
-          return (
-            <tr key={row.team.id}>
+        {rows.map((row, index) => (
+          <tr key={row.team.id}>
+            <td style={cell(index, { fontSize: 20, fontWeight: 800, color: '#C7D2FE' })}>{row.place}.</td>
+            <th scope="row" style={cell(index, { textAlign: 'left' })}>
+              <FitText
+                as="div"
+                text={row.team.name}
+                max={20}
+                min={NAME_MIN}
+                className="truncate font-bold"
+                style={{ lineHeight: '1.2' }}
+              />
+            </th>
+            {row.rounds.map((points, position) => (
               <td
-                style={{
-                  padding: pad(10, 12),
-                  borderBottom: bottom,
-                  fontSize: u(20),
-                  fontWeight: 800,
-                  color: '#C7D2FE',
-                }}
+                key={position}
+                style={cell(index, { textAlign: 'center', fontSize: 18, color: '#E0E7FF' })}
               >
-                {row.place}.
+                {points}
               </td>
-              <th scope="row" style={{ padding: pad(10, 12), borderBottom: bottom, textAlign: 'left' }}>
-                <FitText
-                  as="div"
-                  text={row.team.name}
-                  max={Math.floor(20 * factor)}
-                  min={8}
-                  className="max-h-[2.5em] font-bold"
-                />
-              </th>
-              {row.rounds.map((points, cell) => (
-                <td
-                  key={cell}
-                  style={{
-                    padding: pad(10, 12),
-                    borderBottom: bottom,
-                    textAlign: 'center',
-                    fontSize: u(18),
-                    color: '#E0E7FF',
-                  }}
-                >
-                  {points}
-                </td>
-              ))}
-              <td
-                style={{
-                  padding: pad(10, 12),
-                  borderBottom: bottom,
-                  textAlign: 'right',
-                  fontSize: u(24),
-                  fontWeight: 800,
-                  color: '#FBBF24',
-                }}
-              >
-                {row.total}
-              </td>
-            </tr>
-          )
-        })}
+            ))}
+            <td
+              style={cell(index, {
+                textAlign: 'right',
+                fontSize: Math.min(24, Math.floor((rowHeight - 6) / 1.25)),
+                fontWeight: 800,
+                color: '#FBBF24',
+              })}
+            >
+              {row.total}
+            </td>
+          </tr>
+        ))}
       </tbody>
     </table>
   )
+}
+
+function placesLabel(rows: FinalRow[], total: number) {
+  const first = rows[0].place
+  const last = rows[rows.length - 1].place
+  if (first === last) return `Miejsce ${first} z ${total}`
+  return `Miejsca ${first}–${last} z ${total}`
 }
 
 export function FinalSlide({
   quizName,
   rows,
   page,
+  total,
 }: {
   quizName: string
   rows: FinalRow[]
   page: number
   pages: number
+  total: number
 }) {
   const header = <SlideTopBar quizName={quizName} right="Wyniki końcowe · maks. 45 pkt" />
 
   if (page > 1) {
-    const first = rows[0]?.place
-    const last = rows[rows.length - 1]?.place
     return (
       <div className="flex h-full w-full flex-col">
         {header}
@@ -200,13 +197,11 @@ export function FinalSlide({
               Pozostałe <span className="text-[#FBBF24]">miejsca</span>
             </h1>
             {rows.length > 0 && (
-              <span className="text-[20px] text-[#C7D2FE]">
-                Miejsca {first}–{last}
-              </span>
+              <span className="text-[20px] text-[#C7D2FE]">{placesLabel(rows, total)}</span>
             )}
           </div>
           <div className="mx-auto w-[880px] max-w-full">
-            <FinalTable rows={rows} />
+            <FinalTable rows={rows} budget={LATER_PAGE_BUDGET} widths={WIDE_COLUMNS} />
           </div>
         </div>
       </div>
@@ -229,7 +224,7 @@ export function FinalSlide({
           {others.length > 0 && (
             <div className="flex w-[440px] flex-none flex-col gap-[12px]">
               <h2 className="text-[18px] font-bold text-[#C7D2FE]">Pozostałe miejsca</h2>
-              <FinalTable rows={others} />
+              <FinalTable rows={others} budget={FIRST_PAGE_BUDGET} widths={NARROW_COLUMNS} />
               <p className="mt-[8px] text-[15px] text-[#C7D2FE]">Remis? Rozstrzyga dogrywka.</p>
             </div>
           )}

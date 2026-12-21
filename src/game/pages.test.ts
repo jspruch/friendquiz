@@ -20,16 +20,34 @@ test('a scoreboard page holds its own 12 teams', () => {
 })
 
 test('the final results have one page up to 13 teams', () => {
-  expect([1, 2, 3, 8, 13].map((teams) => finalPageCount(teams))).toEqual([1, 1, 1, 1, 1])
+  expect([1, 2, 3, 8, 13].map((teams) => finalPageCount(rows(teams)))).toEqual([1, 1, 1, 1, 1])
 })
 
 test('the final results continue on pages of 12 teams after the first 13', () => {
-  expect([14, 25, 26, 30].map((teams) => finalPageCount(teams))).toEqual([2, 2, 3, 3])
+  expect([14, 25, 26, 30].map((teams) => finalPageCount(rows(teams)))).toEqual([2, 2, 3, 3])
 })
 
 test('shared podium places make the first final page hold more teams', () => {
-  expect(finalPageCount(15, 5)).toBe(1)
-  expect(finalPageCount(16, 5)).toBe(2)
+  const shared = (teams: number) => rows(teams, (index) => (index < 5 ? 1 : index + 1))
+  expect(finalPageCount(shared(15))).toBe(1)
+  expect(finalPageCount(shared(16))).toBe(2)
+})
+
+test('a shared third place never leaves an empty last final page', () => {
+  const places = [1, 2, 3, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+  const all = rows(places.length, (index) => places[index])
+  expect(finalPageCount(all)).toBe(1)
+  expect(finalPageOf(all, 1).length).toBe(14)
+})
+
+test('every final page holds teams and together they hold all of them', () => {
+  for (const [count, ties] of [[13, 0], [14, 2], [25, 4], [26, 0], [30, 5], [37, 3]]) {
+    const all = rows(count, (index) => (index < ties ? 1 : index + 1))
+    const pages = finalPageCount(all)
+    const seen = Array.from({ length: pages }, (_, page) => finalPageOf(all, page + 1))
+    expect(seen.every((page) => page.length > 0)).toBe(true)
+    expect(seen.flat().length).toBe(count)
+  }
 })
 
 test('the first final page holds the podium and 10 other teams', () => {

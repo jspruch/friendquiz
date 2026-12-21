@@ -3,6 +3,8 @@ import { SlideTopBar } from './SlideTopBar'
 import { categoryColor, categoryTitle } from './slide-utils'
 import { useFit } from './use-fit'
 
+const ANSWER_MIN = 14
+
 type Column = {
   position: number
   name: string
@@ -10,7 +12,7 @@ type Column = {
 }
 
 function AnswerColumn({ column }: { column: Column }) {
-  const { ref, size } = useFit<HTMLOListElement>(24, 10)
+  const { ref, size } = useFit<HTMLOListElement>(24, ANSWER_MIN, '[data-answer]')
   return (
     <section className="flex max-h-full flex-col overflow-hidden rounded-[14px] bg-[#312E81]">
       <FitText
@@ -29,7 +31,9 @@ function AnswerColumn({ column }: { column: Column }) {
             </span>
             <div className="min-w-0">
               <div className="truncate text-[16px] text-[#C7D2FE]">{item.question}</div>
-              <div className="font-bold">{item.answer}</div>
+              <div data-answer className="font-bold">
+                {item.answer}
+              </div>
             </div>
           </li>
         ))}

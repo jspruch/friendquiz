@@ -9,7 +9,27 @@ function leadingSlack(element: HTMLElement, size: number) {
   return Math.max(0, Math.ceil((size * CONTENT_AREA - lineHeight) / 2))
 }
 
-export function useFit<T extends HTMLElement>(max: number, min: number) {
+const MAX_CLAMP_LINES = 40
+
+function clampLines(element: HTMLElement, selector: string, lines: number | null) {
+  element.querySelectorAll<HTMLElement>(selector).forEach((node) => {
+    if (lines === null) {
+      node.style.removeProperty('display')
+      node.style.removeProperty('overflow')
+      node.style.removeProperty('-webkit-box-orient')
+      node.style.removeProperty('-webkit-line-clamp')
+      delete node.dataset.lines
+      return
+    }
+    node.style.display = '-webkit-box'
+    node.style.overflow = 'hidden'
+    node.style.setProperty('-webkit-box-orient', 'vertical')
+    node.style.setProperty('-webkit-line-clamp', String(lines))
+    node.dataset.lines = String(lines)
+  })
+}
+
+export function useFit<T extends HTMLElement>(max: number, min: number, clampSelector?: string) {
   const ref = useRef<T>(null)
   const [size, setSize] = useState(max)
 
@@ -24,14 +44,26 @@ export function useFit<T extends HTMLElement>(max: number, min: number) {
       )
     }
     element.style.overflowWrap = ''
+    if (clampSelector) clampLines(element, clampSelector, null)
     let best = fitSize(fits, max, min)
     if (!fits(best)) {
       element.style.overflowWrap = 'anywhere'
       best = fitSize(fits, max, min)
     }
     element.style.fontSize = `${best}px`
+    if (clampSelector && !fits(best)) {
+      const lines = fitSize(
+        (candidate) => {
+          clampLines(element, clampSelector, candidate)
+          return fits(best)
+        },
+        MAX_CLAMP_LINES,
+        1,
+      )
+      clampLines(element, clampSelector, lines)
+    }
     setSize(best)
-  }, [max, min])
+  }, [max, min, clampSelector])
 
   useLayoutEffect(() => {
     measure()

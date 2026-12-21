@@ -87,7 +87,9 @@ function namedTeam(index: number, long = false): Team {
   return { id: `t${index}`, name, color: index }
 }
 
-function ranked(count: number, ties: number[] = [], long = false) {
+type Longness = boolean | 'all'
+
+function ranked(count: number, ties: number[] = [], long: Longness = false) {
   const totals: number[] = []
   let total = 40
   for (let index = 0; index < count; index++) {
@@ -95,14 +97,14 @@ function ranked(count: number, ties: number[] = [], long = false) {
     totals.push(Math.max(0, total))
   }
   return totals.map((points, index) => ({
-    team: namedTeam(index, long && index % 4 === 0),
+    team: namedTeam(index, long === 'all' || (long && index % 4 === 0)),
     total: points,
     place: totals.findIndex((value) => value === points) + 1,
     index,
   }))
 }
 
-function scoreRows(count: number, round: 1 | 2 | 3, ties: number[] = [], long = false): ScoreRow[] {
+function scoreRows(count: number, round: 1 | 2 | 3, ties: number[] = [], long: Longness = false): ScoreRow[] {
   return ranked(count, ties, long).map(({ team, total, place, index }) => ({
     team,
     place,
@@ -112,7 +114,7 @@ function scoreRows(count: number, round: 1 | 2 | 3, ties: number[] = [], long = 
   }))
 }
 
-function finalRows(count: number, ties: number[] = [], long = false): FinalRow[] {
+function finalRows(count: number, ties: number[] = [], long: Longness = false): FinalRow[] {
   return ranked(count, ties, long).map(({ team, total, place }) => ({
     team,
     place,
@@ -121,7 +123,7 @@ function finalRows(count: number, ties: number[] = [], long = false): FinalRow[]
   }))
 }
 
-function scoreboard(label: string, count: number, round: 1 | 2 | 3, page: number, ties: number[] = [], long = false): Sample {
+function scoreboard(label: string, count: number, round: 1 | 2 | 3, page: number, ties: number[] = [], long: Longness = false): Sample {
   const all = scoreRows(count, round, ties, long)
   return {
     label,
@@ -132,13 +134,13 @@ function scoreboard(label: string, count: number, round: 1 | 2 | 3, page: number
       rows: pageOf(all, page),
       page,
       pages: pageCount(count),
+      total: count,
     },
   }
 }
 
-function finalResults(label: string, count: number, page: number, ties: number[] = [], long = false): Sample {
+function finalResults(label: string, count: number, page: number, ties: number[] = [], long: Longness = false): Sample {
   const all = finalRows(count, ties, long)
-  const podium = all.filter((row) => row.place <= 3).length
   return {
     label,
     payload: {
@@ -146,7 +148,8 @@ function finalResults(label: string, count: number, page: number, ties: number[]
       quizName,
       rows: finalPageOf(all, page),
       page,
-      pages: finalPageCount(count, podium),
+      pages: finalPageCount(all),
+      total: count,
     },
   }
 }
@@ -196,6 +199,7 @@ const designSamples: Sample[] = [
       round: 2,
       page: 1,
       pages: 1,
+      total: designPoints.length,
       rows: designPoints.map((points, index) => ({
         team: designTeam(index),
         place: index + 1,
@@ -212,6 +216,7 @@ const designSamples: Sample[] = [
       quizName,
       page: 1,
       pages: 1,
+      total: 6,
       rows: [
         { team: designTeam(0), place: 1, rounds: [13, 14, 13], total: 40 },
         { team: designTeam(1), place: 2, rounds: [13, 13, 13], total: 39 },
@@ -260,6 +265,9 @@ const extraSamples: Sample[] = [
   scoreboard('Tabela · runda 3 · 30 drużyn (strona 2)', 30, 3, 2, [1, 2, 3, 4]),
   scoreboard('Tabela · runda 3 · 30 drużyn (strona 3)', 30, 3, 3, [1, 2, 3, 4]),
   scoreboard('Tabela · runda 2 · długie nazwy', 12, 2, 1, [], true),
+  scoreboard('Tabela · runda 2 · 12 drużyn, wszystkie nazwy 60 znaków', 12, 2, 1, [], 'all'),
+  scoreboard('Tabela · runda 3 · 30 drużyn, nazwy 60 znaków (strona 1)', 30, 3, 1, [], 'all'),
+  scoreboard('Tabela · runda 3 · 30 drużyn, nazwy 60 znaków (strona 3)', 30, 3, 3, [], 'all'),
   finalResults('Wyniki · 1 drużyna', 1, 1),
   finalResults('Wyniki · 2 drużyny', 2, 1),
   finalResults('Wyniki · 3 drużyny', 3, 1),
@@ -272,6 +280,12 @@ const extraSamples: Sample[] = [
   finalResults('Wyniki · 30 drużyn (strona 3)', 30, 3, [1, 2]),
   finalResults('Wyniki · 5 drużyn remisuje na 1. miejscu', 9, 1, [1, 2, 3, 4]),
   finalResults('Wyniki · długie nazwy', 8, 1, [], true),
+  finalResults('Wyniki · 12 drużyn, wszystkie nazwy 60 znaków', 12, 1, [], 'all'),
+  finalResults('Wyniki · 13 drużyn, wszystkie nazwy 60 znaków', 13, 1, [], 'all'),
+  finalResults('Wyniki · 30 drużyn, nazwy 60 znaków (strona 1)', 30, 1, [], 'all'),
+  finalResults('Wyniki · 30 drużyn, nazwy 60 znaków (strona 2)', 30, 2, [], 'all'),
+  finalResults('Wyniki · 30 drużyn, nazwy 60 znaków (strona 3)', 30, 3, [], 'all'),
+  finalResults('Wyniki · 13 drużyn, remis na 4. miejscu', 13, 1, [4]),
   {
     label: 'Dogrywka · pytanie',
     payload: {

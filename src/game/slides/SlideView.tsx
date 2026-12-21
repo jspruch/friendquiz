@@ -42,6 +42,7 @@ export function SlideView({ payload }: { payload: SlidePayload }) {
           rows={payload.rows}
           page={payload.page}
           pages={payload.pages}
+          total={payload.total}
         />
       )
     case 'tiebreak-question':
@@ -69,6 +70,7 @@ export function SlideView({ payload }: { payload: SlidePayload }) {
           rows={payload.rows}
           page={payload.page}
           pages={payload.pages}
+          total={payload.total}
         />
       )
   }

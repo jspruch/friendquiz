@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { ScoreRow, Team } from '../slide-types'
+import { fontSizeOf, stubLayout } from './layout-stubs'
 import { ScoreboardSlide } from './ScoreboardSlide'
 
 function team(index: number): Team {
@@ -24,7 +25,15 @@ function rows(count: number, overrides: (index: number) => Partial<ScoreRow> = (
 
 function render1(props: Partial<Parameters<typeof ScoreboardSlide>[0]> = {}) {
   return render(
-    <ScoreboardSlide quizName="Świąteczny Quiz 2026" round={1} rows={rows(3)} page={1} pages={1} {...props} />,
+    <ScoreboardSlide
+      quizName="Świąteczny Quiz 2026"
+      round={1}
+      rows={rows(3)}
+      page={1}
+      pages={1}
+      total={30}
+      {...props}
+    />,
   )
 }
 
@@ -124,27 +133,79 @@ test('shows the team colour bar next to the name', () => {
   expect(bar.style.backgroundColor).toContain('team-2')
 })
 
-test('keeps the design size for up to 7 teams', () => {
+function rowHeights() {
+  return Array.from(document.querySelectorAll('tbody tr')).map((tr) =>
+    parseFloat((tr.firstElementChild as HTMLElement).style.height),
+  )
+}
+
+test('keeps the design row height for up to 7 teams', () => {
   render1({ rows: rows(7) })
-  expect(screen.getByRole('table').style.getPropertyValue('--f')).toBe('1')
+  expect(new Set(rowHeights())).toEqual(new Set([77]))
 })
 
-test('shrinks the rows evenly when there are more than 7 teams', () => {
+test('shrinks the rows evenly when there are more than 7 teams and never past the space for them', () => {
   const { unmount } = render1({ rows: rows(12), pages: 3 })
-  expect(parseFloat(screen.getByRole('table').style.getPropertyValue('--f'))).toBeCloseTo(7 / 12, 3)
+  expect(new Set(rowHeights())).toEqual(new Set([45]))
+  expect(12 * 45).toBeLessThanOrEqual(540)
   unmount()
   render1({ rows: rows(8), pages: 1 })
-  expect(parseFloat(screen.getByRole('table').style.getPropertyValue('--f'))).toBeCloseTo(7 / 8, 3)
+  expect(new Set(rowHeights())).toEqual(new Set([67]))
+})
+
+test('keeps names and points at 18px or more and headers and changes at 14px or more for 12 teams', () => {
+  stubLayout({ clientHeight: 100, clientWidth: 1000 }, () => 0)
+  render1({
+    round: 2,
+    rows: rows(12, (index) => ({ points: [1, 2, 3, 4, 5, 6], change: index % 2 === 0 ? 2 : -1 })),
+    pages: 2,
+  })
+  const size = (element: HTMLElement) => parseFloat(element.style.fontSize)
+  for (const name of ['Drużyna 1', 'Drużyna 12']) expect(size(screen.getByText(name))).toBeGreaterThanOrEqual(18)
+  for (const cell of cells('Drużyna 12').slice(3)) expect(size(cell)).toBeGreaterThanOrEqual(18)
+  for (const header of Array.from(document.querySelectorAll('thead th')) as HTMLElement[]) {
+    expect(size(header)).toBeGreaterThanOrEqual(14)
+  }
+  for (const change of Array.from(document.querySelectorAll('tbody td span')) as HTMLElement[]) {
+    expect(size(change)).toBeGreaterThanOrEqual(14)
+  }
+})
+
+test('keeps a team name on one line and ends it with an ellipsis', () => {
+  const name = 'Ś'.repeat(60)
+  render1({ rows: [row(0, { team: { id: 'x', name, color: 0 } })] })
+  const element = screen.getByText(name)
+  expect(element.className).toContain('truncate')
+  expect(element.style.lineHeight).toBe('1.2')
+})
+
+test('shrinks a name that does not fit down to 16px and no further', () => {
+  const box = { clientHeight: 100, clientWidth: 100 }
+  stubLayout(box, () => 0)
+  Object.defineProperty(HTMLElement.prototype, 'scrollWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return fontSizeOf(this) * (this.textContent ?? '').length * 0.5
+    },
+  })
+  const name = 'Ś'.repeat(60)
+  render1({ rows: [row(0, { team: { id: 'x', name, color: 0 } })] })
+  expect(fontSizeOf(screen.getByText(name))).toBe(16)
 })
 
 test('names the places shown when the table is split over pages', () => {
-  render1({ rows: rows(6), page: 3, pages: 3 })
+  render1({ rows: rows(6), page: 3, pages: 3, total: 30 })
   expect(screen.getByText('Miejsca 25–30 z 30')).toBeTruthy()
 })
 
-test('names the first places shown on an earlier page', () => {
-  render1({ rows: rows(12), page: 2, pages: 3 })
-  expect(screen.getByText(/^Miejsca 13–24/)).toBeTruthy()
+test('names the first places shown on an earlier page with the number of teams', () => {
+  render1({ rows: rows(12), page: 2, pages: 3, total: 30 })
+  expect(screen.getByText('Miejsca 13–24 z 30')).toBeTruthy()
+})
+
+test('says Miejsce for a page that holds one row', () => {
+  render1({ rows: rows(1), page: 2, pages: 2, total: 13 })
+  expect(screen.getByText('Miejsce 13 z 13')).toBeTruthy()
 })
 
 test('says nothing about places when the table is on one page', () => {
