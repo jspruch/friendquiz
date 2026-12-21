@@ -137,6 +137,20 @@ test('shows the title and the length once the preview has loaded the film', () =
   ).toBeTruthy()
 })
 
+test('does not show the title of the previous film for a new link', async () => {
+  setup()
+  act(() => preview.props?.onMeta({ title: 'Pierwszy film', duration: 161 }))
+  expect(screen.getByText(/Pierwszy film/)).toBeTruthy()
+  type(link(), 'https://youtu.be/aaaaaaaaaaa')
+  fireEvent.click(screen.getByRole('button', { name: 'Wczytaj' }))
+  await settle(0)
+  expect(preview.props?.videoId).toBe('aaaaaaaaaaa')
+  expect(screen.queryByText(/Pierwszy film/)).toBeNull()
+  expect(screen.queryByText(/Film znaleziony/)).toBeNull()
+  act(() => preview.props?.onMeta({ title: 'Drugi film', duration: 90 }))
+  expect(screen.getByText('✓ Film znaleziony · „Drugi film” · 1:30')).toBeTruthy()
+})
+
 test('shows a title that looks like markup as plain text', () => {
   const { container } = setup()
   act(() => preview.props?.onMeta({ title: '<img src=x onerror=alert(1)>', duration: 10 }))

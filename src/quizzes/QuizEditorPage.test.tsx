@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => {
     failAllQuestionUpdates: false,
     failCategoryUpdates: false,
     gate: null as null | ((patch: Record<string, unknown>) => Promise<void> | undefined),
+    lateAnswer: null as null | ((patch: Record<string, unknown>) => Promise<void> | undefined),
     serverText: null as string | null,
     updates: [] as unknown[],
     deletedQuizzes: [] as string[],
@@ -58,7 +59,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 
-const QUIZ_ID = '11111111-1111-4111-8111-111111111111'
+const QUIZ_ID = 'abcdef01-1111-4111-8111-111111111111'
 const user = { id: 'u1', email: 'kuba@example.com', user_metadata: { full_name: 'Jakub K' } }
 const session = { user } as unknown as Session
 const profile = { id: 'u1', display_name: 'Kuba' }
@@ -154,6 +155,7 @@ function seed({ finished }: { finished: boolean }) {
   db.failAllQuestionUpdates = false
   db.failCategoryUpdates = false
   db.gate = null
+  db.lateAnswer = null
   db.serverText = null
   db.updates = []
   db.deletedQuizzes = []
@@ -261,7 +263,10 @@ beforeEach(() => {
                   return { data: { ...row }, error: null }
                 }
                 const gate = db.gate?.(patch)
-                return gate ? gate.then(apply) : Promise.resolve(apply())
+                if (gate) return gate.then(apply)
+                const answer = apply()
+                const late = db.lateAnswer?.(patch)
+                return late ? late.then(() => answer) : Promise.resolve(answer)
               },
             }),
           }),
@@ -1097,9 +1102,36 @@ test('updates the progress after an image completes a question', async () => {
   await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
   await userEvent.tab()
   await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
-  await userEvent.upload(await chooseImageType(), png())
+  const input = await chooseImageType()
+  await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('4/5'), waitLong)
+  await userEvent.upload(input, png())
   await screen.findByText('kadr.png')
-  expect(navRow(/Sporty zimowe/).textContent).toContain('5/5')
+  await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
+})
+
+test('keeps text that was saved while the answer to the picture row was on its way', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  await screen.findByText(SAVED)
+  const answers = holdAnswers()
+  await userEvent.upload(input, png())
+  await waitFor(() => expect(answers).toHaveLength(1), waitLong)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowy tekst')
+  await userEvent.tab()
+  await waitFor(
+    () =>
+      expect(updates()).toContainEqual({
+        table: 'questions',
+        id: 'q-2-5',
+        patch: { text: 'Nowy tekst' },
+      }),
+    waitLong,
+  )
+  await screen.findByText('Zapisywanie…')
+  await act(async () => answers[0]())
+  await screen.findByText('kadr.png')
+  await screen.findByText(SAVED)
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('Nowy tekst')
 })
 
 test('shows an error and keeps the old image when the upload fails', async () => {
@@ -1171,6 +1203,17 @@ function holdRowSaves() {
         })
       : undefined
   return gates
+}
+
+function holdAnswers() {
+  const answers: Array<() => void> = []
+  mocks.db.lateAnswer = (patch) =>
+    patch.image_path
+      ? new Promise<void>((resolve) => {
+          answers.push(resolve)
+        })
+      : undefined
+  return answers
 }
 
 function seedPicture() {
@@ -1464,6 +1507,35 @@ test('does not delete the file when the answer to the row save is lost', async (
   await userEvent.upload(input, png())
   await screen.findByText(UPLOAD_ERROR)
   expect(mocks.remove).not.toHaveBeenCalled()
+})
+
+test('uploads only the first and the last of three quick drops', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  const held = await startHeldUpload(png('pierwszy.png'))
+  await userEvent.upload(input, new File(['y'], 'drugi.jpg', { type: 'image/jpeg' }))
+  await userEvent.upload(input, new File(['z'], 'trzeci.webp', { type: 'image/webp' }))
+  await act(async () => held[0].finish())
+  await waitFor(() => expect(held).toHaveLength(2), waitLong)
+  await act(async () => held[1].finish())
+  expect(await screen.findByText('trzeci.webp')).toBeTruthy()
+  await screen.findByText(SAVED)
+  expect(mocks.upload).toHaveBeenCalledTimes(2)
+  expect(held.map((upload) => upload.path)).toEqual([
+    `u1/${QUIZ_ID}/q-2-5.png`,
+    `u1/${QUIZ_ID}/q-2-5.webp`,
+  ])
+})
+
+test('drops a media switch that could not be saved when the question is cleared', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  mocks.db.failQuestionUpdates = 1
+  await userEvent.click(screen.getByRole('radio', { name: 'Obraz' }))
+  expect(await screen.findByText(FAILED, { exact: false })).toBeTruthy()
+  await confirmClearing()
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), waitLong)
+  await screen.findByText(SAVED)
+  expect(updates().filter((update) => update.patch.media_type === 'image')).toHaveLength(1)
 })
 
 test('keeps the browser from opening a file dropped anywhere on the page', async () => {

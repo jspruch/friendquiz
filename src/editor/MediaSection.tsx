@@ -83,7 +83,9 @@ export function MediaSection({
   children?: ReactNode
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-2">
+    <div
+      className={`flex min-w-0 flex-col ${question.media_type === 'youtube' ? 'gap-2.5' : 'gap-2'}`}
+    >
       <span className="text-[13px] font-semibold text-muted-foreground">Multimedia</span>
       <MediaSwitch questionId={question.id} value={question.media_type} onChange={onChange} />
       {children}

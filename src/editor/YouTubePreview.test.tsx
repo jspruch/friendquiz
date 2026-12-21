@@ -342,6 +342,17 @@ test('ignores player events after unmount', async () => {
   expect(player.cueVideoById).not.toHaveBeenCalled()
 })
 
+test('shows nothing for a player error that arrives after unmount', async () => {
+  const YouTubePreview = await loadPreview()
+  const view = render(<YouTubePreview {...props()} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  act(() => player.events.onReady?.())
+  view.unmount()
+  act(() => player.events.onError?.({ data: 150 }))
+  expect(screen.queryByText('Nie można odtworzyć tego filmu poza YouTube.')).toBeNull()
+})
+
 test('creates a new player when the video changes', async () => {
   const YouTubePreview = await loadPreview()
   const view = render(<YouTubePreview {...props()} />)
