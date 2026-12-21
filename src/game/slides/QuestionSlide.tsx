@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import type { Clip, SlideMedia } from '../slide-types'
-import { ClipStage, type ClipState } from './ClipStage'
+import type { SlideMedia } from '../slide-types'
 import { FitText } from './FitText'
+import { ImageFrame, VideoFrame } from './MediaFrames'
 import { categoryColor, categoryTitle } from './slide-utils'
 
 type QuestionSlideProps = {
@@ -16,58 +15,6 @@ function dotColor(index: number, number: number) {
   if (index + 1 < number) return '#A5B4FC'
   if (index + 1 === number) return '#FBBF24'
   return '#3730A3'
-}
-
-function ImageFrame({ url }: { url: string }) {
-  const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
-  return (
-    <div className="relative h-[540px] w-[960px] flex-none overflow-hidden rounded-[16px] border-4 border-[#FBBF24] bg-[#312E81]">
-      {state === 'failed' ? (
-        <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 rounded-[8px] bg-[#1E1B4B] px-[16px] py-[8px] text-[18px] text-[#C7D2FE]">
-          Nie udało się pokazać obrazu.
-        </span>
-      ) : (
-        <img
-          src={url}
-          alt=""
-          className={`absolute inset-0 h-full w-full object-contain ${state === 'loaded' ? '' : 'invisible'}`}
-          onLoad={() => setState('loaded')}
-          onError={() => setState('failed')}
-        />
-      )}
-    </div>
-  )
-}
-
-function VideoFrame({ clip }: { clip: Clip }) {
-  const [playing, setPlaying] = useState(clip.autoplay)
-  const [restarts, setRestarts] = useState(0)
-  const [status, setStatus] = useState<ClipState['status']>('loading')
-
-  function handleState(state: ClipState) {
-    setStatus(state.status)
-    if (state.status === 'ended') setPlaying(false)
-  }
-
-  function handleClick() {
-    if (status !== 'ready' && status !== 'ended') return
-    if (playing) setRestarts((value) => value + 1)
-    else setPlaying(true)
-  }
-
-  const clickable = status === 'ready' || status === 'ended'
-
-  return (
-    <div onClick={handleClick} className={clickable ? 'cursor-pointer' : undefined}>
-      <ClipStage
-        clip={clip}
-        playing={playing}
-        volume={100}
-        restarts={restarts}
-        onState={handleState}
-      />
-    </div>
-  )
 }
 
 export function QuestionSlide({
@@ -128,11 +75,12 @@ export function QuestionSlide({
             className="min-h-0 w-full text-center font-bold"
           />
           {media.type === 'image' ? (
-            <ImageFrame key={media.url} url={media.url} />
+            <ImageFrame key={media.url} url={media.url} size="large" />
           ) : (
             <VideoFrame
               key={`${categoryPosition}-${number}-${media.clip.videoId}-${media.clip.start}-${media.clip.end}`}
               clip={media.clip}
+              size="large"
             />
           )}
         </div>
