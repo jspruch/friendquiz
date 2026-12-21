@@ -87,7 +87,7 @@ async function writeSession(
 export function updateScreen(
   sessionId: string,
   change:
-    | { current_slide: string; screen: SlidePayload }
+    | { current_slide: string; screen: SlidePayload; clip?: ClipCommand }
     | { blackout: boolean }
     | { clip: ClipCommand },
 ): Promise<void> {

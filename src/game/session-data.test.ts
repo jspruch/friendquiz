@@ -187,6 +187,17 @@ describe('updateScreen', () => {
     expect(mocks.chain.eq).toHaveBeenCalledWith('id', 's1')
   })
 
+  test('writes the slide and the reset clip command in one update', async () => {
+    mocks.result.data = [{ id: 's1' }]
+    await updateScreen('s1', { current_slide: 'c1q1', screen: lobby, clip })
+    expect(mocks.chain.update).toHaveBeenCalledTimes(1)
+    expect(mocks.chain.update).toHaveBeenCalledWith({
+      current_slide: 'c1q1',
+      screen: lobby,
+      clip,
+    })
+  })
+
   test('writes the blackout', async () => {
     mocks.result.data = [{ id: 's1' }]
     await updateScreen('s1', { blackout: true })
