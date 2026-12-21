@@ -19,8 +19,10 @@ class FakePlayer {
   cueVideoById = vi.fn()
   mute = vi.fn()
   unMute = vi.fn()
+  frame = document.createElement('iframe')
   getVideoData = () => ({ title: this.title })
   getDuration = () => this.duration
+  getIframe = () => this.frame
 
   constructor(_element: HTMLElement, options: { videoId: string; events: Events }) {
     this.options = options
@@ -61,6 +63,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
 })
 
 test('shows a placeholder and loads nothing without a video', async () => {
@@ -130,6 +133,128 @@ test('cues the new fragment when the times change', async () => {
     startSeconds: 30,
     endSeconds: 50,
   })
+})
+
+test('cues the fragment again when the player reports that it ended', async () => {
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props({ start: 5, end: 8 })} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  act(() => player.events.onReady?.())
+  expect(player.cueVideoById).toHaveBeenCalledTimes(1)
+  act(() => player.events.onStateChange?.({ data: 0 }))
+  expect(player.cueVideoById).toHaveBeenCalledTimes(2)
+  expect(player.cueVideoById).toHaveBeenLastCalledWith({
+    videoId: 'dQw4w9WgXcQ',
+    startSeconds: 5,
+    endSeconds: 8,
+  })
+})
+
+test('does not cue again for the other player states', async () => {
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props({ start: 5, end: 8 })} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  act(() => player.events.onReady?.())
+  for (const data of [-1, 1, 2, 3, 5]) act(() => player.events.onStateChange?.({ data }))
+  expect(player.cueVideoById).toHaveBeenCalledTimes(1)
+})
+
+test('keeps the player muted when it is cued again after the end', async () => {
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props({ start: 5, end: 8, muted: true })} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  act(() => player.events.onReady?.())
+  expect(player.mute).toHaveBeenCalledTimes(1)
+  act(() => player.events.onStateChange?.({ data: 0 }))
+  expect(player.mute).toHaveBeenCalledTimes(2)
+  expect(player.unMute).not.toHaveBeenCalled()
+})
+
+test('cues the latest fragment after the end when the times changed meanwhile', async () => {
+  const YouTubePreview = await loadPreview()
+  const view = render(<YouTubePreview {...props({ start: 5, end: 8 })} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  act(() => player.events.onReady?.())
+  view.rerender(<YouTubePreview {...props({ start: 20, end: 30 })} />)
+  expect(player.cueVideoById).toHaveBeenCalledTimes(2)
+  act(() => player.events.onStateChange?.({ data: 0 }))
+  expect(player.cueVideoById).toHaveBeenCalledTimes(3)
+  expect(player.cueVideoById).toHaveBeenLastCalledWith({
+    videoId: 'dQw4w9WgXcQ',
+    startSeconds: 20,
+    endSeconds: 30,
+  })
+})
+
+test('creates the player again when the browser reloads its frame, and plays the fragment muted as chosen', async () => {
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props({ start: 5, end: 8, muted: true })} />)
+  await apiReady()
+  const first = FakePlayer.instances[0]
+  await act(async () => {
+    first.frame.dispatchEvent(new Event('load'))
+  })
+  act(() => first.events.onReady?.())
+  expect(FakePlayer.instances).toHaveLength(1)
+  await act(async () => {
+    first.frame.dispatchEvent(new Event('load'))
+  })
+  expect(first.destroy).toHaveBeenCalledTimes(1)
+  expect(FakePlayer.instances).toHaveLength(2)
+  const second = FakePlayer.instances[1]
+  act(() => second.events.onReady?.())
+  expect(second.cueVideoById).toHaveBeenLastCalledWith({
+    videoId: 'dQw4w9WgXcQ',
+    startSeconds: 5,
+    endSeconds: 8,
+  })
+  expect(second.mute).toHaveBeenCalled()
+})
+
+test('does not create the player again for a frame that has not been reloaded', async () => {
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props()} />)
+  await apiReady()
+  const player = FakePlayer.instances[0]
+  await act(async () => {
+    player.frame.dispatchEvent(new Event('load'))
+  })
+  act(() => player.events.onReady?.())
+  await act(async () => {})
+  expect(FakePlayer.instances).toHaveLength(1)
+  expect(player.destroy).not.toHaveBeenCalled()
+})
+
+test('shows the load error after 15 seconds when the script never finishes loading, and retry loads it again', async () => {
+  vi.useFakeTimers()
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props()} />)
+  await act(() => vi.advanceTimersByTimeAsync(14999))
+  expect(screen.queryByText('Nie udało się wczytać filmu. Spróbuj ponownie.')).toBeNull()
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(screen.getByText('Nie udało się wczytać filmu. Spróbuj ponownie.')).toBeTruthy()
+  expect(scripts().length).toBe(0)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  expect(scripts().length).toBe(1)
+  await apiReady()
+  expect(FakePlayer.instances.length).toBe(1)
+  expect(screen.queryByText('Nie udało się wczytać filmu. Spróbuj ponownie.')).toBeNull()
+})
+
+test('does not show the load error when the script arrives in time', async () => {
+  vi.useFakeTimers()
+  const YouTubePreview = await loadPreview()
+  render(<YouTubePreview {...props()} />)
+  await act(() => vi.advanceTimersByTimeAsync(14000))
+  await apiReady()
+  await act(() => vi.advanceTimersByTimeAsync(5000))
+  expect(screen.queryByText('Nie udało się wczytać filmu. Spróbuj ponownie.')).toBeNull()
+  expect(FakePlayer.instances).toHaveLength(1)
 })
 
 test('mutes the player when the sound is off', async () => {

@@ -4,7 +4,7 @@ export type YouTubeMeta = { title: string; duration: number }
 
 type PlayerEvents = {
   onReady: () => void
-  onStateChange: () => void
+  onStateChange: (event: { data: number }) => void
   onError: (event: { data: number }) => void
 }
 
@@ -15,6 +15,7 @@ type Player = {
   unMute: () => void
   getVideoData: () => { title?: string }
   getDuration: () => number
+  getIframe: () => HTMLIFrameElement
 }
 
 type PlayerApi = {
@@ -35,6 +36,8 @@ type ApiWindow = Window & { YT?: PlayerApi; onYouTubeIframeAPIReady?: () => void
 const API_URL = 'https://www.youtube.com/iframe_api'
 const LOAD_ERROR = 'Nie udało się wczytać filmu. Spróbuj ponownie.'
 const BLOCKED = 'Nie można odtworzyć tego filmu poza YouTube.'
+const LOAD_TIMEOUT_MS = 15000
+const ENDED = 0
 
 let apiPromise: Promise<PlayerApi> | null = null
 
@@ -47,19 +50,41 @@ function loadApi(): Promise<PlayerApi> {
     const script = document.createElement('script')
     script.src = API_URL
     script.async = true
-    win.onYouTubeIframeAPIReady = () => {
-      previous?.()
-      if (win.YT) resolve(win.YT)
-    }
-    script.onerror = () => {
+    const giveUp = () => {
+      clearTimeout(timer)
       script.remove()
       win.onYouTubeIframeAPIReady = previous
       apiPromise = null
       reject(new Error('youtube api failed to load'))
     }
+    const timer = setTimeout(giveUp, LOAD_TIMEOUT_MS)
+    win.onYouTubeIframeAPIReady = () => {
+      clearTimeout(timer)
+      previous?.()
+      if (win.YT) resolve(win.YT)
+    }
+    script.onerror = giveUp
     document.head.appendChild(script)
   })
   return apiPromise
+}
+
+function cueFragment(
+  player: Player,
+  videoId: string,
+  start: number | null,
+  end: number | null,
+) {
+  player.cueVideoById({
+    videoId,
+    startSeconds: start ?? 0,
+    ...(end === null ? {} : { endSeconds: end }),
+  })
+}
+
+function applySound(player: Player, muted: boolean) {
+  if (muted) player.mute()
+  else player.unMute()
 }
 
 type Status = 'loading' | 'ready' | 'blocked' | 'failed'
@@ -89,11 +114,11 @@ function Frame({ children, showBadge }: { children?: React.ReactNode; showBadge:
 function LivePlayer({ videoId, start, end, muted, onMeta, onRetry }: PlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
-  const latest = useRef({ start, end, muted, onMeta })
+  const latest = useRef({ start, end, muted, onMeta, onRetry })
   const [status, setStatus] = useState<Status>('loading')
 
   useEffect(() => {
-    latest.current = { start, end, muted, onMeta }
+    latest.current = { start, end, muted, onMeta, onRetry }
   })
 
   useEffect(() => {
@@ -126,12 +151,23 @@ function LivePlayer({ videoId, start, end, muted, onMeta, onRetry }: PlayerProps
               setStatus('ready')
               readMeta()
             },
-            onStateChange: readMeta,
+            onStateChange: (event) => {
+              readMeta()
+              if (cancelled || !player || event.data !== ENDED) return
+              const current = latest.current
+              cueFragment(player, videoId, current.start, current.end)
+              applySound(player, current.muted)
+            },
             onError: (event) => {
               if (cancelled) return
               setStatus(event.data === 101 || event.data === 150 ? 'blocked' : 'failed')
             },
           },
+        })
+        let loads = 0
+        player.getIframe().addEventListener('load', () => {
+          loads += 1
+          if (loads > 1 && !cancelled) latest.current.onRetry()
         })
       },
       () => {
@@ -154,18 +190,13 @@ function LivePlayer({ videoId, start, end, muted, onMeta, onRetry }: PlayerProps
   useEffect(() => {
     const player = playerRef.current
     if (status !== 'ready' || !player) return
-    player.cueVideoById({
-      videoId,
-      startSeconds: start ?? 0,
-      ...(end === null ? {} : { endSeconds: end }),
-    })
+    cueFragment(player, videoId, start, end)
   }, [status, videoId, start, end])
 
   useEffect(() => {
     const player = playerRef.current
     if (status !== 'ready' || !player) return
-    if (muted) player.mute()
-    else player.unMute()
+    applySound(player, muted)
   }, [status, muted])
 
   const message = status === 'blocked' ? BLOCKED : status === 'failed' ? LOAD_ERROR : null
