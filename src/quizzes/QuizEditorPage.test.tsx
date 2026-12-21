@@ -57,12 +57,14 @@ const categoryNames = [
   'Historia',
 ]
 
+function filled(text: string) {
+  return !/^[ \t\n\r\u00a0\u3000\u200b\ufeff]*$/.test(text)
+}
+
 function isComplete(question: Question) {
   return (
-    question.text.trim() !== '' &&
-    (question.category_id === null
-      ? question.answer_number !== null
-      : question.answer.trim() !== '')
+    filled(question.text) &&
+    (question.category_id === null ? question.answer_number !== null : filled(question.answer))
   )
 }
 
@@ -141,7 +143,7 @@ function overview() {
     name: mocks.db.quiz.name,
     updated_at: '2026-12-20T10:00:00Z',
     completed_questions: completed,
-    is_finished: completed === 48 && categories.every((category) => category.name.trim() !== ''),
+    is_finished: completed === 48 && categories.every((category) => filled(category.name)),
   }
 }
 
@@ -373,6 +375,48 @@ test('updates the progress after a question is filled in', async () => {
   await userEvent.tab()
   await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
   expect(screen.getByText('Struktura · 45/48')).toBeTruthy()
+})
+
+test('keeps the progress when the answers to two saves arrive in the wrong order', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const from = mocks.from.getMockImplementation()!
+  let release: () => void = () => {}
+  mocks.from.mockImplementation((table: string) => {
+    if (table !== 'questions') return from(table)
+    const real = from(table)
+    return {
+      ...real,
+      update: (patch: Record<string, unknown>) => {
+        const request = real.update(patch)
+        return {
+          eq: (column: string, id: string) => ({
+            select: () => ({
+              single: () => {
+                const response = request.eq(column, id).select().single()
+                if (patch.text === undefined) return response
+                return response.then(
+                  (value: unknown) =>
+                    new Promise((resolve) => {
+                      release = () => resolve(value)
+                    }),
+                )
+              },
+            }),
+          }),
+        }
+      },
+    }
+  })
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.tab()
+  await waitFor(() => expect(updates()).toHaveLength(1), waitLong)
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  await waitFor(() => expect(screen.getByText('Struktura · 45/48')).toBeTruthy(), waitLong)
+  await act(async () => release())
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  expect(screen.getByText('Struktura · 45/48')).toBeTruthy()
+  expect(navRow(/Sporty zimowe/).textContent).toContain('5/5')
 })
 
 test('keeps unsaved text when leaving', async () => {
@@ -636,6 +680,54 @@ test('does not save an empty quiz name', async () => {
   expect(updates()).toEqual([])
 })
 
+test('refuses an empty quiz name and does not say everything is saved', async () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+  await openEditor()
+  const field = screen.getByLabelText('Nazwa quizu') as HTMLInputElement
+  await userEvent.clear(field)
+  await userEvent.tab()
+  expect(await screen.findByText('Wpisz nazwę quizu.')).toBeTruthy()
+  expect(field.getAttribute('aria-invalid')).toBe('true')
+  const described = document.getElementById(field.getAttribute('aria-describedby') ?? '')
+  expect(described?.textContent).toBe('Wpisz nazwę quizu.')
+  expect(screen.queryByText(SAVED)).toBeNull()
+  expect(updates()).toEqual([])
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1))
+  expect(screen.getByLabelText('Nazwa quizu')).toBeTruthy()
+})
+
+test('refuses a quiz name made of zero-width spaces', async () => {
+  await openEditor()
+  const field = screen.getByLabelText('Nazwa quizu')
+  await userEvent.clear(field)
+  await userEvent.type(field, '\u200b\u00a0')
+  await userEvent.tab()
+  expect(await screen.findByText('Wpisz nazwę quizu.')).toBeTruthy()
+  expect(updates()).toEqual([])
+})
+
+test('saves a quiz name typed after an empty one was refused', async () => {
+  await openEditor()
+  const field = screen.getByLabelText('Nazwa quizu')
+  await userEvent.clear(field)
+  await userEvent.tab()
+  await screen.findByText('Wpisz nazwę quizu.')
+  await userEvent.type(field, 'Nowa nazwa')
+  await userEvent.tab()
+  await waitFor(() =>
+    expect(updates()).toEqual([{ table: 'quizzes', id: QUIZ_ID, patch: { name: 'Nowa nazwa' } }]),
+  )
+  await screen.findByText(SAVED)
+  expect(screen.queryByText('Wpisz nazwę quizu.')).toBeNull()
+  expect(field.getAttribute('aria-invalid')).toBeNull()
+})
+
+test('limits the quiz name to 100 characters', async () => {
+  await openEditor()
+  expect((screen.getByLabelText('Nazwa quizu') as HTMLInputElement).maxLength).toBe(100)
+})
+
 test('renames a category', async () => {
   await openEditor()
   const field = screen.getByLabelText('Kategoria 1 · nazwa')
@@ -732,6 +824,39 @@ test('does not allow starting the game while a category has no name', async () =
   await userEvent.clear(field)
   await userEvent.tab()
   await waitFor(() => expect(startButton().disabled).toBe(true), waitLong)
+})
+
+test('does not allow starting the game when the database does not count a category name', async () => {
+  seed({ finished: true })
+  ;(mocks.db.categories as Category[])[0].name = '\u200b'
+  await openEditor()
+  expect(startButton().disabled).toBe(true)
+})
+
+test('asks the database again after a rename before allowing the game to start', async () => {
+  seed({ finished: true })
+  await openEditor()
+  expect(startButton().disabled).toBe(false)
+  const field = screen.getByLabelText('Kategoria 1 · nazwa')
+  await userEvent.clear(field)
+  await userEvent.type(field, '\u200b')
+  await userEvent.tab()
+  await waitFor(() => expect(startButton().disabled).toBe(true), waitLong)
+})
+
+test('asks the database again after a question is cleared', async () => {
+  seed({ finished: true })
+  await openEditor()
+  const overviewReads = () =>
+    mocks.from.mock.calls.filter(([table]) => table === 'quiz_overview').length
+  const before = overviewReads()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
+  )
+  await waitFor(() => expect(startButton().disabled).toBe(true))
+  expect(overviewReads()).toBeGreaterThan(before)
 })
 
 test('goes to the next and the previous category', async () => {

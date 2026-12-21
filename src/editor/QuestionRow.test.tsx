@@ -22,6 +22,11 @@ test('shows the number, the text and a text-only tag', () => {
   expect(screen.getByText('Tylko tekst')).toBeTruthy()
 })
 
+test('shows a text of zero-width spaces as empty', () => {
+  setup({ text: '\u200b \u00a0' })
+  expect(screen.getByText('Puste – dodaj pytanie')).toBeTruthy()
+})
+
 test('tags image and YouTube questions', () => {
   setup({ text: 'Kto?', mediaType: 'image' })
   expect(screen.getByText('Obraz')).toBeTruthy()

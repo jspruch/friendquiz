@@ -1,4 +1,5 @@
 import { Fragment } from 'react'
+import { isBlank } from './blank'
 import { categoryBadgeClasses, categoryIndex } from './category-colors'
 
 const TOTAL_QUESTIONS = 48
@@ -86,7 +87,7 @@ export function CategoryNav({
             <NavRow
               badge={String(category.position)}
               badgeClass={categoryBadgeClasses[index]}
-              name={category.name.trim() || `Kategoria ${category.position}`}
+              name={isBlank(category.name) ? `Kategoria ${category.position}` : category.name.trim()}
               done={`${category.done}/5`}
               doneClass={doneColor(category.done, 5)}
               selected={current === category.position}

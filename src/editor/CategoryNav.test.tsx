@@ -100,3 +100,8 @@ test('shows a placeholder for a category without a name', () => {
   setup({ categories: [{ position: 1, name: '', done: 0 }] })
   expect(screen.getByRole('button', { name: /Kategoria 1/ })).toBeTruthy()
 })
+
+test('shows a placeholder for a category named with zero-width spaces', () => {
+  setup({ categories: [{ position: 1, name: '\u200b\u00a0', done: 0 }] })
+  expect(screen.getByRole('button', { name: /Kategoria 1/ })).toBeTruthy()
+})

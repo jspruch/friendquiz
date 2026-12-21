@@ -49,6 +49,17 @@ export function editorQuery(quizId: string) {
   })
 }
 
+export async function loadFinished(quizId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('quiz_overview')
+    .select('is_finished')
+    .eq('id', quizId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('The quiz is gone')
+  return data.is_finished
+}
+
 export async function renameQuiz(quizId: string, name: string): Promise<void> {
   const { error } = await supabase.from('quizzes').update({ name }).eq('id', quizId)
   if (error) throw error

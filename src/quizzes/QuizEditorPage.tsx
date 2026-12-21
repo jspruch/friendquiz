@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
@@ -11,9 +11,11 @@ import { QuestionCard } from '@/editor/QuestionCard'
 import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
+import { isBlank } from '@/editor/blank'
 import {
   clearQuestion,
   editorQuery,
+  loadFinished,
   renameCategory,
   renameQuiz,
   swapQuestions,
@@ -174,18 +176,37 @@ function QuizNameField({
   name: string
   onSave: (name: string) => Promise<void>
 }) {
+  const errorId = useId()
+  const [refused, setRefused] = useState(false)
   const field = useAutosavedText(`quiz:${id}:name`, name, async (value) => {
-    if (value === '') return
+    if (isBlank(value)) {
+      setRefused(true)
+      throw new Error('The quiz name is empty')
+    }
+    setRefused(false)
     await onSave(value)
   })
   return (
-    <Input
-      type="text"
-      aria-label="Nazwa quizu"
-      maxLength={100}
-      {...field}
-      className="h-10 w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
-    />
+    <div className="flex flex-col gap-1">
+      <Input
+        type="text"
+        aria-label="Nazwa quizu"
+        maxLength={100}
+        {...field}
+        onChange={(event) => {
+          setRefused(false)
+          field.onChange(event)
+        }}
+        aria-invalid={refused ? true : undefined}
+        aria-describedby={refused ? errorId : undefined}
+        className="h-10 w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
+      />
+      {refused && (
+        <span id={errorId} role="alert" className="text-[13px] text-destructive">
+          Wpisz nazwę quizu.
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -208,6 +229,10 @@ function EditorBody({
   const [moveFailed, setMoveFailed] = useState(false)
   const leaving = useRef(false)
   const moving = useRef(false)
+  const savesSent = useRef<Record<string, number>>({})
+  const savesShown = useRef<Record<string, number>>({})
+  const finishedAsked = useRef(0)
+  const finishedShown = useRef(0)
   const flushRef = useRef(tracker.flushAll)
   const key = editorQuery(quizId).queryKey
   const listKey = quizzesQuery(userId).queryKey
@@ -242,14 +267,34 @@ function EditorBody({
     queryClient.setQueryData<EditorData | null>(key, (old) => (old ? update(old) : old))
   }
 
+  async function refreshFinished() {
+    finishedAsked.current += 1
+    const order = finishedAsked.current
+    try {
+      const finished = await loadFinished(quizId)
+      if (order < finishedShown.current) return
+      finishedShown.current = order
+      await updateCache((old) => ({ ...old, quiz: { ...old.quiz, is_finished: finished } }))
+    } catch {
+      return
+    }
+  }
+
   async function saveQuestion(id: string, patch: QuestionPatch) {
+    const order = (savesSent.current[id] ?? 0) + 1
+    savesSent.current[id] = order
     const saved = await updateQuestion(id, patch)
+    const newest = order > (savesShown.current[id] ?? 0)
+    if (newest) savesShown.current[id] = order
     await updateCache((old) => ({
       ...old,
       questions: old.questions.map((question) =>
-        question.id === id ? { ...question, ...patch, is_complete: saved.is_complete } : question,
+        question.id === id
+          ? { ...question, ...patch, ...(newest ? { is_complete: saved.is_complete } : {}) }
+          : question,
       ),
     }))
+    await refreshFinished()
   }
 
   async function saveCategoryName(id: string, name: string) {
@@ -260,11 +305,13 @@ function EditorBody({
         category.id === id ? { ...category, name } : category,
       ),
     }))
+    await refreshFinished()
   }
 
   async function saveQuizName(name: string) {
     await renameQuiz(quizId, name)
     await updateCache((old) => ({ ...old, quiz: { ...old.quiz, name } }))
+    await refreshFinished()
   }
 
   async function move(list: Question[], id: string, direction: 'up' | 'down') {
@@ -305,6 +352,7 @@ function EditorBody({
       ...old,
       questions: old.questions.map((item) => (item.id === id ? cleared : item)),
     }))
+    await refreshFinished()
     setClearCounts((counts) => ({ ...counts, [id]: (counts[id] ?? 0) + 1 }))
     setClearing(null)
   }
@@ -327,10 +375,7 @@ function EditorBody({
     current === 'tb' ? undefined : (categories.find((item) => item.position === current) ?? categories[0])
   const target: Target = current === 'tb' ? 'tb' : (category?.position ?? 1)
   const categoryQuestions = category ? inCategory(category) : []
-  const finished =
-    data.questions.filter((question) => question.is_complete).length === 48 &&
-    categories.length === 9 &&
-    categories.every((item) => item.name.trim() !== '')
+  const finished = data.quiz.is_finished
 
   return (
     <div className="min-h-screen bg-background">

@@ -24,6 +24,7 @@ vi.mock('@/lib/supabase', () => ({
 import {
   clearQuestion,
   editorQuery,
+  loadFinished,
   renameCategory,
   renameQuiz,
   swapQuestions,
@@ -131,6 +132,25 @@ describe('editorQuery', () => {
       await expect(loadEditor()).rejects.toBeTruthy()
     },
   )
+})
+
+describe('loadFinished', () => {
+  test('reads is_finished of the quiz from the overview', async () => {
+    setResult('quiz_overview', { is_finished: true })
+    expect(await loadFinished(QUIZ)).toBe(true)
+    expect(callsOn('quiz_overview', 'select')[0].args).toEqual(['is_finished'])
+    expect(callsOn('quiz_overview', 'eq')[0].args).toEqual(['id', QUIZ])
+  })
+
+  test('fails when the quiz is gone', async () => {
+    setResult('quiz_overview', null)
+    await expect(loadFinished(QUIZ)).rejects.toThrow()
+  })
+
+  test('fails when reading fails', async () => {
+    setResult('quiz_overview', null, new Error('offline'))
+    await expect(loadFinished(QUIZ)).rejects.toThrow('offline')
+  })
 })
 
 describe('renameQuiz', () => {

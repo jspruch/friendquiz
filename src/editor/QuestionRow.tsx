@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { isBlank } from './blank'
 import type { Question } from './types'
 
 const tags = {
@@ -18,7 +19,7 @@ export function QuestionRow({
   mediaType: Question['media_type']
   onEdit: () => void
 }) {
-  const empty = text.trim() === ''
+  const empty = isBlank(text)
   const tag =
     mediaType === 'image'
       ? { label: 'Obraz', className: tags.image }
