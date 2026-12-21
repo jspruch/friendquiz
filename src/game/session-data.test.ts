@@ -26,6 +26,7 @@ import {
   createGame,
   finishGame,
   getScreen,
+  LiveGameExistsError,
   liveSessionQuery,
   renameTeams,
   sessionQuery,
@@ -169,6 +170,25 @@ describe('createGame', () => {
     mocks.rpc.mockResolvedValue({ data: null, error: new Error('denied') })
     await expect(createGame('q1', ['Alfa'], true)).rejects.toBeTruthy()
     expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  test('says so when the quiz already has a live game', async () => {
+    mocks.rpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: '23505',
+        message:
+          'duplicate key value violates unique constraint "game_sessions_one_live_per_quiz_idx"',
+      },
+    })
+    await expect(createGame('q1', ['Alfa'], true)).rejects.toBeInstanceOf(LiveGameExistsError)
+    expect(mocks.from).not.toHaveBeenCalled()
+  })
+
+  test('passes other database errors through unchanged', async () => {
+    const failure = { code: '55000', message: 'The quiz is not finished' }
+    mocks.rpc.mockResolvedValue({ data: null, error: failure })
+    await expect(createGame('q1', ['Alfa'], true)).rejects.toBe(failure)
   })
 
   test('fails when the new game cannot be read back', async () => {

@@ -55,6 +55,12 @@ export function liveSessionQuery(quizId: string) {
   })
 }
 
+export class LiveGameExistsError extends Error {
+  constructor() {
+    super('The quiz already has a live game')
+  }
+}
+
 export async function createGame(
   quizId: string,
   teamNames: string[],
@@ -65,7 +71,10 @@ export async function createGame(
     team_names: teamNames,
     teams_on_screen: showTeams,
   })
-  if (error) throw error
+  if (error) {
+    if (error.code === '23505') throw new LiveGameExistsError()
+    throw error
+  }
   const session = await loadSession(data as string)
   if (!session) throw new Error('The new game could not be read')
   return session

@@ -46,6 +46,7 @@ create table public.tiebreak_guesses (
 
 create index game_sessions_owner_id_idx on public.game_sessions (owner_id);
 create index game_sessions_quiz_id_created_at_idx on public.game_sessions (quiz_id, created_at desc);
+create unique index game_sessions_one_live_per_quiz_idx on public.game_sessions (quiz_id) where status = 'live';
 create index tiebreak_guesses_question_id_idx on public.tiebreak_guesses (question_id);
 
 alter table public.game_sessions enable row level security;
@@ -117,6 +118,15 @@ language plpgsql set search_path = '' as $$
 begin
   if old.status = 'finished' and new.status <> 'finished' then
     raise exception 'A finished game cannot be reopened' using errcode = '55000';
+  end if;
+
+  if old.status = 'finished' and (
+    new.screen is distinct from old.screen
+    or new.clip is distinct from old.clip
+    or new.blackout is distinct from old.blackout
+    or new.current_slide is distinct from old.current_slide
+  ) then
+    raise exception 'A finished game cannot be changed' using errcode = '55000';
   end if;
 
   new.finished_at := case
