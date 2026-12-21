@@ -28,7 +28,16 @@ const mocks = vi.hoisted(() => {
     signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
   }
-  return { db, auth, from: vi.fn(), rpc: vi.fn(), list: vi.fn(), remove: vi.fn() }
+  return {
+    db,
+    auth,
+    from: vi.fn(),
+    rpc: vi.fn(),
+    list: vi.fn(),
+    remove: vi.fn(),
+    upload: vi.fn(),
+    createSignedUrl: vi.fn(),
+  }
 })
 
 vi.mock('@/lib/supabase', () => ({
@@ -36,7 +45,14 @@ vi.mock('@/lib/supabase', () => ({
     auth: mocks.auth,
     from: mocks.from,
     rpc: mocks.rpc,
-    storage: { from: () => ({ list: mocks.list, remove: mocks.remove }) },
+    storage: {
+      from: () => ({
+        list: mocks.list,
+        remove: mocks.remove,
+        upload: mocks.upload,
+        createSignedUrl: mocks.createSignedUrl,
+      }),
+    },
   },
 }))
 
@@ -158,6 +174,8 @@ beforeEach(() => {
   mocks.auth.signOut.mockResolvedValue({ error: null })
   mocks.list.mockResolvedValue({ data: [], error: null })
   mocks.remove.mockResolvedValue({ error: null })
+  mocks.upload.mockResolvedValue({ data: {}, error: null })
+  mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://signed/1' }, error: null })
   mocks.rpc.mockImplementation((name: string, args: { a: string; b: string }) => {
     if (name !== 'swap_questions') return Promise.resolve({ data: null, error: null })
     mocks.db.swaps.push(args)
@@ -1010,4 +1028,103 @@ test('goes back to the list when the quiz does not exist', async () => {
   const { history } = renderApp()
   expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
   expect(history.location.pathname).toBe('/quizzes')
+})
+
+function png(name = 'kadr.png') {
+  return new File(['x'], name, { type: 'image/png' })
+}
+
+async function chooseImageType() {
+  await userEvent.click(screen.getByRole('radio', { name: 'Obraz' }))
+  return screen.findByLabelText('Plik obrazu')
+}
+
+test('uploads an image to a path built from the signed-in user and the loaded quiz', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID.toUpperCase()}/edit?c=2`)
+  await userEvent.upload(await chooseImageType(), png())
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1), waitLong)
+  expect(mocks.upload.mock.calls[0][0]).toBe(`u1/${QUIZ_ID}/q-2-5.png`)
+  await waitFor(
+    () =>
+      expect(updates()).toContainEqual({
+        table: 'questions',
+        id: 'q-2-5',
+        patch: { media_type: 'image', image_path: `u1/${QUIZ_ID}/q-2-5.png`, image_name: 'kadr.png' },
+      }),
+    waitLong,
+  )
+  expect(await screen.findByText('kadr.png')).toBeTruthy()
+})
+
+test('keeps the text that is waiting to be saved when an image is uploaded', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Wpisane przed wysłaniem')
+  await userEvent.upload(input, png())
+  await screen.findByText('kadr.png')
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe(
+    'Wpisane przed wysłaniem',
+  )
+  await waitFor(
+    () =>
+      expect(updates()).toContainEqual({
+        table: 'questions',
+        id: 'q-2-5',
+        patch: { text: 'Wpisane przed wysłaniem' },
+      }),
+    waitLong,
+  )
+  await screen.findByText(SAVED)
+})
+
+test('updates the progress after an image completes a question', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
+  await userEvent.upload(await chooseImageType(), png())
+  await screen.findByText('kadr.png')
+  expect(navRow(/Sporty zimowe/).textContent).toContain('5/5')
+})
+
+test('shows an error and keeps the old image when the upload fails', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  mocks.upload.mockResolvedValue({ data: null, error: new Error('offline') })
+  await userEvent.upload(await chooseImageType(), png())
+  expect((await screen.findByRole('alert')).textContent).toBe(
+    'Nie udało się wysłać obrazu. Spróbuj ponownie.',
+  )
+  expect(updates().filter((update) => 'image_path' in update.patch)).toEqual([])
+})
+
+test('lets a tie-breaker carry an image', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=tb`)
+  await userEvent.click(screen.getAllByRole('radio', { name: 'Obraz' })[0])
+  const [input] = await screen.findAllByLabelText('Plik obrazu')
+  await userEvent.upload(input, png('dogrywka.png'))
+  await waitFor(() => expect(mocks.upload).toHaveBeenCalledTimes(1), waitLong)
+  expect(mocks.upload.mock.calls[0][0]).toBe(`u1/${QUIZ_ID}/tb-1.png`)
+})
+
+test('keeps only the later of two quick uploads', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  const input = await chooseImageType()
+  const finished: Array<() => void> = []
+  mocks.upload.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finished.push(() => resolve({ data: {}, error: null }))
+      }),
+  )
+  await userEvent.upload(input, png('pierwszy.png'))
+  await userEvent.upload(input, new File(['y'], 'drugi.jpg', { type: 'image/jpeg' }))
+  await waitFor(() => expect(finished).toHaveLength(1), waitLong)
+  finished[0]()
+  await waitFor(() => expect(finished).toHaveLength(2), waitLong)
+  finished[1]()
+  await screen.findByText('drugi.jpg')
+  const saved = updates().filter((update) => 'image_path' in update.patch)
+  expect(saved.at(-1)?.patch).toMatchObject({ image_name: 'drugi.jpg' })
+  expect(mocks.upload.mock.calls.at(-1)?.[0]).toBe(`u1/${QUIZ_ID}/q-2-5.jpg`)
 })

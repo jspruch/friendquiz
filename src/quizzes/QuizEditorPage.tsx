@@ -7,6 +7,7 @@ import { SaveStatus } from '@/editor/SaveStatus'
 import { CategoryHeader } from '@/editor/CategoryHeader'
 import { CategoryNav } from '@/editor/CategoryNav'
 import { ClearQuestionDialog } from '@/editor/ClearQuestionDialog'
+import { MediaEditor } from '@/editor/MediaEditor'
 import { QuestionCard } from '@/editor/QuestionCard'
 import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
@@ -24,6 +25,7 @@ import {
   type Category,
   type EditorData,
 } from '@/editor/editor-data'
+import { uploadImage } from '@/editor/images'
 import type { Question, QuestionPatch } from '@/editor/types'
 import { useAutosavedText } from '@/editor/useAutosavedText'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
@@ -49,6 +51,7 @@ function CategoryView({
   isFirst,
   onNameChange,
   onChange,
+  onUpload,
   onMove,
   onClear,
   clearCounts,
@@ -59,6 +62,7 @@ function CategoryView({
   isFirst: boolean
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
+  onUpload: (id: string, file: File) => Promise<void>
   onMove: (id: string, direction: 'up' | 'down') => Promise<MoveResult>
   onClear: (id: string) => void
   clearCounts: Record<string, number>
@@ -99,6 +103,13 @@ function CategoryView({
             canMoveUp={index > 0}
             canMoveDown={index < questions.length - 1}
             onChange={(patch) => onChange(question.id, patch)}
+            media={
+              <MediaEditor
+                question={question}
+                onChange={(patch) => onChange(question.id, patch)}
+                onUpload={(file) => onUpload(question.id, file)}
+              />
+            }
             onMove={(direction) => void move(question.id, direction)}
             focusText={
               opened?.id === question.id && opened.clears === (clearCounts[question.id] ?? 0)
@@ -148,10 +159,12 @@ function TieBreakerView({
   quizId,
   questions,
   onChange,
+  onUpload,
 }: {
   quizId: string
   questions: Question[]
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
+  onUpload: (id: string, file: File) => Promise<void>
 }) {
   return (
     <>
@@ -164,6 +177,13 @@ function TieBreakerView({
           question={question}
           number={index + 1}
           onChange={(patch) => onChange(question.id, patch)}
+          media={
+            <MediaEditor
+              question={question}
+              onChange={(patch) => onChange(question.id, patch)}
+              onUpload={(file) => onUpload(question.id, file)}
+            />
+          }
         />
       ))}
       <div className="flex flex-wrap justify-between gap-3">
@@ -244,6 +264,7 @@ function EditorBody({
   const moving = useRef(false)
   const savesSent = useRef<Record<string, number>>({})
   const savesShown = useRef<Record<string, number>>({})
+  const imageQueues = useRef<Record<string, { latest: number; tail: Promise<unknown> }>>({})
   const finishedAsked = useRef(0)
   const finishedShown = useRef(0)
   const flushRef = useRef(tracker.flushAll)
@@ -308,6 +329,47 @@ function EditorBody({
       ),
     }))
     await refreshFinished()
+  }
+
+  async function uploadQuestionImage(id: string, file: File) {
+    const latest = queryClient.getQueryData<EditorData | null>(key)
+    const question = latest?.questions.find((item) => item.id === id)
+    if (!latest || !question) throw new Error('The question is gone')
+    const order = (savesSent.current[id] ?? 0) + 1
+    savesSent.current[id] = order
+    const saved = await uploadImage(userId, latest.quiz.id, question, file)
+    const newest = order > (savesShown.current[id] ?? 0)
+    if (newest) savesShown.current[id] = order
+    await updateCache((old) => ({
+      ...old,
+      questions: old.questions.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              media_type: saved.media_type,
+              image_path: saved.image_path,
+              image_name: saved.image_name,
+              ...(newest ? { is_complete: saved.is_complete } : {}),
+            }
+          : item,
+      ),
+    }))
+    await refreshFinished()
+  }
+
+  function saveImage(id: string, file: File) {
+    const queue = imageQueues.current[id] ?? { latest: 0, tail: Promise.resolve() }
+    imageQueues.current[id] = queue
+    queue.latest += 1
+    const ticket = queue.latest
+    const run = queue.tail.then(() =>
+      ticket === queue.latest ? uploadQuestionImage(id, file) : undefined,
+    )
+    queue.tail = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
   }
 
   async function saveCategoryName(id: string, name: string) {
@@ -467,6 +529,7 @@ function EditorBody({
               isFirst={category.position === 1}
               onNameChange={(name) => saveCategoryName(category.id, name)}
               onChange={saveQuestion}
+              onUpload={saveImage}
               onMove={(id, direction) => move(categoryQuestions, id, direction)}
               onClear={(id) => {
                 clearedId.current = id
@@ -475,7 +538,12 @@ function EditorBody({
               clearCounts={clearCounts}
             />
           ) : (
-            <TieBreakerView quizId={quizId} questions={tieBreakers} onChange={saveQuestion} />
+            <TieBreakerView
+              quizId={quizId}
+              questions={tieBreakers}
+              onChange={saveQuestion}
+              onUpload={saveImage}
+            />
           )}
         </main>
       </div>

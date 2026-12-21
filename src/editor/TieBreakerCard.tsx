@@ -1,6 +1,7 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { useAutosavedValue } from './autosave'
+import { MediaSection } from './MediaSection'
 import { formatNumber, parseNumber } from './numbers'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
@@ -79,10 +80,12 @@ export function TieBreakerCard({
   question,
   number,
   onChange,
+  media,
 }: {
   question: Question
   number: number
   onChange: (patch: QuestionPatch) => Promise<void>
+  media?: ReactNode
 }) {
   const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
     onChange({ text: value }),
@@ -105,6 +108,9 @@ export function TieBreakerCard({
         value={question.answer_number}
         onSave={(value) => onChange({ answer_number: value })}
       />
+      <MediaSection question={question} onChange={onChange}>
+        {media}
+      </MediaSection>
     </section>
   )
 }

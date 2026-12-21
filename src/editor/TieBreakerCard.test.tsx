@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { TieBreakerCard } from './TieBreakerCard'
 import { makeQuestion } from './test-helpers'
@@ -12,9 +13,15 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-function setup(question: Question = makeQuestion({ answer_number: null }), onChange?: (patch: QuestionPatch) => Promise<void>) {
+function setup(
+  question: Question = makeQuestion({ answer_number: null }),
+  onChange?: (patch: QuestionPatch) => Promise<void>,
+  media?: ReactNode,
+) {
   const handler = onChange ?? vi.fn().mockResolvedValue(undefined)
-  const view = render(<TieBreakerCard question={question} number={1} onChange={handler} />)
+  const view = render(
+    <TieBreakerCard question={question} number={1} onChange={handler} media={media} />,
+  )
   return { onChange: handler, ...view }
 }
 
@@ -108,4 +115,24 @@ test('keeps the typed number when saving fails', async () => {
   await act(() => vi.advanceTimersByTimeAsync(800))
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(number().value).toBe('77')
+})
+
+test('shows which media type is selected', () => {
+  setup(makeQuestion({ media_type: 'image' }))
+  expect(screen.getByRole('radiogroup', { name: 'Rodzaj multimediów' })).toBeTruthy()
+  expect(screen.getByRole('radio', { name: 'Obraz' }).getAttribute('aria-checked')).toBe('true')
+})
+
+test('saves the media type when another one is chosen', async () => {
+  const { onChange } = setup()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('radio', { name: 'YouTube' }))
+  })
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ media_type: 'youtube' })
+})
+
+test('renders the media editor passed in', () => {
+  setup(makeQuestion(), undefined, <p>edytor multimediów</p>)
+  expect(screen.getByText('edytor multimediów')).toBeTruthy()
 })
