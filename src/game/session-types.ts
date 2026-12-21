@@ -25,4 +25,5 @@ export type AudienceReport = {
   elapsed: number
   length: number | null
   soundUnlocked: boolean
+  channelWorks: boolean
 }
