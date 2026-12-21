@@ -4,6 +4,7 @@ import {
   createRootRouteWithContext,
   createRoute,
   createRouter,
+  lazyRouteComponent,
   redirect,
   type RouterHistory,
 } from '@tanstack/react-router'
@@ -113,6 +114,19 @@ const notFoundRoute = createRoute({
   },
 })
 
+const previewRoutes = import.meta.env.DEV
+  ? [
+      createRoute({
+        getParentRoute: () => rootRoute,
+        path: '/podglad-slajdow',
+        component: lazyRouteComponent(async () => {
+          const { SlidesPreviewPage } = await import('@/game/preview/SlidesPreviewPage')
+          return { default: SlidesPreviewPage }
+        }),
+      }),
+    ]
+  : []
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -120,6 +134,7 @@ const routeTree = rootRoute.addChildren([
     onboardingRoute,
     withProfileRoute.addChildren([quizzesRoute, quizEditorRoute]),
   ]),
+  ...previewRoutes,
   notFoundRoute,
 ])
 

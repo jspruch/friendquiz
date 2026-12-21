@@ -1,0 +1,69 @@
+import { FitText } from './FitText'
+import { SlideTopBar } from './SlideTopBar'
+import { categoryColor, categoryTitle } from './slide-utils'
+import { useFit } from './use-fit'
+
+type Column = {
+  position: number
+  name: string
+  items: { question: string; answer: string }[]
+}
+
+function AnswerColumn({ column }: { column: Column }) {
+  const { ref, size } = useFit<HTMLOListElement>(24, 10)
+  return (
+    <section className="flex max-h-full flex-col overflow-hidden rounded-[14px] bg-[#312E81]">
+      <FitText
+        as="h2"
+        text={`${column.position}. ${categoryTitle(column.position, column.name)}`}
+        max={20}
+        min={10}
+        className="flex-none px-[18px] py-[14px] font-bold"
+        style={{ backgroundColor: categoryColor(column.position) }}
+      />
+      <ol ref={ref} className="min-h-0 overflow-hidden" style={{ fontSize: `${size}px` }}>
+        {column.items.map((item, index) => (
+          <li key={index} className="flex gap-[12px] border-t border-t-[#3730A3] px-[18px] py-[16px]">
+            <span className="w-[18px] flex-none text-[18px] font-extrabold text-[#FBBF24]">
+              {index + 1}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-[16px] text-[#C7D2FE]">{item.question}</div>
+              <div className="font-bold">{item.answer}</div>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+export function AnswersSlide({
+  quizName,
+  round,
+  categories,
+}: {
+  quizName: string
+  round: 1 | 2 | 3
+  categories: Column[]
+}) {
+  const first = (round - 1) * 3 + 1
+  return (
+    <div className="flex h-full w-full flex-col">
+      <SlideTopBar quizName={quizName} right={`Runda ${round} z 3`} />
+      <div className="flex min-h-0 flex-1 flex-col gap-[24px] px-[48px] py-[32px]">
+        <div className="flex flex-none items-baseline justify-between gap-[16px]">
+          <h1 className="text-[44px] font-extrabold">
+            Odpowiedzi · <span className="text-[#FBBF24]">Kategorie {first}–{first + 2}</span>
+          </h1>
+          <span className="text-[20px] text-[#C7D2FE]">Wymieńcie się kartami i sprawdzajcie!</span>
+        </div>
+        <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)] items-start gap-[24px]">
+          {categories.map((column) => (
+            <AnswerColumn key={column.position} column={column} />
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
