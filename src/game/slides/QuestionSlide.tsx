@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { SlideMedia } from '../slide-types'
+import type { Clip, SlideMedia } from '../slide-types'
+import { ClipStage, type ClipState } from './ClipStage'
 import { FitText } from './FitText'
 import { categoryColor, categoryTitle } from './slide-utils'
 
@@ -38,6 +39,37 @@ function ImageFrame({ url }: { url: string }) {
   )
 }
 
+function VideoFrame({ clip }: { clip: Clip }) {
+  const [playing, setPlaying] = useState(clip.autoplay)
+  const [restarts, setRestarts] = useState(0)
+  const [status, setStatus] = useState<ClipState['status']>('loading')
+
+  function handleState(state: ClipState) {
+    setStatus(state.status)
+    if (state.status === 'ended') setPlaying(false)
+  }
+
+  function handleClick() {
+    if (status !== 'ready' && status !== 'ended') return
+    if (playing) setRestarts((value) => value + 1)
+    else setPlaying(true)
+  }
+
+  const clickable = status === 'ready' || status === 'ended'
+
+  return (
+    <div onClick={handleClick} className={clickable ? 'cursor-pointer' : undefined}>
+      <ClipStage
+        clip={clip}
+        playing={playing}
+        volume={100}
+        restarts={restarts}
+        onState={handleState}
+      />
+    </div>
+  )
+}
+
 export function QuestionSlide({
   categoryPosition,
   categoryName,
@@ -46,7 +78,7 @@ export function QuestionSlide({
   media,
 }: QuestionSlideProps) {
   const color = categoryColor(categoryPosition)
-  const withImage = media?.type === 'image'
+  const withMedia = media !== null
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -81,7 +113,7 @@ export function QuestionSlide({
           </div>
         </div>
       </div>
-      {withImage ? (
+      {withMedia ? (
         <div className="flex min-h-0 flex-1 flex-col items-center gap-[24px] px-[48px] py-[32px]">
           <FitText
             as="h1"
@@ -95,7 +127,11 @@ export function QuestionSlide({
             min={12}
             className="min-h-0 w-full text-center font-bold"
           />
-          <ImageFrame key={media.url} url={media.url} />
+          {media.type === 'image' ? (
+            <ImageFrame key={media.url} url={media.url} />
+          ) : (
+            <VideoFrame key={media.clip.videoId} clip={media.clip} />
+          )}
         </div>
       ) : (
         <>

@@ -1,91 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  EMBED_BLOCKED_ERRORS,
+  PlayerState,
+  applySound,
+  cueFragment,
+  loadApi,
+  type Player,
+} from '@/youtube/player'
 
 export type YouTubeMeta = { title: string; duration: number }
 
-type PlayerEvents = {
-  onReady: () => void
-  onStateChange: (event: { data: number }) => void
-  onError: (event: { data: number }) => void
-}
-
-type Player = {
-  destroy: () => void
-  cueVideoById: (options: { videoId: string; startSeconds: number; endSeconds?: number }) => void
-  mute: () => void
-  unMute: () => void
-  getVideoData: () => { title?: string }
-  getDuration: () => number
-  getIframe: () => HTMLIFrameElement
-}
-
-type PlayerApi = {
-  Player: new (
-    element: HTMLElement,
-    options: {
-      videoId: string
-      width: string
-      height: string
-      playerVars: Record<string, number>
-      events: PlayerEvents
-    },
-  ) => Player
-}
-
-type ApiWindow = Window & { YT?: PlayerApi; onYouTubeIframeAPIReady?: () => void }
-
-const API_URL = 'https://www.youtube.com/iframe_api'
 const LOAD_ERROR = 'Nie udało się wczytać filmu. Spróbuj ponownie.'
 const BLOCKED = 'Nie można odtworzyć tego filmu poza YouTube.'
-const LOAD_TIMEOUT_MS = 15000
-const ENDED = 0
-
-let apiPromise: Promise<PlayerApi> | null = null
-
-function loadApi(): Promise<PlayerApi> {
-  const win = window as ApiWindow
-  if (win.YT?.Player) return Promise.resolve(win.YT)
-  if (apiPromise) return apiPromise
-  apiPromise = new Promise<PlayerApi>((resolve, reject) => {
-    const previous = win.onYouTubeIframeAPIReady
-    const script = document.createElement('script')
-    script.src = API_URL
-    script.async = true
-    const giveUp = () => {
-      clearTimeout(timer)
-      script.remove()
-      win.onYouTubeIframeAPIReady = previous
-      apiPromise = null
-      reject(new Error('youtube api failed to load'))
-    }
-    const timer = setTimeout(giveUp, LOAD_TIMEOUT_MS)
-    win.onYouTubeIframeAPIReady = () => {
-      clearTimeout(timer)
-      previous?.()
-      if (win.YT) resolve(win.YT)
-    }
-    script.onerror = giveUp
-    document.head.appendChild(script)
-  })
-  return apiPromise
-}
-
-function cueFragment(
-  player: Player,
-  videoId: string,
-  start: number | null,
-  end: number | null,
-) {
-  player.cueVideoById({
-    videoId,
-    startSeconds: start ?? 0,
-    ...(end === null ? {} : { endSeconds: end }),
-  })
-}
-
-function applySound(player: Player, muted: boolean) {
-  if (muted) player.mute()
-  else player.unMute()
-}
 
 type Status = 'loading' | 'ready' | 'blocked' | 'failed'
 
@@ -153,14 +79,14 @@ function LivePlayer({ videoId, start, end, muted, onMeta, onRetry }: PlayerProps
             },
             onStateChange: (event) => {
               readMeta()
-              if (cancelled || !player || event.data !== ENDED) return
+              if (cancelled || !player || event.data !== PlayerState.ended) return
               const current = latest.current
               cueFragment(player, videoId, current.start, current.end)
               applySound(player, current.muted)
             },
             onError: (event) => {
               if (cancelled) return
-              setStatus(event.data === 101 || event.data === 150 ? 'blocked' : 'failed')
+              setStatus(EMBED_BLOCKED_ERRORS.includes(event.data) ? 'blocked' : 'failed')
             },
           },
         })

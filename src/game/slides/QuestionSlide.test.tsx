@@ -1,6 +1,77 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Clip } from '../slide-types'
 import { QuestionSlide } from './QuestionSlide'
+
+type PlayerEvents = {
+  onReady: () => void
+  onStateChange: (event: { data: number }) => void
+  onError: (event: { data: number }) => void
+}
+
+class FakePlayer {
+  static instances: FakePlayer[] = []
+  events: PlayerEvents
+  state = -1
+  destroy = vi.fn()
+  cueVideoById = vi.fn()
+  playVideo = vi.fn()
+  pauseVideo = vi.fn()
+  setVolume = vi.fn()
+  mute = vi.fn()
+  unMute = vi.fn()
+  getDuration = () => 200
+  getCurrentTime = () => 0
+  getPlayerState = () => this.state
+  getIframe = () => document.createElement('iframe')
+
+  constructor(_element: HTMLElement, options: { events: PlayerEvents }) {
+    this.events = options.events
+    FakePlayer.instances.push(this)
+  }
+
+  emit(state: number) {
+    this.state = state
+    this.events.onStateChange({ data: state })
+  }
+}
+
+type Win = typeof globalThis & { YT?: unknown }
+
+const clip: Clip = {
+  videoId: 'dQw4w9WgXcQ',
+  start: 42,
+  end: 65,
+  sound: true,
+  autoplay: false,
+  hideTitle: true,
+}
+
+function videoQuestion(overrides: Partial<Clip> = {}, text = 'Jaka piosenka leci w tej scenie?') {
+  return textQuestion({
+    number: 2,
+    text,
+    media: { type: 'youtube', clip: { ...clip, ...overrides } },
+  })
+}
+
+async function mountVideo(overrides: Partial<Clip> = {}, text?: string) {
+  render(videoQuestion(overrides, text))
+  await act(async () => {})
+  const player = FakePlayer.instances.at(-1)!
+  await act(async () => player.events.onReady())
+  return player
+}
+
+beforeEach(() => {
+  FakePlayer.instances = []
+  ;(window as Win).YT = { Player: FakePlayer }
+})
+
+afterEach(() => {
+  cleanup()
+  delete (window as Win).YT
+})
 
 function textQuestion(overrides: Partial<Parameters<typeof QuestionSlide>[0]> = {}) {
   return (
@@ -131,5 +202,72 @@ test('keeps a 500-character question readable next to an image', () => {
   const long = 'słowo '.repeat(83).trim()
   render(imageQuestion({ text: long }))
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`1. ${long}`)
+})
+
+test('puts the number in front of the question on the video layout', async () => {
+  await mountVideo()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+    '2. Jaka piosenka leci w tej scenie?',
+  )
+})
+
+test('shows the cover with the play button and does not play by itself', async () => {
+  const player = await mountVideo()
+  expect(screen.getByRole('img', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(player.playVideo).not.toHaveBeenCalled()
+})
+
+test('plays the clip when the cover is clicked', async () => {
+  const player = await mountVideo()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+  })
+  expect(player.playVideo).toHaveBeenCalledOnce()
+})
+
+test('plays by itself when the clip is set to autoplay', async () => {
+  const player = await mountVideo({ autoplay: true })
+  expect(player.playVideo).toHaveBeenCalledOnce()
+})
+
+test('plays again when the cover is clicked after autoplay was blocked', async () => {
+  const player = await mountVideo({ autoplay: true })
+  await act(async () => {
+    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+  })
+  expect(player.playVideo).toHaveBeenCalledTimes(2)
+})
+
+test('plays again when the cover is clicked after the clip ended', async () => {
+  const player = await mountVideo({ autoplay: true })
+  await act(async () => player.emit(1))
+  await act(async () => player.emit(0))
+  player.playVideo.mockClear()
+  await act(async () => {
+    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+  })
+  expect(player.playVideo).toHaveBeenCalledOnce()
+})
+
+test('says the clip cannot be played and keeps the question readable', async () => {
+  const player = await mountVideo()
+  await act(async () => player.events.onError({ data: 150 }))
+  expect(screen.getByText('Nie udało się odtworzyć filmu.')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Jaka piosenka')
+})
+
+test('keeps a 500-character question readable next to a clip', async () => {
+  const long = 'słowo '.repeat(83).trim()
+  await mountVideo({}, long)
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(`2. ${long}`)
+})
+
+test('starts a new player when the clip changes', async () => {
+  const { rerender } = render(videoQuestion())
+  await act(async () => {})
+  rerender(videoQuestion({ videoId: 'aqz-KE-bpKQ' }))
+  await act(async () => {})
+  expect(FakePlayer.instances).toHaveLength(2)
+  expect(FakePlayer.instances[0].destroy).toHaveBeenCalledOnce()
 })
 
