@@ -50,11 +50,22 @@ test('disables play with a hint while the quiz is unfinished', () => {
   )
 })
 
-test('enables play without a hint when the quiz is finished', () => {
-  setup({ isFinished: true, completedQuestions: 48 })
-  const play = screen.getByRole('button', { name: '▶ Graj' }) as HTMLButtonElement
-  expect(play.disabled).toBe(false)
+test('offers the play link without a hint when the quiz is finished', () => {
+  setup({
+    isFinished: true,
+    completedQuestions: 48,
+    playLink: <a href="/quizzes/quiz-1/play">▶ Graj</a>,
+  })
+  expect(screen.getByRole('link', { name: '▶ Graj' }).getAttribute('href')).toBe(
+    '/quizzes/quiz-1/play',
+  )
+  expect(screen.queryByRole('button', { name: '▶ Graj' })).toBeNull()
   expect(screen.queryByText('Uzupełnij wszystkie pytania, aby zagrać.')).toBeNull()
+})
+
+test('does not render the play link while the quiz is unfinished', () => {
+  setup({ playLink: <a href="/quizzes/quiz-1/play">▶ Graj</a> })
+  expect(screen.queryByRole('link', { name: '▶ Graj' })).toBeNull()
 })
 
 test('renders the open link it is given', () => {

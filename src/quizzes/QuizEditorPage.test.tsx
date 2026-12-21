@@ -930,9 +930,40 @@ test('stays in the editor when deleting the quiz fails', async () => {
   expect(screen.getByLabelText('Nazwa quizu')).toBeTruthy()
 })
 
-function startButton() {
+function startButton(): { disabled: boolean; getAttribute: (name: string) => string | null } {
+  const link = screen.queryByRole('link', { name: '▶ Rozpocznij grę' })
+  if (link) return { disabled: false, getAttribute: (name) => link.getAttribute(name) }
   return screen.getByRole('button', { name: '▶ Rozpocznij grę' }) as HTMLButtonElement
 }
+
+test('links the start button to the teams page once the quiz is finished', async () => {
+  seed({ finished: true })
+  await openEditor()
+  expect(
+    screen.getByRole('link', { name: '▶ Rozpocznij grę' }).getAttribute('href'),
+  ).toBe(`/quizzes/${QUIZ_ID}/play`)
+  expect(screen.queryByRole('button', { name: '▶ Rozpocznij grę' })).toBeNull()
+})
+
+test('keeps the start control a disabled button while the quiz is unfinished', async () => {
+  await openEditor()
+  expect(screen.queryByRole('link', { name: '▶ Rozpocznij grę' })).toBeNull()
+  expect(
+    (screen.getByRole('button', { name: '▶ Rozpocznij grę' }) as HTMLButtonElement).disabled,
+  ).toBe(true)
+})
+
+test('saves unsaved text before going to the teams page', async () => {
+  seed({ finished: true })
+  const { history } = await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 5' }))
+  await userEvent.type(screen.getByLabelText('Treść pytania'), ' dopisek')
+  await userEvent.click(screen.getByRole('link', { name: '▶ Rozpocznij grę' }))
+  await waitFor(() => expect(history.location.pathname).toBe(`/quizzes/${QUIZ_ID}/play`))
+  expect(updates()).toEqual([
+    { table: 'questions', id: 'q-2-5', patch: { text: 'Pytanie 2.5 dopisek' } },
+  ])
+})
 
 test('allows starting the game only when the quiz is finished', async () => {
   await openEditor()

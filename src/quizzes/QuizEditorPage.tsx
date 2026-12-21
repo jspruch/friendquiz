@@ -584,19 +584,29 @@ function EditorBody({
           >
             Usuń quiz
           </Button>
-          <Button
-            type="button"
-            disabled={!finished}
-            aria-describedby={finished ? undefined : 'start-hint'}
-            title={finished ? undefined : START_HINT}
-            className="h-auto min-h-11 rounded-[10px] bg-brand-yellow px-[18px] text-sm font-bold text-foreground hover:bg-brand-yellow/90"
-          >
-            ▶ Rozpocznij grę
-          </Button>
-          {!finished && (
-            <span id="start-hint" className="sr-only">
-              {START_HINT}
-            </span>
+          {finished ? (
+            <Link
+              to="/quizzes/$quizId/play"
+              params={{ quizId }}
+              className="inline-flex min-h-11 items-center rounded-[10px] bg-brand-yellow px-[18px] text-sm font-bold text-foreground no-underline hover:bg-brand-yellow/90 hover:text-foreground"
+            >
+              ▶ Rozpocznij grę
+            </Link>
+          ) : (
+            <>
+              <Button
+                type="button"
+                disabled
+                aria-describedby="start-hint"
+                title={START_HINT}
+                className="h-auto min-h-11 rounded-[10px] bg-brand-yellow px-[18px] text-sm font-bold text-foreground hover:bg-brand-yellow/90"
+              >
+                ▶ Rozpocznij grę
+              </Button>
+              <span id="start-hint" className="sr-only">
+                {START_HINT}
+              </span>
+            </>
           )}
         </div>
       </header>

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Link,
   Navigate,
   useNavigate,
   useParams,
@@ -18,6 +19,14 @@ import {
   suggestedDisplayName,
 } from '@/profile/profile'
 import { editorQuery } from '@/editor/editor-data'
+import {
+  createGame,
+  finishGame,
+  liveSessionQuery,
+  sessionQuery,
+} from '@/game/session-data'
+import { TeamsPage } from '@/game/teams/TeamsPage'
+import { endedGamePayload } from '@/game/teams/team-names'
 import { QuizEditorPage } from '@/quizzes/QuizEditorPage'
 import { QuizzesPage } from '@/quizzes/QuizzesPage'
 
@@ -83,6 +92,66 @@ export function QuizEditorRoute() {
   }
   if (quizLookup.isError) return <LoadError onRetry={() => quizLookup.refetch()} />
   return <Pending />
+}
+
+export function PlayRoute() {
+  const auth = useAuth()
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const { quizId } = useParams({ from: '/signed-in/with-profile/quizzes/$quizId/play' })
+  const userId = auth.status === 'signed-in' ? auth.user.id : ''
+  const fresh = { staleTime: 0, refetchOnMount: 'always', enabled: userId !== '' } as const
+  const quizLookup = useQuery({ ...editorQuery(quizId), ...fresh })
+  const liveLookup = useQuery({ ...liveSessionQuery(quizId), ...fresh })
+  if (auth.status !== 'signed-in') return null
+  if (quizLookup.isError || liveLookup.isError) {
+    return (
+      <LoadError
+        onRetry={() => Promise.all([quizLookup.refetch(), liveLookup.refetch()])}
+      />
+    )
+  }
+  if (!quizLookup.isFetchedAfterMount || !liveLookup.isFetchedAfterMount) return <Pending />
+  const quiz = quizLookup.data
+  if (!quiz) return <Navigate to="/quizzes" replace />
+  if (!quiz.quiz.is_finished) {
+    return <Navigate to="/quizzes/$quizId/edit" params={{ quizId }} replace />
+  }
+  const live = liveLookup.data ?? null
+  const liveKey = liveSessionQuery(quizId).queryKey
+
+  function open(sessionId: string) {
+    router.history.push(`/host/${sessionId}`)
+  }
+
+  async function start(names: string[], showTeams: boolean) {
+    const created = await createGame(quizId, names, showTeams)
+    queryClient.setQueryData(sessionQuery(created.id).queryKey, created)
+    queryClient.setQueryData(liveKey, created)
+    open(created.id)
+  }
+
+  async function restart() {
+    if (!live) return
+    await finishGame(live.id, endedGamePayload(quiz!.quiz.name, live.teams))
+    queryClient.setQueryData(liveKey, null)
+  }
+
+  return (
+    <TeamsPage
+      key={quizId}
+      quizName={quiz.quiz.name}
+      live={live !== null}
+      editorLink={
+        <Link to="/quizzes/$quizId/edit" params={{ quizId }}>
+          Wróć do edytora
+        </Link>
+      }
+      onStart={start}
+      onResume={() => live && open(live.id)}
+      onRestart={restart}
+    />
+  )
 }
 
 export function Pending() {

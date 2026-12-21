@@ -15,6 +15,7 @@ import {
   LoadError,
   OnboardingRoute,
   Pending,
+  PlayRoute,
   QuizEditorRoute,
   QuizzesRoute,
 } from '@/route-components'
@@ -106,6 +107,12 @@ const quizEditorRoute = createRoute({
   component: QuizEditorRoute,
 })
 
+const playRoute = createRoute({
+  getParentRoute: () => withProfileRoute,
+  path: '/quizzes/$quizId/play',
+  component: PlayRoute,
+})
+
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$',
@@ -132,7 +139,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   signedInRoute.addChildren([
     onboardingRoute,
-    withProfileRoute.addChildren([quizzesRoute, quizEditorRoute]),
+    withProfileRoute.addChildren([quizzesRoute, quizEditorRoute, playRoute]),
   ]),
   ...previewRoutes,
   notFoundRoute,

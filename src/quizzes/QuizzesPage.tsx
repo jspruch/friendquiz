@@ -120,6 +120,11 @@ export function QuizzesPage({
                 Otwórz
               </Link>
             }
+            playLink={
+              <Link to="/quizzes/$quizId/play" params={{ quizId: quiz.id }}>
+                ▶ Graj
+              </Link>
+            }
             onDelete={(trigger) => {
               opener.current = trigger
               setToDelete({ id: quiz.id, name: quiz.name })

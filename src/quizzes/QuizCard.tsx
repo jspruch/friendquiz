@@ -25,6 +25,7 @@ export function QuizCard({
   completedQuestions,
   isFinished,
   openLink,
+  playLink = null,
   onDelete,
 }: {
   id: string
@@ -33,6 +34,7 @@ export function QuizCard({
   completedQuestions: number
   isFinished: boolean
   openLink: ReactNode
+  playLink?: ReactNode
   onDelete: (trigger: HTMLElement) => void
 }) {
   const percent = Math.round((completedQuestions / TOTAL_QUESTIONS) * 100)
@@ -67,19 +69,25 @@ export function QuizCard({
         <div className="flex flex-1 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:flex-1 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:border [&>*]:border-input [&>*]:text-sm [&>*]:font-semibold [&>*]:text-[#3730A3] [&>*]:no-underline">
           {openLink}
         </div>
-        <Button
-          type="button"
-          disabled={!isFinished}
-          aria-describedby={isFinished ? undefined : hintId}
-          title={isFinished ? undefined : 'Uzupełnij wszystkie pytania, aby zagrać.'}
-          className="h-auto min-h-11 flex-[1.3] rounded-[10px] bg-brand-yellow text-sm font-bold text-foreground hover:bg-brand-yellow/90"
-        >
-          ▶ Graj
-        </Button>
-        {!isFinished && (
-          <span id={hintId} className="sr-only">
-            Uzupełnij wszystkie pytania, aby zagrać.
-          </span>
+        {isFinished ? (
+          <div className="flex flex-[1.3] [&>*]:inline-flex [&>*]:min-h-11 [&>*]:flex-1 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:bg-brand-yellow [&>*]:text-sm [&>*]:font-bold [&>*]:text-foreground [&>*]:no-underline [&>*]:hover:bg-brand-yellow/90">
+            {playLink}
+          </div>
+        ) : (
+          <>
+            <Button
+              type="button"
+              disabled
+              aria-describedby={hintId}
+              title="Uzupełnij wszystkie pytania, aby zagrać."
+              className="h-auto min-h-11 flex-[1.3] rounded-[10px] bg-brand-yellow text-sm font-bold text-foreground hover:bg-brand-yellow/90"
+            >
+              ▶ Graj
+            </Button>
+            <span id={hintId} className="sr-only">
+              Uzupełnij wszystkie pytania, aby zagrać.
+            </span>
+          </>
         )}
         <Button
           type="button"
