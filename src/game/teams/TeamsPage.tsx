@@ -104,6 +104,8 @@ export function TeamsPage({
         current.map((row) => row.name.trim()),
         showTeams,
       )
+      busy.current = false
+      setWorking(false)
     } catch {
       setFailed(true)
       busy.current = false

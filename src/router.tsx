@@ -13,6 +13,7 @@ import { LoginPage } from '@/auth/LoginPage'
 import { ScreenCodeRoute, ScreenRoute } from '@/game/audience/screen-routes'
 import { profileQuery } from '@/profile/profile'
 import {
+  HostRoute,
   LoadError,
   OnboardingRoute,
   Pending,
@@ -114,6 +115,12 @@ const playRoute = createRoute({
   component: PlayRoute,
 })
 
+const hostRoute = createRoute({
+  getParentRoute: () => withProfileRoute,
+  path: '/host/$sessionId',
+  component: HostRoute,
+})
+
 const screenCodeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/screen',
@@ -152,7 +159,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   signedInRoute.addChildren([
     onboardingRoute,
-    withProfileRoute.addChildren([quizzesRoute, quizEditorRoute, playRoute]),
+    withProfileRoute.addChildren([quizzesRoute, quizEditorRoute, playRoute, hostRoute]),
   ]),
   screenCodeRoute,
   screenRoute,

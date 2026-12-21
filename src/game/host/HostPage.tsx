@@ -1,0 +1,309 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import type { EditorData } from '@/editor/editor-data'
+import { useAudience } from '@/game/audience/use-audience'
+import { finishGame, renameTeams } from '@/game/session-data'
+import type { SessionTeam } from '@/game/session-types'
+import { SlideFrame } from '@/game/slides/SlideFrame'
+import { SlideView } from '@/game/slides/SlideView'
+import { endedGamePayload } from '@/game/teams/team-names'
+import { ClipControls } from './ClipControls'
+import { EndGameDialog } from './EndGameDialog'
+import { HostHeader } from './HostHeader'
+import { SlideList } from './SlideList'
+import { TeamNamesDialog } from './TeamNamesDialog'
+import { usePresenter } from './use-presenter'
+
+type Dialog = 'teams' | 'end' | null
+
+const TOTAL_QUESTIONS = 5
+const TOTAL_CATEGORIES = 9
+const COPIED_MS = 2000
+const MAX_SUBTITLE = 48
+
+function isTyping(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+  )
+}
+
+export function HostPage({
+  session,
+  editor,
+  quizListLink,
+  onEnded,
+  onTeamsRenamed,
+}: {
+  session: {
+    id: string
+    code: string
+    current_slide: string
+    show_teams: boolean
+    blackout: boolean
+    clip: { playing: boolean; restarts: number; volume: number }
+    teams: SessionTeam[]
+  }
+  editor: EditorData
+  quizListLink: ReactNode
+  onEnded: () => void
+  onTeamsRenamed: (changes: { id: string; name: string }[]) => void
+}) {
+  const [teams, setTeams] = useState(session.teams)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [copied, setCopied] = useState(false)
+  const copiedTimer = useRef<number | undefined>(undefined)
+  const quizName = editor.quiz.name
+
+  const data = useMemo(
+    () => ({
+      quizName,
+      categories: editor.categories,
+      questions: editor.questions,
+      teams,
+      showTeams: session.show_teams,
+    }),
+    [quizName, editor.categories, editor.questions, teams, session.show_teams],
+  )
+
+  const presenter = usePresenter({ session, data })
+  const { screens, report } = useAudience(session.code)
+  const { steps, index, shownIndex } = presenter
+  const step = steps[index]
+  const shownStep = steps[shownIndex]
+
+  const next = presenter.next
+  const prev = presenter.prev
+  const rewrite = presenter.rewrite
+  const teamsRef = useRef(teams)
+
+  useEffect(() => {
+    if (teamsRef.current === teams) return
+    teamsRef.current = teams
+    void rewrite()
+  }, [teams, rewrite])
+
+  useEffect(() => () => window.clearTimeout(copiedTimer.current), [])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      if (isTyping(event.target) || dialog !== null) return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+        event.preventDefault()
+        next()
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault()
+        prev()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [dialog, next, prev])
+
+  function questionText(key: string | undefined): string | null {
+    const match = key ? /^c(\d)q(\d)$/.exec(key) : null
+    if (!match) return null
+    const category = editor.categories.find((item) => item.position === Number(match[1]))
+    return (
+      editor.questions.find(
+        (item) => item.category_id === category?.id && item.position === Number(match[2]),
+      )?.text ?? null
+    )
+  }
+
+  function describe(target: (typeof steps)[number] | undefined) {
+    if (!target) return ''
+    const text = questionText(target.key)
+    if (!text) return target.label
+    const full = `${target.label} · ${text}`
+    const letters = [...full]
+    return letters.length > MAX_SUBTITLE ? `${letters.slice(0, MAX_SUBTITLE).join('')}…` : full
+  }
+
+  function where() {
+    const key = shownStep?.audience ?? ''
+    const category = /^c(\d)(?:q(\d))?$/.exec(key)
+    if (!category) return shownStep?.label ?? ''
+    const name =
+      editor.categories.find((item) => item.position === Number(category[1]))?.name.trim() ||
+      `Kategoria ${category[1]}`
+    return category[2]
+      ? `${name} · Pytanie ${category[2]} / ${TOTAL_QUESTIONS}`
+      : `Kategoria ${category[1]} / ${TOTAL_CATEGORIES}`
+  }
+
+  function copyLink() {
+    void navigator.clipboard.writeText(`${window.location.origin}/screen/${session.code}`)
+    setCopied(true)
+    window.clearTimeout(copiedTimer.current)
+    copiedTimer.current = window.setTimeout(() => setCopied(false), COPIED_MS)
+  }
+
+  async function saveNames(changes: { id: string; name: string }[]) {
+    await renameTeams(changes)
+    setTeams((current) =>
+      current.map((team) => {
+        const change = changes.find((item) => item.id === team.id)
+        return change ? { ...team, name: change.name } : team
+      }),
+    )
+    onTeamsRenamed(changes)
+  }
+
+  async function endGame() {
+    try {
+      await finishGame(session.id, endedGamePayload(quizName, teams))
+    } catch (failure) {
+      if ((failure as { code?: unknown } | null)?.code !== '55000') throw failure
+    }
+    onEnded()
+  }
+
+  const previous = steps[index - 1]
+  const following = steps[index + 1]
+  const pointsStep = /^r\d-points$|^tb\d-guesses$/.test(step?.key ?? '')
+  const navigation =
+    'min-h-[72px] min-w-0 h-auto flex-col items-stretch justify-center gap-0.5 rounded-[14px] px-5 text-[18px] font-bold whitespace-normal'
+
+  return (
+    <div className="min-h-screen bg-background leading-[normal]">
+      <HostHeader
+        quizName={quizName}
+        slideNumber={shownIndex + 1}
+        slideCount={steps.length}
+        code={session.code}
+        screens={screens}
+        blackout={presenter.blackout}
+        copied={copied}
+        onToggleBlackout={presenter.toggleBlackout}
+        onOpenScreen={() => window.open(`/screen/${session.code}`, '_blank')}
+        onCopyLink={copyLink}
+        onTeams={() => setDialog('teams')}
+        onEnd={() => setDialog('end')}
+      />
+      <div className="mx-auto box-content flex max-w-[1400px] flex-wrap gap-6 p-6">
+        <main className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h1 className="m-0 text-[14px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
+              Teraz na ekranie
+            </h1>
+            <span className="text-[13px] text-muted-foreground">{where()}</span>
+          </div>
+          <div className="box-content aspect-video overflow-hidden rounded-[14px] border-[3px] border-[#FBBF24] bg-[#1E1B4B]">
+            {presenter.payload && (
+              <SlideFrame>
+                <SlideView payload={presenter.payload} still />
+              </SlideFrame>
+            )}
+          </div>
+          {pointsStep && (
+            <p className="m-0 rounded-[14px] border border-border bg-card p-4 text-[15px]">
+              Punkty wpiszesz tu w następnej wersji.
+            </p>
+          )}
+          {(presenter.answer !== null || presenter.screenClip) && (
+            <div className="flex flex-wrap gap-4">
+              {presenter.answer !== null && (
+                <div className="box-border flex flex-[1_1_280px] flex-col gap-1.5 rounded-[14px] border border-[#86EFAC] bg-[#F0FDF4] p-4">
+                  <span className="text-[12px] font-bold tracking-[0.06em] text-[#166534] uppercase">
+                    Odpowiedź · widzisz tylko ty
+                  </span>
+                  <span className="text-[20px] font-bold wrap-anywhere">{presenter.answer}</span>
+                </div>
+              )}
+              {presenter.screenClip && (
+                <ClipControls
+                  clip={presenter.screenClip}
+                  command={presenter.clip}
+                  report={report}
+                  onPlaying={presenter.setPlaying}
+                  onRestart={presenter.restartClip}
+                  onVolume={presenter.setVolume}
+                />
+              )}
+            </div>
+          )}
+          {presenter.finished && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 text-[14px] text-destructive [&>a]:inline-flex [&>a]:min-h-11 [&>a]:items-center [&>a]:font-semibold [&>a]:text-[#3730A3]"
+            >
+              Ta gra jest już zakończona.
+              {quizListLink}
+            </div>
+          )}
+          {presenter.error && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-3 text-[14px] text-destructive"
+            >
+              Nie udało się zmienić slajdu. Spróbuj ponownie.
+              <Button
+                type="button"
+                variant="outline"
+                onClick={presenter.retry}
+                className="h-auto min-h-11 rounded-[10px] px-3.5 text-[14px]"
+              >
+                Spróbuj ponownie
+              </Button>
+            </div>
+          )}
+          {presenter.commandError && (
+            <p role="alert" className="m-0 text-[14px] text-destructive">
+              Nie udało się wysłać polecenia. Spróbuj ponownie.
+            </p>
+          )}
+          {report && !report.channelWorks && (
+            <p role="status" className="m-0 text-[14px] text-[#92400E]">
+              Ekran graczy może nie odbierać zmian na żywo. Jeśli slajd się nie zmienia, odśwież ten
+              ekran.
+            </p>
+          )}
+          <div className="flex flex-wrap gap-4">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!previous || presenter.finished}
+              onClick={presenter.prev}
+              style={{ flex: '1 1 200px' }}
+              className={`${navigation} border-input bg-card text-left text-secondary-foreground`}
+            >
+              <span>← Poprzedni</span>
+              {previous && (
+                <span className="block text-[13px] font-normal text-muted-foreground">
+                  {describe(previous)}
+                </span>
+              )}
+            </Button>
+            <Button
+              type="button"
+              disabled={!following || presenter.finished}
+              onClick={presenter.next}
+              style={{ flex: '2 1 300px' }}
+              className={`${navigation} border-0 text-right text-white`}
+            >
+              <span>Następny →</span>
+              {following && (
+                <span className="block text-[13px] font-normal text-[#E0E7FF]">
+                  {describe(following)}
+                </span>
+              )}
+            </Button>
+          </div>
+          <p className="m-0 text-[13px] text-muted-foreground">
+            Wskazówka: użyj strzałek ← → albo pilota do prezentacji.
+          </p>
+        </main>
+        <SlideList steps={steps} index={index} onSelect={presenter.goTo} />
+      </div>
+      {dialog === 'teams' && (
+        <TeamNamesDialog teams={teams} onSave={saveNames} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'end' && (
+        <EndGameDialog onConfirm={endGame} onCancel={() => setDialog(null)} />
+      )}
+    </div>
+  )
+}

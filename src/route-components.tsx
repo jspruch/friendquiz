@@ -22,13 +22,16 @@ import { editorQuery } from '@/editor/editor-data'
 import {
   createGame,
   finishGame,
+  LiveGameExistsError,
   liveSessionQuery,
   sessionQuery,
 } from '@/game/session-data'
+import { HostPage } from '@/game/host/HostPage'
 import { TeamsPage } from '@/game/teams/TeamsPage'
 import { endedGamePayload } from '@/game/teams/team-names'
 import { QuizEditorPage } from '@/quizzes/QuizEditorPage'
 import { QuizzesPage } from '@/quizzes/QuizzesPage'
+import { UUID } from '@/quizzes/quizzes'
 
 export function OnboardingRoute() {
   const auth = useAuth()
@@ -125,7 +128,16 @@ export function PlayRoute() {
   }
 
   async function start(names: string[], showTeams: boolean) {
-    const created = await createGame(quizId, names, showTeams)
+    let created
+    try {
+      created = await createGame(quizId, names, showTeams)
+    } catch (failure) {
+      if (failure instanceof LiveGameExistsError) {
+        const { data: running } = await liveLookup.refetch()
+        if (running) return
+      }
+      throw failure
+    }
     queryClient.setQueryData(sessionQuery(created.id).queryKey, created)
     queryClient.setQueryData(liveKey, created)
     open(created.id)
@@ -150,6 +162,77 @@ export function PlayRoute() {
       onStart={start}
       onResume={() => live && open(live.id)}
       onRestart={restart}
+    />
+  )
+}
+
+export function HostRoute() {
+  const auth = useAuth()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+  const { sessionId } = useParams({ from: '/signed-in/with-profile/host/$sessionId' })
+  const userId = auth.status === 'signed-in' ? auth.user.id : ''
+  const valid = UUID.test(sessionId)
+  const fresh = { staleTime: 0, refetchOnMount: 'always' } as const
+  const sessionLookup = useQuery({
+    ...sessionQuery(sessionId),
+    ...fresh,
+    enabled: userId !== '' && valid,
+  })
+  const quizId = sessionLookup.data?.quiz_id ?? ''
+  const editorLookup = useQuery({
+    ...editorQuery(quizId),
+    ...fresh,
+    enabled: userId !== '' && quizId !== '',
+  })
+  if (auth.status !== 'signed-in') return null
+  if (!valid) return <Navigate to="/quizzes" replace />
+  if (sessionLookup.isError || editorLookup.isError) {
+    return (
+      <LoadError
+        onRetry={() => Promise.all([sessionLookup.refetch(), editorLookup.refetch()])}
+      />
+    )
+  }
+  if (!sessionLookup.isFetchedAfterMount) return <Pending />
+  const session = sessionLookup.data
+  if (!session || session.status !== 'live') return <Navigate to="/quizzes" replace />
+  if (!editorLookup.isFetchedAfterMount) return <Pending />
+  const editor = editorLookup.data
+  if (!editor) return <Navigate to="/quizzes" replace />
+
+  function renamed(changes: { id: string; name: string }[]) {
+    queryClient.setQueryData(sessionQuery(sessionId).queryKey, (old: typeof session) =>
+      old
+        ? {
+            ...old,
+            teams: old.teams.map((team) => {
+              const change = changes.find((item) => item.id === team.id)
+              return change ? { ...team, name: change.name } : team
+            }),
+          }
+        : old,
+    )
+  }
+
+  async function ended() {
+    queryClient.setQueryData(liveSessionQuery(session!.quiz_id).queryKey, null)
+    queryClient.removeQueries({ queryKey: sessionQuery(sessionId).queryKey })
+    await navigate({
+      to: '/quizzes/$quizId/edit',
+      params: { quizId: session!.quiz_id },
+      replace: true,
+    })
+  }
+
+  return (
+    <HostPage
+      key={sessionId}
+      session={session}
+      editor={editor}
+      quizListLink={<Link to="/quizzes">Wróć do listy quizów</Link>}
+      onTeamsRenamed={renamed}
+      onEnded={() => void ended()}
     />
   )
 }

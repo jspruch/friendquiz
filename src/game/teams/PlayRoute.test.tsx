@@ -8,6 +8,7 @@ import { AuthProvider } from '@/auth/AuthProvider'
 import type { Session } from '@/game/session-types'
 
 const mocks = vi.hoisted(() => ({
+  LiveGameExistsError: class LiveGameExistsError extends Error {},
   state: { finished: true, exists: true },
   auth: { onAuthStateChange: vi.fn(), signInWithOAuth: vi.fn(), signOut: vi.fn() },
   from: vi.fn(),
@@ -29,6 +30,7 @@ vi.mock('@/game/session-data', async () => {
       queryOptions({ queryKey: ['session', sessionId], queryFn: () => null }),
     createGame: mocks.createGame,
     finishGame: mocks.finishGame,
+    LiveGameExistsError: mocks.LiveGameExistsError,
   }
 })
 
@@ -183,6 +185,41 @@ test('keeps the names and shows a message when the game cannot be created', asyn
   expect(await screen.findByText('Nie udało się rozpocząć gry. Spróbuj ponownie.')).toBeTruthy()
   expect((screen.getByLabelText('Nazwa drużyny 1') as HTMLInputElement).value).toBe('Lisy')
   expect(push).not.toHaveBeenCalled()
+})
+
+test('shows the game in progress when another tab started one first', async () => {
+  const { push } = renderApp()
+  await addTeam('Lisy')
+  mocks.createGame.mockRejectedValue(new mocks.LiveGameExistsError())
+  mocks.live.mockResolvedValue(game())
+  await userEvent.click(screen.getByRole('button', { name: '▶ Rozpocznij grę' }))
+  expect(await screen.findByText('Ten quiz ma trwającą grę.')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Wróć do gry' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Zacznij od nowa' })).toBeTruthy()
+  expect(screen.queryByText('Nie udało się rozpocząć gry. Spróbuj ponownie.')).toBeNull()
+  expect((screen.getByRole('button', { name: 'Wróć do gry' }) as HTMLButtonElement).disabled).toBe(false)
+  await userEvent.click(screen.getByRole('button', { name: 'Wróć do gry' }))
+  expect(push.mock.calls[0][0]).toBe(`/host/${SESSION_ID}`)
+})
+
+test('keeps the names after starting over from a game another tab started', async () => {
+  renderApp()
+  await addTeam('Lisy')
+  mocks.createGame.mockRejectedValue(new mocks.LiveGameExistsError())
+  mocks.live.mockResolvedValue(game())
+  await userEvent.click(screen.getByRole('button', { name: '▶ Rozpocznij grę' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Zacznij od nowa' }))
+  expect((await screen.findByLabelText('Nazwa drużyny 1') as HTMLInputElement).value).toBe('Lisy')
+  expect(mocks.finishGame).toHaveBeenCalledTimes(1)
+})
+
+test('shows the usual message when the game that blocked the start is already gone', async () => {
+  renderApp()
+  await addTeam('Lisy')
+  mocks.createGame.mockRejectedValue(new mocks.LiveGameExistsError())
+  mocks.live.mockResolvedValue(null)
+  await userEvent.click(screen.getByRole('button', { name: '▶ Rozpocznij grę' }))
+  expect(await screen.findByText('Nie udało się rozpocząć gry. Spróbuj ponownie.')).toBeTruthy()
 })
 
 test('offers to go back to the game in progress', async () => {
