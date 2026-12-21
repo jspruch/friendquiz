@@ -61,7 +61,7 @@ function NumberField({
         }}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={`${id}-hint${invalid ? ` ${id}-error` : ''}`}
-        className="h-11 rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] px-3.5 text-[15px] text-foreground md:text-[15px]"
+        className="h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] px-3.5 text-[15px] text-foreground md:text-[15px]"
       />
       <span id={`${id}-hint`} className="text-xs text-muted-foreground">
         Wygrywa drużyna, która poda liczbę najbliższą odpowiedzi.
@@ -97,7 +97,7 @@ export function TieBreakerCard({
           rows={2}
           maxLength={500}
           {...text}
-          className="resize-y rounded-[10px] border border-input bg-card px-3.5 py-3 text-[15px] font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="resize-y rounded-[10px] leading-[19px] border border-input bg-card px-3.5 py-3 text-[15px] font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       </label>
       <NumberField

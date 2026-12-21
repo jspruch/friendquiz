@@ -12,6 +12,7 @@ import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
 import { isBlank } from '@/editor/blank'
+import { clearButtonId } from '@/editor/clear-button-id'
 import {
   clearQuestion,
   editorQuery,
@@ -29,6 +30,7 @@ import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
 import { deleteQuiz, quizzesQuery } from '@/quizzes/quizzes'
 
 type Target = number | 'tb'
+type MoveResult = 'moved' | 'failed' | 'skipped'
 
 const START_HINT = 'Uzupełnij wszystkie pytania, aby zagrać.'
 const LEAVE_WARNING = 'Niektóre zmiany nie zostały zapisane. Wyjść mimo to?'
@@ -50,7 +52,6 @@ function CategoryView({
   onMove,
   onClear,
   clearCounts,
-  moveFailed,
 }: {
   quizId: string
   category: Category
@@ -58,15 +59,21 @@ function CategoryView({
   isFirst: boolean
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
-  onMove: (id: string, direction: 'up' | 'down') => void
+  onMove: (id: string, direction: 'up' | 'down') => Promise<MoveResult>
   onClear: (id: string) => void
   clearCounts: Record<string, number>
-  moveFailed: boolean
 }) {
   const [open, setOpen] = useState<Set<string>>(() => {
     const first = questions.find((question) => !question.is_complete)
     return new Set(first ? [first.id] : [])
   })
+  const [opened, setOpened] = useState<{ id: string; clears: number } | null>(null)
+  const [moveFailed, setMoveFailed] = useState(false)
+
+  async function move(id: string, direction: 'up' | 'down') {
+    const result = await onMove(id, direction)
+    if (result !== 'skipped') setMoveFailed(result === 'failed')
+  }
   const position = category.position
 
   return (
@@ -92,7 +99,10 @@ function CategoryView({
             canMoveUp={index > 0}
             canMoveDown={index < questions.length - 1}
             onChange={(patch) => onChange(question.id, patch)}
-            onMove={(direction) => onMove(question.id, direction)}
+            onMove={(direction) => void move(question.id, direction)}
+            focusText={
+              opened?.id === question.id && opened.clears === (clearCounts[question.id] ?? 0)
+            }
             onClear={() => onClear(question.id)}
           />
         ) : (
@@ -101,7 +111,10 @@ function CategoryView({
             number={index + 1}
             text={question.text}
             mediaType={question.media_type}
-            onEdit={() => setOpen((current) => new Set(current).add(question.id))}
+            onEdit={() => {
+              setOpen((current) => new Set(current).add(question.id))
+              setOpened({ id: question.id, clears: clearCounts[question.id] ?? 0 })
+            }}
           />
         ),
       )}
@@ -199,7 +212,7 @@ function QuizNameField({
         }}
         aria-invalid={refused ? true : undefined}
         aria-describedby={refused ? errorId : undefined}
-        className="h-10 w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
+        className="h-[42px] w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
       />
       {refused && (
         <span id={errorId} role="alert" className="text-[13px] text-destructive">
@@ -226,7 +239,7 @@ function EditorBody({
   const [deleting, setDeleting] = useState(false)
   const [clearing, setClearing] = useState<string | null>(null)
   const [clearCounts, setClearCounts] = useState<Record<string, number>>({})
-  const [moveFailed, setMoveFailed] = useState(false)
+  const clearedId = useRef<string | null>(null)
   const leaving = useRef(false)
   const moving = useRef(false)
   const savesSent = useRef<Record<string, number>>({})
@@ -314,13 +327,16 @@ function EditorBody({
     await refreshFinished()
   }
 
-  async function move(list: Question[], id: string, direction: 'up' | 'down') {
-    if (moving.current) return
+  async function move(
+    list: Question[],
+    id: string,
+    direction: 'up' | 'down',
+  ): Promise<MoveResult> {
+    if (moving.current) return 'skipped'
     const index = list.findIndex((question) => question.id === id)
     const other = list[direction === 'up' ? index - 1 : index + 1]
-    if (!other) return
+    if (!other) return 'skipped'
     moving.current = true
-    setMoveFailed(false)
     try {
       await swapQuestions(id, other.id)
       const first = list[index].position
@@ -335,8 +351,9 @@ function EditorBody({
               : question,
         ),
       }))
+      return 'moved'
     } catch {
-      setMoveFailed(true)
+      return 'failed'
     } finally {
       moving.current = false
     }
@@ -357,8 +374,15 @@ function EditorBody({
     setClearing(null)
   }
 
+  function restoreClearFocus(event: Event) {
+    event.preventDefault()
+    const id = clearedId.current
+    if (id) document.getElementById(clearButtonId(id))?.focus()
+  }
+
   async function removeQuiz() {
-    await deleteQuiz(userId, quizId)
+    if (!data) return
+    await deleteQuiz(userId, data.quiz.id)
     leaving.current = true
     await navigate({ to: '/quizzes' })
     queryClient.removeQueries({ queryKey: key })
@@ -443,10 +467,12 @@ function EditorBody({
               isFirst={category.position === 1}
               onNameChange={(name) => saveCategoryName(category.id, name)}
               onChange={saveQuestion}
-              onMove={(id, direction) => void move(categoryQuestions, id, direction)}
-              onClear={setClearing}
+              onMove={(id, direction) => move(categoryQuestions, id, direction)}
+              onClear={(id) => {
+                clearedId.current = id
+                setClearing(id)
+              }}
               clearCounts={clearCounts}
-              moveFailed={moveFailed}
             />
           ) : (
             <TieBreakerView quizId={quizId} questions={tieBreakers} onChange={saveQuestion} />
@@ -457,6 +483,7 @@ function EditorBody({
         open={clearing !== null}
         onCancel={() => setClearing(null)}
         onConfirm={() => confirmClear(clearing ?? '')}
+        onCloseAutoFocus={restoreClearFocus}
       />
       <DeleteQuizDialog
         quiz={deleting ? { id: quizId, name: data.quiz.name } : null}

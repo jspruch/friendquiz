@@ -452,16 +452,48 @@ test('warns before leaving with text that could not be saved', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
 })
 
-test('refreshes the quiz list after leaving the editor', async () => {
-  const { history } = renderApp('/quizzes')
-  await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
-  await screen.findByLabelText('Nazwa quizu')
-  await act(async () => {
-    history.push(`/quizzes/${QUIZ_ID}/edit?c=2`)
-  })
-  await userEvent.type(await screen.findByLabelText('Treść pytania'), 'Pytanie')
+test('refreshes the quiz list when a save finishes after the editor is closed', async () => {
+  mocks.db.failAllQuestionUpdates = true
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Pytanie')
+  await userEvent.tab()
   await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
+  await userEvent.tab()
+  expect((await screen.findByRole('alert')).textContent).toContain(FAILED)
+  mocks.db.failAllQuestionUpdates = false
+  mocks.db.failQuestionUpdates = 2
+  let gate: Promise<void> | null = null
+  let openGate = () => {}
+  const from = mocks.from.getMockImplementation()!
+  mocks.from.mockImplementation((table: string) => {
+    if (table !== 'questions') return from(table)
+    const real = from(table)
+    return {
+      ...real,
+      update: (patch: Record<string, unknown>) => {
+        const request = real.update(patch)
+        return {
+          eq: (column: string, id: string) => ({
+            select: () => ({
+              single: () => {
+                const send = () => request.eq(column, id).select().single()
+                return gate ? gate.then(send) : send()
+              },
+            }),
+          }),
+        }
+      },
+    }
+  })
+  vi.spyOn(window, 'confirm').mockImplementation(() => {
+    gate = new Promise<void>((resolve) => {
+      openGate = resolve
+    })
+    return true
+  })
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByText('44/48 pytań')).toBeTruthy()
+  await act(async () => openGate())
   expect(await screen.findByText('45/48 pytań')).toBeTruthy()
 })
 
@@ -656,6 +688,68 @@ test('keeps the clear dialog open when clearing fails', async () => {
   )
 })
 
+test('moves focus to the question text after opening a question', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  expect(document.activeElement).toBe(screen.getByLabelText('Treść pytania'))
+})
+
+test('does not take focus for a question that is open from the start', async () => {
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  expect(document.activeElement).not.toBe(screen.getByLabelText('Treść pytania'))
+})
+
+test('returns focus to the clear button after clearing a question', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
+  )
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Wyczyść pytanie' })),
+  )
+})
+
+test('returns focus to the clear button after closing the dialog with Escape', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  const clear = screen.getByRole('button', { name: 'Wyczyść pytanie' })
+  await userEvent.click(clear)
+  await screen.findByRole('alertdialog')
+  await userEvent.keyboard('{Escape}')
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await waitFor(() => expect(document.activeElement).toBe(clear))
+})
+
+test('removes the failed move message after a successful move', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  mocks.rpc.mockImplementationOnce(() => Promise.resolve({ data: null, error: new Error('boom') }))
+  await userEvent.click(screen.getByRole('button', { name: 'Przesuń w dół' }))
+  expect(await screen.findByText('Nie udało się zmienić kolejności. Spróbuj ponownie.')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Przesuń w dół' }))
+  await waitFor(() => expect(mocks.db.swaps).toHaveLength(1))
+  await waitFor(() =>
+    expect(screen.queryByText('Nie udało się zmienić kolejności. Spróbuj ponownie.')).toBeNull(),
+  )
+})
+
+test('removes the failed move message when another category is opened', async () => {
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  mocks.rpc.mockImplementationOnce(() => Promise.resolve({ data: null, error: new Error('boom') }))
+  await userEvent.click(screen.getByRole('button', { name: 'Przesuń w dół' }))
+  await screen.findByText('Nie udało się zmienić kolejności. Spróbuj ponownie.')
+  await userEvent.click(navRow(/Sporty zimowe/))
+  await screen.findByLabelText('Kategoria 2 · nazwa')
+  expect(screen.queryByText('Nie udało się zmienić kolejności. Spróbuj ponownie.')).toBeNull()
+  await userEvent.click(navRow(/Tradycje/))
+  await screen.findByLabelText('Kategoria 1 · nazwa')
+  expect(screen.queryByText('Nie udało się zmienić kolejności. Spróbuj ponownie.')).toBeNull()
+})
+
 test('renames the quiz', async () => {
   await openEditor()
   const field = screen.getByLabelText('Nazwa quizu')
@@ -766,6 +860,19 @@ test('deletes the quiz and returns to the list', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
   expect(mocks.db.deletedQuizzes).toEqual([QUIZ_ID])
   expect(mocks.list).toHaveBeenCalledWith(`u1/${QUIZ_ID}`, { limit: 1000 })
+})
+
+test('removes the images of the loaded quiz even when the address spells its id differently', async () => {
+  const stored = 'abcdefab-abcd-4abc-8abc-abcdefabcdef'
+  mocks.db.quiz.id = stored
+  await openEditor(`/quizzes/${stored.toUpperCase()}/edit`)
+  await userEvent.click(screen.getByRole('button', { name: 'Usuń quiz' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Usuń quiz' }),
+  )
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(mocks.list).toHaveBeenCalledWith(`u1/${stored}`, { limit: 1000 })
+  expect(mocks.db.deletedQuizzes).toEqual([stored])
 })
 
 test('stays in the editor when deleting the quiz fails', async () => {

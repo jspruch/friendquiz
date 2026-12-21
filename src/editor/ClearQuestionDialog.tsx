@@ -12,9 +12,11 @@ import {
 function ClearQuestionContent({
   onCancel,
   onConfirm,
+  onCloseAutoFocus,
 }: {
   onCancel: () => void
   onConfirm: () => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   const [clearing, setClearing] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -44,6 +46,7 @@ function ClearQuestionContent({
     >
       <AlertDialogContent
         onEscapeKeyDown={(event) => clearing && event.preventDefault()}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="w-[calc(100%-2rem)] max-w-[496px] gap-[18px] rounded-[16px] bg-card p-7 text-base data-[size=default]:max-w-[496px] data-[size=default]:sm:max-w-[496px]"
       >
         <AlertDialogTitle className="m-0 text-[22px] leading-normal font-extrabold">
@@ -82,11 +85,19 @@ export function ClearQuestionDialog({
   open,
   onCancel,
   onConfirm,
+  onCloseAutoFocus,
 }: {
   open: boolean
   onCancel: () => void
   onConfirm: () => Promise<void>
+  onCloseAutoFocus?: (event: Event) => void
 }) {
   if (!open) return null
-  return <ClearQuestionContent onCancel={onCancel} onConfirm={onConfirm} />
+  return (
+    <ClearQuestionContent
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      onCloseAutoFocus={onCloseAutoFocus}
+    />
+  )
 }

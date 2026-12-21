@@ -30,7 +30,7 @@ export function CategoryHeader({
           type="text"
           maxLength={100}
           {...field}
-          className="h-12 rounded-[10px] bg-card px-3.5 text-xl font-bold text-foreground md:text-xl"
+          className="h-[50px] rounded-[10px] bg-card px-3.5 text-xl font-bold text-foreground md:text-xl"
         />
       </label>
       <span className="pb-3.5 text-[13px] text-muted-foreground wrap-anywhere">{roundLabel}</span>

@@ -120,6 +120,20 @@ test('keeps typed text when an older value arrives from the server', () => {
   expect(text().value).toBe('Piszę dalej')
 })
 
+test('keeps the clear button red on hover', () => {
+  setup()
+  const classes = screen.getByRole('button', { name: 'Wyczyść pytanie' }).className
+  expect(classes).toContain('text-[#B91C1C]')
+  expect(classes).toContain('hover:text-[#B91C1C]')
+})
+
+test('gives the fields the heights of the design', () => {
+  setup()
+  expect(answer().className).toContain('h-[46px]')
+  expect(text().rows).toBe(2)
+  expect(text().className).toContain('leading-[19px]')
+})
+
 test('disables moving up at the top', () => {
   setup({ canMoveUp: false })
   expect((screen.getByRole('button', { name: 'Przesuń w górę' }) as HTMLButtonElement).disabled).toBe(true)

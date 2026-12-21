@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useAutosavedValue } from './autosave'
+import { clearButtonId } from './clear-button-id'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
 
@@ -88,6 +89,7 @@ export function QuestionCard({
   onMove,
   onClear,
   media,
+  focusText = false,
 }: {
   question: Question
   number: number
@@ -97,6 +99,7 @@ export function QuestionCard({
   onMove: (direction: 'up' | 'down') => void
   onClear: () => void
   media?: ReactNode
+  focusText?: boolean
 }) {
   const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
     onChange({ text: value }),
@@ -133,9 +136,10 @@ export function QuestionCard({
           <Button
             type="button"
             variant="outline"
+            id={clearButtonId(question.id)}
             aria-label="Wyczyść pytanie"
             onClick={onClear}
-            className="size-10 flex-none rounded-[8px] border-[#FECACA] bg-card p-0 text-[13.333px] font-normal text-destructive"
+            className="size-10 flex-none rounded-[8px] border-[#FECACA] bg-card p-0 text-[13.333px] font-normal text-[#B91C1C] hover:text-[#B91C1C]"
           >
             ✕
           </Button>
@@ -146,8 +150,9 @@ export function QuestionCard({
         <textarea
           rows={2}
           maxLength={500}
+          autoFocus={focusText}
           {...text}
-          className="resize-y rounded-[10px] border border-input bg-card px-3.5 py-3 text-[15px] font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="resize-y rounded-[10px] leading-[19px] border border-input bg-card px-3.5 py-3 text-[15px] font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       </label>
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
@@ -156,7 +161,7 @@ export function QuestionCard({
           type="text"
           maxLength={200}
           {...answer}
-          className="h-11 rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] px-3.5 text-[15px] font-normal text-foreground md:text-[15px]"
+          className="h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] px-3.5 text-[15px] font-normal text-foreground md:text-[15px]"
         />
       </label>
       <div className="flex flex-col gap-2">
