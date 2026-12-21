@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest'
+import { canonicalYouTubeUrl, formatTime, parseTime, youTubeId } from './youtube'
+
+const id = 'dQw4w9WgXcQ'
+
+test.each([
+  `https://www.youtube.com/watch?v=${id}`,
+  `https://youtube.com/watch?v=${id}`,
+  `https://m.youtube.com/watch?v=${id}`,
+  `http://www.youtube.com/watch?v=${id}`,
+  `https://www.youtube.com/watch?v=${id}&t=42s`,
+  `https://www.youtube.com/watch?list=PL123&v=${id}&index=2`,
+  `https://youtu.be/${id}`,
+  `https://youtu.be/${id}?t=42`,
+  `http://youtu.be/${id}`,
+  `  https://youtu.be/${id}  `,
+  `youtube.com/watch?v=${id}`,
+  `HTTPS://WWW.YOUTUBE.COM/watch?v=${id}`,
+])('accepts %s', (url) => {
+  expect(youTubeId(url)).toBe(id)
+})
+
+test.each([
+  `https://youtube.com.evil.example/watch?v=${id}`,
+  `https://notyoutube.com/watch?v=${id}`,
+  `https://youtu.be.evil.example/${id}`,
+  `https://notyoutu.be/${id}`,
+  `https://evil.example/watch?v=${id}`,
+  `https://youtube.com@evil.example/watch?v=${id}`,
+  `https://www.youtube.com:8080/watch?v=${id}`,
+  `https://www.youtube.com/shorts/${id}`,
+  `https://www.youtube.com/playlist?list=PL12345678901`,
+  `https://www.youtube.com/watch?list=PL12345678901`,
+  `https://www.youtube.com/watch?v=${id}x`,
+  `https://www.youtube.com/watch?v=${id.slice(0, 10)}`,
+  `https://www.youtube.com/watch?v=dQw4w9WgXc!`,
+  `https://www.youtube.com/watch?v=`,
+  `https://youtu.be/${id}x`,
+  `https://youtu.be/${id.slice(0, 10)}`,
+  `https://youtu.be/`,
+  `https://youtu.be/${id}/extra`,
+  `https://www.youtube.com/embed/${id}`,
+  `ftp://www.youtube.com/watch?v=${id}`,
+  `javascript:alert(1)`,
+  `abc`,
+  ``,
+])('refuses %s', (url) => {
+  expect(youTubeId(url)).toBeNull()
+})
+
+test('builds the canonical link', () => {
+  expect(canonicalYouTubeUrl(id)).toBe(`https://www.youtube.com/watch?v=${id}`)
+})
+
+test.each([
+  ['1:05', 65],
+  ['0:42', 42],
+  ['1:02:03', 3723],
+  ['65', 65],
+  ['0', 0],
+  ['  2:00 ', 120],
+  ['10:00', 600],
+])('reads the time %s', (input, seconds) => {
+  expect(parseTime(input)).toBe(seconds)
+})
+
+test.each(['1:75', '1:60', 'abc', '-5', '-1:05', '1:5', '1.5', '1:02:75', '1:60:00', '', ':30', '1:', '99999999999'])(
+  'refuses the time "%s"',
+  (input) => {
+    expect(parseTime(input)).toBeNull()
+  },
+)
+
+test.each([
+  [0, '0:00'],
+  [5, '0:05'],
+  [65, '1:05'],
+  [161, '2:41'],
+  [3599, '59:59'],
+  [3723, '1:02:03'],
+])('formats %s seconds as %s', (seconds, text) => {
+  expect(formatTime(seconds)).toBe(text)
+})

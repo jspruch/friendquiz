@@ -1,0 +1,287 @@
+import { useState, type KeyboardEvent } from 'react'
+import { Input } from '@/components/ui/input'
+import { sameValue, useAutosavedValue } from './autosave'
+import type { Question, QuestionPatch } from './types'
+import { canonicalYouTubeUrl, formatTime, parseTime, youTubeId } from './youtube'
+import { YouTubePreview, type YouTubeMeta } from './YouTubePreview'
+
+const MAX_TITLE = 100
+
+type Range = { start: number | null; end: number | null }
+type Options = { sound: boolean; autoplay: boolean; hideTitle: boolean }
+type Drafts = { start: string; end: string }
+
+const timeInputClass =
+  'h-11 rounded-[10px] border-input bg-card px-3 text-[15px] text-foreground md:text-[15px] aria-invalid:border-destructive'
+
+function draftsOf(range: Range): Drafts {
+  return {
+    start: range.start === null ? '' : formatTime(range.start),
+    end: range.end === null ? '' : formatTime(range.end),
+  }
+}
+
+function readDrafts(drafts: Drafts): {
+  range: Range | null
+  startInvalid: boolean
+  endInvalid: boolean
+  order: boolean
+} {
+  const start = drafts.start.trim() === '' ? null : parseTime(drafts.start)
+  const end = drafts.end.trim() === '' ? null : parseTime(drafts.end)
+  const startInvalid = drafts.start.trim() !== '' && start === null
+  const endInvalid = drafts.end.trim() !== '' && end === null
+  const order = start !== null && end !== null && end <= start
+  const range = startInvalid || endInvalid || order ? null : { start, end }
+  return { range, startInvalid, endInvalid, order }
+}
+
+function shortTitle(title: string): string {
+  const letters = Array.from(title)
+  return letters.length > MAX_TITLE ? `${letters.slice(0, MAX_TITLE).join('')}…` : title
+}
+
+function fragmentLabel(range: Range, duration: number | null): string | null {
+  const from = range.start ?? 0
+  const to = range.end ?? duration
+  if (to === null || to <= from) return null
+  return `Podgląd fragmentu ${formatTime(from)}–${formatTime(to)} (${to - from} s)`
+}
+
+function FieldError({ id, children }: { id: string; children: string }) {
+  return (
+    <span id={id} role="alert" className="text-[13px] font-normal text-destructive">
+      {children}
+    </span>
+  )
+}
+
+export function YouTubeEditor({
+  question,
+  onChange,
+}: {
+  question: Question
+  onChange: (patch: QuestionPatch) => Promise<void>
+}) {
+  const id = question.id
+  const savedUrl = useAutosavedValue(
+    `question:${id}:youtube_url`,
+    question.youtube_url ?? '',
+    (value) => onChange({ youtube_url: value }),
+    { delayMs: 0 },
+  )
+  const range = useAutosavedValue<Range>(
+    `question:${id}:yt_range`,
+    { start: question.yt_start, end: question.yt_end },
+    (value) => onChange({ yt_start: value.start, yt_end: value.end }),
+  )
+  const options = useAutosavedValue<Options>(
+    `question:${id}:yt_options`,
+    {
+      sound: question.yt_sound,
+      autoplay: question.yt_autoplay,
+      hideTitle: question.yt_hide_title,
+    },
+    (value) =>
+      onChange({
+        yt_sound: value.sound,
+        yt_autoplay: value.autoplay,
+        yt_hide_title: value.hideTitle,
+      }),
+    { delayMs: 0 },
+  )
+
+  const [urlDraft, setUrlDraft] = useState(savedUrl.value)
+  const [seenUrl, setSeenUrl] = useState(savedUrl.value)
+  const [urlInvalid, setUrlInvalid] = useState(false)
+  if (seenUrl !== savedUrl.value) {
+    setSeenUrl(savedUrl.value)
+    setUrlDraft(savedUrl.value)
+    setUrlInvalid(false)
+  }
+
+  const [drafts, setDrafts] = useState(() => draftsOf(range.value))
+  const [seenRange, setSeenRange] = useState(range.value)
+  const [ownRange, setOwnRange] = useState(range.value)
+  if (!sameValue(seenRange, range.value)) {
+    setSeenRange(range.value)
+    if (!sameValue(ownRange, range.value)) {
+      setOwnRange(range.value)
+      setDrafts(draftsOf(range.value))
+    }
+  }
+
+  const [meta, setMeta] = useState<(YouTubeMeta & { videoId: string }) | null>(null)
+
+  const videoId = youTubeId(savedUrl.value)
+  const loaded = meta !== null && meta.videoId === videoId ? meta : null
+  const parsed = readDrafts(drafts)
+  const label = videoId === null ? null : fragmentLabel(range.value, loaded?.duration ?? null)
+
+  function load() {
+    const found = youTubeId(urlDraft)
+    if (found === null) {
+      setUrlInvalid(true)
+      return
+    }
+    const canonical = canonicalYouTubeUrl(found)
+    setUrlInvalid(false)
+    setUrlDraft(canonical)
+    savedUrl.setValue(canonical)
+  }
+
+  function onUrlKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== 'Enter') return
+    event.preventDefault()
+    load()
+  }
+
+  function changeTime(field: keyof Drafts, value: string) {
+    const next = { ...drafts, [field]: value }
+    setDrafts(next)
+    const result = readDrafts(next)
+    if (result.range === null) return
+    setOwnRange(result.range)
+    range.setValue(result.range)
+  }
+
+  function changeOption(field: keyof Options, checked: boolean) {
+    options.setValue({ ...options.value, [field]: checked })
+  }
+
+  const loadedLine =
+    loaded === null
+      ? null
+      : `✓ Film znaleziony${loaded.title === '' ? '' : ` · „${shortTitle(loaded.title)}”`}${
+          loaded.duration > 0 ? ` · ${formatTime(loaded.duration)}` : ''
+        }`
+
+  return (
+    <div className="flex flex-col gap-2.5">
+      <div className="flex flex-wrap gap-4">
+        <div className="flex flex-[1_1_340px] flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`yt-url-${id}`} className="text-[13px] font-semibold text-muted-foreground">
+              Link do filmu na YouTube
+            </label>
+            <div className="flex gap-2">
+              <Input
+                id={`yt-url-${id}`}
+                type="url"
+                value={urlDraft}
+                aria-invalid={urlInvalid}
+                aria-describedby={`yt-url-status-${id}`}
+                onChange={(event) => {
+                  setUrlDraft(event.target.value)
+                  setUrlInvalid(false)
+                }}
+                onKeyDown={onUrlKeyDown}
+                className="h-11 min-w-0 flex-1 rounded-[10px] border-input bg-card px-3.5 text-sm text-[#1E1B4B] md:text-sm"
+              />
+              <button
+                type="button"
+                onClick={load}
+                className="min-h-11 cursor-pointer rounded-[10px] border-0 bg-primary px-3.5 text-sm font-semibold text-white"
+              >
+                Wczytaj
+              </button>
+            </div>
+            <span id={`yt-url-status-${id}`}>
+              {urlInvalid ? (
+                <span role="alert" className="text-xs font-medium text-destructive">
+                  To nie jest link do filmu na YouTube.
+                </span>
+              ) : (
+                loadedLine && (
+                  <span className="break-words text-xs font-medium text-[#166534]">{loadedLine}</span>
+                )
+              )}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <div className="flex flex-[1_1_100px] flex-col gap-1.5">
+              <label htmlFor={`yt-start-${id}`} className="text-[13px] font-semibold text-muted-foreground">
+                Start od
+              </label>
+              <Input
+                id={`yt-start-${id}`}
+                type="text"
+                value={drafts.start}
+                aria-invalid={parsed.startInvalid}
+                aria-describedby={parsed.startInvalid ? `yt-start-error-${id}` : undefined}
+                onChange={(event) => changeTime('start', event.target.value)}
+                className={timeInputClass}
+              />
+              {parsed.startInvalid && (
+                <FieldError id={`yt-start-error-${id}`}>Wpisz czas jako m:ss, np. 1:05.</FieldError>
+              )}
+            </div>
+            <div className="flex flex-[1_1_100px] flex-col gap-1.5">
+              <label htmlFor={`yt-end-${id}`} className="text-[13px] font-semibold text-muted-foreground">
+                Koniec na
+              </label>
+              <Input
+                id={`yt-end-${id}`}
+                type="text"
+                value={drafts.end}
+                aria-invalid={parsed.endInvalid || parsed.order}
+                aria-describedby={
+                  parsed.endInvalid || parsed.order ? `yt-end-error-${id}` : undefined
+                }
+                onChange={(event) => changeTime('end', event.target.value)}
+                className={timeInputClass}
+              />
+              {parsed.endInvalid && (
+                <FieldError id={`yt-end-error-${id}`}>Wpisz czas jako m:ss, np. 1:05.</FieldError>
+              )}
+              {parsed.order && !parsed.endInvalid && (
+                <FieldError id={`yt-end-error-${id}`}>Koniec musi być po starcie.</FieldError>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-x-4 text-sm">
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={options.value.sound}
+                onChange={(event) => changeOption('sound', event.target.checked)}
+              />
+              Dźwięk włączony
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={options.value.autoplay}
+                onChange={(event) => changeOption('autoplay', event.target.checked)}
+              />
+              Autoodtwarzanie
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={options.value.hideTitle}
+                onChange={(event) => changeOption('hideTitle', event.target.checked)}
+              />
+              Ukryj tytuł filmu
+            </label>
+          </div>
+        </div>
+        <div className="flex flex-[0_1_300px] flex-col gap-2">
+          <YouTubePreview
+            videoId={videoId}
+            start={range.value.start}
+            end={range.value.end}
+            muted={!options.value.sound}
+            onMeta={(next) => {
+              if (videoId !== null) setMeta({ ...next, videoId })
+            }}
+          />
+          {label && <span className="text-xs text-muted-foreground">{label}</span>}
+        </div>
+      </div>
+      <p className="m-0 text-xs text-muted-foreground">
+        Obsługiwane linki: youtube.com/watch?v=… oraz youtu.be/…
+      </p>
+    </div>
+  )
+}

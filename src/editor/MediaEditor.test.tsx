@@ -11,6 +11,8 @@ vi.mock('@/lib/supabase', () => ({
   },
 }))
 
+vi.mock('./YouTubePreview', () => ({ YouTubePreview: () => <div /> }))
+
 import { MediaEditor } from './MediaEditor'
 import { makeQuestion } from './test-helpers'
 import type { Question } from './types'
@@ -28,6 +30,11 @@ function setup(question: Question) {
 test('shows the image editor for an image question', () => {
   setup(makeQuestion({ media_type: 'image' }))
   expect(screen.getByRole('button', { name: 'Wybierz plik' })).toBeTruthy()
+})
+
+test('shows the YouTube editor for a YouTube question', () => {
+  setup(makeQuestion({ media_type: 'youtube' }))
+  expect(screen.getByRole('button', { name: 'Wczytaj' })).toBeTruthy()
 })
 
 test('shows nothing for a question without media', () => {
