@@ -14,6 +14,7 @@ function setup(props: { position?: number; name?: string; onNameChange?: () => P
   const onNameChange = props.onNameChange ?? vi.fn().mockResolvedValue(undefined)
   const view = render(
     <CategoryHeader
+      id="c3"
       position={props.position ?? 3}
       name={props.name ?? 'Filmy świąteczne'}
       onNameChange={onNameChange}
@@ -82,13 +83,13 @@ test('limits the name to 100 characters', () => {
 
 test('shows a name saved elsewhere when nothing was typed', () => {
   const { rerender, onNameChange } = setup()
-  rerender(<CategoryHeader position={3} name="Z serwera" onNameChange={onNameChange} />)
+  rerender(<CategoryHeader id="c3" position={3} name="Z serwera" onNameChange={onNameChange} />)
   expect(field().value).toBe('Z serwera')
 })
 
 test('keeps typed text when an older value arrives from the server', () => {
   const { rerender, onNameChange } = setup()
   fireEvent.change(field(), { target: { value: 'Piszę dalej' } })
-  rerender(<CategoryHeader position={3} name="Starsza" onNameChange={onNameChange} />)
+  rerender(<CategoryHeader id="c3" position={3} name="Starsza" onNameChange={onNameChange} />)
   expect(field().value).toBe('Piszę dalej')
 })

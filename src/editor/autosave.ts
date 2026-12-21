@@ -10,26 +10,113 @@ import {
   type ReactNode,
 } from 'react'
 
-type Status = 'saved' | 'dirty' | 'saving' | 'failed'
 export type SaveState = 'saved' | 'saving' | 'failed'
 
+type Equals<T> = (a: T, b: T) => boolean
+
 type Entry = {
-  status: Status
-  drain: () => Promise<void>
+  key: string
+  latest: unknown
+  saved: unknown
+  status: 'waiting' | 'saving' | 'failed'
+  save: (value: never) => Promise<void>
+  equals: Equals<never>
+  delayMs: number
+  timer: ReturnType<typeof setTimeout> | undefined
+  running: Promise<void> | null
+  discarded: boolean
+}
+
+type Write<T> = {
+  baseline: T
+  save: (value: T) => Promise<void>
+  equals: Equals<T>
+  delayMs: number
+}
+
+export function sameValue<T>(a: T, b: T): boolean {
+  if (Object.is(a, b)) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = Object.keys(left)
+  return (
+    keys.length === Object.keys(right).length &&
+    keys.every((key) => Object.is(left[key], right[key]))
+  )
+}
+
+function same(entry: Entry): boolean {
+  return (entry.equals as Equals<unknown>)(entry.latest, entry.saved)
 }
 
 function createStore() {
-  const entries = new Set<Entry>()
+  const entries = new Map<string, Entry>()
   const listeners = new Set<() => void>()
+  const discardListeners = new Map<string, Set<() => void>>()
   let state: SaveState = 'saved'
 
   function compute(): SaveState {
     let result: SaveState = 'saved'
-    for (const entry of entries) {
+    for (const entry of entries.values()) {
       if (entry.status === 'failed') return 'failed'
-      if (entry.status !== 'saved') result = 'saving'
+      result = 'saving'
     }
     return result
+  }
+
+  function update() {
+    const next = compute()
+    if (next === state) return
+    state = next
+    for (const listener of [...listeners]) listener()
+  }
+
+  function clearTimer(entry: Entry) {
+    if (entry.timer === undefined) return
+    clearTimeout(entry.timer)
+    entry.timer = undefined
+  }
+
+  function remove(entry: Entry) {
+    clearTimer(entry)
+    if (entries.get(entry.key) === entry) entries.delete(entry.key)
+    update()
+  }
+
+  async function run(entry: Entry) {
+    try {
+      while (!entry.discarded && !same(entry)) {
+        const value = entry.latest
+        entry.status = 'saving'
+        update()
+        try {
+          await (entry.save as (value: unknown) => Promise<void>)(value)
+        } catch {
+          if (!entry.discarded) {
+            entry.status = 'failed'
+            update()
+          }
+          return
+        }
+        entry.saved = value
+      }
+      if (!entry.discarded) remove(entry)
+    } finally {
+      entry.running = null
+    }
+  }
+
+  function drain(entry: Entry): Promise<void> {
+    clearTimer(entry)
+    if (entry.running) return entry.running
+    if (entry.discarded) return Promise.resolve()
+    if (same(entry)) {
+      remove(entry)
+      return Promise.resolve()
+    }
+    entry.running = run(entry)
+    return entry.running
   }
 
   return {
@@ -41,34 +128,98 @@ function createStore() {
     },
     getState: () => state,
     hasUnsaved: () => compute() !== 'saved',
-    add(entry: Entry) {
-      entries.add(entry)
+    read<T>(key: string): { value: T } | null {
+      const entry = entries.get(key)
+      return entry ? { value: entry.latest as T } : null
     },
-    remove(entry: Entry) {
-      entries.delete(entry)
-      this.update()
+    write<T>(key: string, value: T, options: Write<T>) {
+      let entry = entries.get(key)
+      if (!entry) {
+        if (options.equals(value, options.baseline)) return
+        entry = {
+          key,
+          latest: value,
+          saved: options.baseline,
+          status: 'waiting',
+          save: options.save as Entry['save'],
+          equals: options.equals as Entry['equals'],
+          delayMs: options.delayMs,
+          timer: undefined,
+          running: null,
+          discarded: false,
+        }
+        entries.set(key, entry)
+      }
+      const current = entry
+      current.latest = value
+      current.save = options.save as Entry['save']
+      current.equals = options.equals as Entry['equals']
+      current.delayMs = options.delayMs
+      clearTimer(current)
+      if (same(current)) {
+        if (!current.running) remove(current)
+        return
+      }
+      if (current.status === 'failed') current.status = 'waiting'
+      current.timer = setTimeout(() => {
+        current.timer = undefined
+        void drain(current)
+      }, current.delayMs)
+      update()
     },
-    update() {
-      const next = compute()
-      if (next === state) return
-      state = next
-      for (const listener of [...listeners]) listener()
+    flush(key: string): Promise<void> {
+      const entry = entries.get(key)
+      return entry ? drain(entry) : Promise.resolve()
+    },
+    release(key: string) {
+      const entry = entries.get(key)
+      if (entry && entry.status === 'waiting') void drain(entry)
+    },
+    async discard(prefix: string) {
+      const running: Promise<void>[] = []
+      const keys: string[] = []
+      for (const entry of [...entries.values()]) {
+        if (!entry.key.startsWith(prefix)) continue
+        entry.discarded = true
+        clearTimer(entry)
+        entries.delete(entry.key)
+        keys.push(entry.key)
+        if (entry.running) running.push(entry.running)
+      }
+      update()
+      for (const key of keys) {
+        for (const listener of [...(discardListeners.get(key) ?? [])]) listener()
+      }
+      await Promise.all(running)
+    },
+    onDiscard(key: string, listener: () => void) {
+      const set = discardListeners.get(key) ?? new Set()
+      set.add(listener)
+      discardListeners.set(key, set)
+      return () => {
+        set.delete(listener)
+      }
     },
     retry() {
-      for (const entry of [...entries]) {
-        if (entry.status === 'failed') void entry.drain()
+      for (const entry of [...entries.values()]) {
+        if (entry.status === 'failed') void drain(entry)
       }
     },
     async flushAll() {
-      await Promise.all([...entries].map((entry) => entry.drain()))
+      await Promise.all([...entries.values()].map(drain))
     },
   }
 }
 
 type Store = ReturnType<typeof createStore>
 
-const fallbackStore = createStore()
-const StoreContext = createContext<Store>(fallbackStore)
+const StoreContext = createContext<Store | null>(null)
+
+function useStore(): Store {
+  const provided = useContext(StoreContext)
+  const [own] = useState(() => (provided ? null : createStore()))
+  return provided ?? own ?? createStore()
+}
 
 export function SaveTrackerProvider({ children }: { children: ReactNode }) {
   const [store] = useState(createStore)
@@ -90,131 +241,58 @@ export function useSaveTracker(): {
   state: SaveState
   retry: () => void
   flushAll: () => Promise<void>
+  discard: (prefix: string) => Promise<void>
   getState: () => SaveState
 } {
-  const store = useContext(StoreContext)
-  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const store = useStore()
+  const state =useSyncExternalStore(store.subscribe, store.getState, store.getState)
   return useMemo(
     () => ({
       state,
       retry: () => store.retry(),
       flushAll: () => store.flushAll(),
+      discard: (prefix: string) => store.discard(prefix),
       getState: () => store.getState(),
     }),
     [state, store],
   )
 }
 
-type Config<T> = { save: (value: T) => Promise<void>; delayMs: number }
-
-class Controller<T> implements Entry {
-  status: Status = 'saved'
-  latest: T
-  saved: T
-  private store: Store
-  private config: { current: Config<T> }
-  private timer: ReturnType<typeof setTimeout> | undefined
-  private running: Promise<void> | null = null
-  private attached = false
-
-  constructor(store: Store, value: T, config: { current: Config<T> }) {
-    this.store = store
-    this.latest = value
-    this.saved = value
-    this.config = config
-  }
-
-  private setStatus(status: Status) {
-    this.status = status
-    this.store.update()
-  }
-
-  private clearTimer() {
-    if (this.timer === undefined) return
-    clearTimeout(this.timer)
-    this.timer = undefined
-  }
-
-  attach() {
-    this.attached = true
-    this.store.add(this)
-    this.store.update()
-  }
-
-  detach() {
-    this.attached = false
-    void this.drain().then(() => {
-      if (!this.attached && this.status === 'saved') this.store.remove(this)
-    })
-  }
-
-  setValue(value: T) {
-    this.latest = value
-    this.clearTimer()
-    if (Object.is(value, this.saved)) {
-      if (!this.running) this.setStatus('saved')
-      return
-    }
-    if (this.status === 'saved' || this.status === 'failed') this.setStatus('dirty')
-    this.timer = setTimeout(() => {
-      this.timer = undefined
-      void this.drain()
-    }, this.config.current.delayMs)
-  }
-
-  drain = (): Promise<void> => {
-    this.clearTimer()
-    if (this.running) return this.running
-    if (Object.is(this.latest, this.saved)) {
-      this.setStatus('saved')
-      return Promise.resolve()
-    }
-    this.running = this.run()
-    return this.running
-  }
-
-  private async run() {
-    try {
-      while (!Object.is(this.latest, this.saved)) {
-        const value = this.latest
-        this.setStatus('saving')
-        try {
-          await this.config.current.save(value)
-        } catch {
-          this.setStatus('failed')
-          return
-        }
-        this.saved = value
-      }
-      this.setStatus('saved')
-    } finally {
-      this.running = null
-    }
-  }
-}
-
-export function useAutosave<T>(
-  value: T,
+export function useAutosavedValue<T>(
+  key: string,
+  cached: T,
   save: (value: T) => Promise<void>,
-  options?: { delayMs?: number },
-): { flush: () => Promise<void> } {
-  const store = useContext(StoreContext)
+  options?: { delayMs?: number; equals?: Equals<T> },
+): { value: T; setValue: (value: T) => void; flush: () => Promise<void> } {
+  const store = useStore()
   const delayMs = options?.delayMs ?? 800
-  const config = useRef<Config<T>>({ save, delayMs })
-  const [controller] = useState(() => new Controller(store, value, config))
+  const equals = options?.equals ?? sameValue
+  const [value, setValueState] = useState<T>(() => store.read<T>(key)?.value ?? cached)
+  const [known, setKnown] = useState(cached)
+  const cachedRef = useRef(cached)
+
+  if (!equals(known, cached)) {
+    setKnown(cached)
+    if (!store.read(key)) setValueState(cached)
+  }
 
   useEffect(() => {
-    config.current = { save, delayMs }
+    cachedRef.current = cached
   })
 
-  useEffect(() => {
-    controller.attach()
-    return () => controller.detach()
-  }, [controller])
+  useEffect(
+    () => store.onDiscard(key, () => setValueState(cachedRef.current)),
+    [store, key],
+  )
 
-  useEffect(() => {
-    controller.setValue(value)
-  }, [controller, value])
+  useEffect(() => () => store.release(key), [store, key])
 
-  return useMemo(() => ({ flush: () => controller.drain() }), [controller])
+  return {
+    value,
+    setValue: (next: T) => {
+      setValueState(next)
+      store.write(key, next, { baseline: cached, save, equals, delayMs })
+    },
+    flush: () => store.flush(key),
+  }
 }

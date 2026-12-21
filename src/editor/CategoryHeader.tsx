@@ -3,15 +3,17 @@ import { categoryBarClasses, categoryIndex } from './category-colors'
 import { useAutosavedText } from './useAutosavedText'
 
 export function CategoryHeader({
+  id,
   position,
   name,
   onNameChange,
 }: {
+  id: string
   position: number
   name: string
   onNameChange: (name: string) => Promise<void>
 }) {
-  const field = useAutosavedText(name, onNameChange)
+  const field = useAutosavedText(`category:${id}:name`, name, onNameChange)
   const round = Math.ceil(position / 3)
   const roundLabel =
     position % 3 === 0

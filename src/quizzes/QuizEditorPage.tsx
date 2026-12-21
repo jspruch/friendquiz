@@ -71,6 +71,7 @@ function CategoryView({
     <>
       <CategoryHeader
         key={category.id}
+        id={category.id}
         position={position}
         name={category.name}
         onNameChange={onNameChange}
@@ -165,13 +166,15 @@ function TieBreakerView({
 }
 
 function QuizNameField({
+  id,
   name,
   onSave,
 }: {
+  id: string
   name: string
   onSave: (name: string) => Promise<void>
 }) {
-  const field = useAutosavedText(name, async (value) => {
+  const field = useAutosavedText(`quiz:${id}:name`, name, async (value) => {
     if (value === '') return
     await onSave(value)
   })
@@ -293,7 +296,7 @@ function EditorBody({
   }
 
   async function confirmClear(id: string) {
-    await tracker.flushAll()
+    await tracker.discard(`question:${id}:`)
     const latest = queryClient.getQueryData<EditorData | null>(key)
     const question = latest?.questions.find((item) => item.id === id)
     if (!question) return
@@ -340,7 +343,7 @@ function EditorBody({
           >
             ← Wszystkie quizy
           </Link>
-          <QuizNameField name={data.quiz.name} onSave={saveQuizName} />
+          <QuizNameField id={data.quiz.id} name={data.quiz.name} onSave={saveQuizName} />
           <SaveStatus />
         </div>
         <div className="flex flex-wrap gap-2">

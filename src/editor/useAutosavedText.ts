@@ -1,21 +1,26 @@
-import { useState, type ChangeEvent } from 'react'
-import { useAutosave } from './autosave'
+import type { ChangeEvent } from 'react'
+import { useAutosavedValue } from './autosave'
 
-export function useAutosavedText(value: string, onSave: (value: string) => Promise<void>) {
-  const [text, setText] = useState(value)
-  const [known, setKnown] = useState(value)
+function sameTrimmed(a: string, b: string) {
+  return a.trim() === b.trim()
+}
 
-  if (value !== known) {
-    setKnown(value)
-    if (text.trim() === known.trim()) setText(value)
-  }
-
-  const { flush } = useAutosave(text.trim(), onSave)
+export function useAutosavedText(
+  key: string,
+  cached: string,
+  onSave: (value: string) => Promise<void>,
+) {
+  const { value, setValue, flush } = useAutosavedValue(
+    key,
+    cached,
+    (text) => onSave(text.trim()),
+    { equals: sameTrimmed },
+  )
 
   return {
-    value: text,
+    value,
     onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setText(event.target.value),
+      setValue(event.target.value),
     onBlur: () => {
       void flush()
     },

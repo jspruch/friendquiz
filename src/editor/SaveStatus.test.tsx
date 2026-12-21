@@ -1,7 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { SaveTrackerProvider, useAutosave } from './autosave'
+import { SaveTrackerProvider, useAutosavedValue } from './autosave'
 import { SaveStatus } from './SaveStatus'
 
 beforeEach(() => {
@@ -13,8 +12,7 @@ afterEach(() => {
 })
 
 function Field({ save }: { save: (value: string) => Promise<void> }) {
-  const [value, setValue] = useState('a')
-  useAutosave(value, save)
+  const { setValue } = useAutosavedValue<string>('field', 'a', save)
   return <button onClick={() => setValue('b')}>zmień</button>
 }
 

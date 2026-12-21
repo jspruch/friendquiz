@@ -1,7 +1,7 @@
-import { useState, type KeyboardEvent, type ReactNode } from 'react'
+import type { KeyboardEvent, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useAutosave } from './autosave'
+import { useAutosavedValue } from './autosave'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
 
@@ -17,21 +17,20 @@ const moveButtonClass =
   'size-10 flex-none rounded-[8px] border-border bg-card p-0 text-[13.333px] font-normal text-secondary-foreground'
 
 function MediaSwitch({
+  questionId,
   value,
   onChange,
 }: {
+  questionId: string
   value: MediaType
   onChange: (patch: QuestionPatch) => Promise<void>
 }) {
-  const [selected, setSelected] = useState(value)
-  const [known, setKnown] = useState(value)
-
-  if (value !== known) {
-    setKnown(value)
-    if (selected === known) setSelected(value)
-  }
-
-  useAutosave(selected, (next) => onChange({ media_type: next }), { delayMs: 0 })
+  const { value: selected, setValue: setSelected } = useAutosavedValue(
+    `question:${questionId}:media_type`,
+    value,
+    (next) => onChange({ media_type: next }),
+    { delayMs: 0 },
+  )
 
   function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     const step =
@@ -99,8 +98,12 @@ export function QuestionCard({
   onClear: () => void
   media?: ReactNode
 }) {
-  const text = useAutosavedText(question.text, (value) => onChange({ text: value }))
-  const answer = useAutosavedText(question.answer, (value) => onChange({ answer: value }))
+  const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
+    onChange({ text: value }),
+  )
+  const answer = useAutosavedText(`question:${question.id}:answer`, question.answer, (value) =>
+    onChange({ answer: value }),
+  )
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5 focus-within:border-primary focus-within:shadow-[0_0_0_1px_var(--primary)]">
@@ -158,7 +161,11 @@ export function QuestionCard({
       </label>
       <div className="flex flex-col gap-2">
         <span className="text-[13px] font-semibold text-muted-foreground">Multimedia</span>
-        <MediaSwitch value={question.media_type} onChange={onChange} />
+        <MediaSwitch
+          questionId={question.id}
+          value={question.media_type}
+          onChange={onChange}
+        />
         {media}
       </div>
     </section>

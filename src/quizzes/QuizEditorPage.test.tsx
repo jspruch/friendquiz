@@ -438,6 +438,80 @@ test('explains a failed save and retries', async () => {
   expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('Tekst')
 })
 
+test('keeps text that could not be saved after switching category and back', async () => {
+  mocks.db.failAllQuestionUpdates = true
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowe')
+  await userEvent.tab()
+  expect((await screen.findByRole('alert')).textContent).toContain(FAILED)
+  await userEvent.click(navRow(/Tradycje/))
+  await screen.findByLabelText('Kategoria 1 · nazwa')
+  await userEvent.click(navRow(/Sporty zimowe/))
+  await screen.findByLabelText('Kategoria 2 · nazwa')
+  const field = screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
+  expect(field.value).toBe('Nowe')
+  mocks.db.failAllQuestionUpdates = false
+  await userEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))
+  await screen.findByText(SAVED)
+  expect(updates().at(-1)?.patch).toEqual({ text: 'Nowe' })
+  await userEvent.type(field, 'X')
+  await userEvent.tab()
+  await waitFor(() => expect(updates().at(-1)?.patch).toEqual({ text: 'NoweX' }), waitLong)
+  await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(updates().at(-1)?.patch).toEqual({ text: 'NoweX' })
+  expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-2-5')?.text).toBe(
+    'NoweX',
+  )
+})
+
+test('clears a question whose last save failed without sending the old text', async () => {
+  mocks.db.failAllQuestionUpdates = true
+  await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await userEvent.type(screen.getByLabelText('Treść pytania'), 'Stary tekst')
+  await userEvent.tab()
+  expect((await screen.findByRole('alert')).textContent).toContain(FAILED)
+  const before = updates().length
+  mocks.db.failAllQuestionUpdates = false
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
+  )
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
+  await screen.findByText(SAVED)
+  expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('')
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  const sent = updates().slice(before)
+  expect(sent).toHaveLength(1)
+  expect(sent[0].patch).toMatchObject({ text: '', answer: '', media_type: 'none' })
+  expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-2-5')?.text).toBe('')
+})
+
+test('keeps the question as it was when clearing fails', async () => {
+  mocks.db.failAllQuestionUpdates = true
+  await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 1' }))
+  const field = screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
+  await userEvent.type(field, ' dopisek')
+  await userEvent.tab()
+  expect((await screen.findByRole('alert')).textContent).toContain(FAILED)
+  expect(updates()).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Wyczyść pytanie' }))
+  await userEvent.click(
+    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
+  )
+  expect(await screen.findByText('Nie udało się wyczyścić pytania. Spróbuj ponownie.')).toBeTruthy()
+  expect(updates()).toHaveLength(2)
+  expect(field.value).toBe('Pytanie 1.1')
+  expect(screen.queryByText(FAILED)).toBeNull()
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  expect(updates()).toHaveLength(2)
+  expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-1-1')?.text).toBe(
+    'Pytanie 1.1',
+  )
+})
+
 test('keeps typed text when the quiz is loaded again with another value', async () => {
   await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
   const field = screen.getByLabelText('Treść pytania') as HTMLTextAreaElement

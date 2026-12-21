@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
-import { useAutosave } from './autosave'
+import { useAutosavedValue } from './autosave'
 import { formatNumber, parseNumber } from './numbers'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
@@ -10,27 +10,21 @@ function formatSaved(value: number | null) {
 }
 
 function NumberField({
+  fieldKey,
   value,
   onSave,
 }: {
+  fieldKey: string
   value: number | null
   onSave: (value: number | null) => Promise<void>
 }) {
   const id = useId()
-  const [input, setInput] = useState(formatSaved(value))
-  const [valid, setValid] = useState(value)
-  const [known, setKnown] = useState(value)
+  const { value: valid, setValue: setValid, flush } = useAutosavedValue(fieldKey, value, onSave)
+  const [input, setInput] = useState(formatSaved(valid))
   const [invalid, setInvalid] = useState(false)
 
-  if (value !== known) {
-    setKnown(value)
-    if (!invalid && valid === known) {
-      setValid(value)
-      setInput(formatSaved(value))
-    }
-  }
-
-  const { flush } = useAutosave(valid, onSave)
+  const shown = input.trim() === '' ? null : parseNumber(input)
+  if (!invalid && shown !== valid && input !== formatSaved(valid)) setInput(formatSaved(valid))
 
   function change(next: string) {
     setInput(next)
@@ -90,7 +84,9 @@ export function TieBreakerCard({
   number: number
   onChange: (patch: QuestionPatch) => Promise<void>
 }) {
-  const text = useAutosavedText(question.text, (value) => onChange({ text: value }))
+  const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
+    onChange({ text: value }),
+  )
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5 focus-within:border-primary focus-within:shadow-[0_0_0_1px_var(--primary)]">
@@ -105,6 +101,7 @@ export function TieBreakerCard({
         />
       </label>
       <NumberField
+        fieldKey={`question:${question.id}:answer_number`}
         value={question.answer_number}
         onSave={(value) => onChange({ answer_number: value })}
       />
