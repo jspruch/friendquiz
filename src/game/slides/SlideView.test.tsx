@@ -1,7 +1,68 @@
-import { render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { act, cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { FakePlayer } from '@/youtube/fake-player'
 import type { SlidePayload } from '../slide-types'
 import { SlideView } from './SlideView'
+
+const film = { videoId: 'dQw4w9WgXcQ', start: 0, end: 30, sound: true, autoplay: false, hideTitle: true }
+const questionWithClip: SlidePayload = {
+  kind: 'question',
+  categoryPosition: 1,
+  categoryName: 'Film',
+  number: 2,
+  text: 'Co to za film?',
+  media: { type: 'youtube', clip: film },
+}
+const tieBreakWithClip: SlidePayload = {
+  kind: 'tiebreak-question',
+  quizName: 'Quiz A',
+  text: 'Ile trwa film?',
+  media: { type: 'youtube', clip: film },
+  teams: [],
+}
+
+beforeEach(() => {
+  FakePlayer.install()
+})
+
+afterEach(() => {
+  cleanup()
+  FakePlayer.uninstall()
+})
+
+async function readyPlayer() {
+  await act(async () => {})
+  await act(async () => {})
+  const player = FakePlayer.instances.at(-1)!
+  await act(async () => player.events.onReady())
+  await act(async () => player.settle())
+  return player
+}
+
+test.each([
+  ['a question', questionWithClip],
+  ['a tie-breaker', tieBreakWithClip],
+])('drives the clip of %s from the command it is given', async (_name, payload) => {
+  const onState = vi.fn()
+  const command = { playing: false, restarts: 0, volume: 60 }
+  const view = render(<SlideView payload={payload} clip={{ command, onState }} />)
+  const player = await readyPlayer()
+  expect(player.getPlayerState()).toBe(5)
+  expect(player.setVolume).toHaveBeenLastCalledWith(60)
+  view.rerender(<SlideView payload={payload} clip={{ command: { ...command, playing: true }, onState }} />)
+  await act(async () => player.settle())
+  expect(player.getPlayerState()).toBe(1)
+  expect(onState).toHaveBeenCalled()
+})
+
+test.each([
+  ['a question', questionWithClip],
+  ['a tie-breaker', tieBreakWithClip],
+])('shows only a still box for the clip of %s when it is previewed', (_name, payload) => {
+  render(<SlideView payload={payload} still />)
+  expect(screen.getByText('wideo z YouTube')).toBeTruthy()
+  expect(FakePlayer.instances).toHaveLength(0)
+})
 
 test('shows the lobby for a lobby payload', () => {
   render(<SlideView payload={{ kind: 'lobby', quizName: 'Quiz A', teams: null }} />)

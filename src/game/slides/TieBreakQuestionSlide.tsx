@@ -1,6 +1,6 @@
 import type { SlideMedia, Team } from '../slide-types'
 import { FitText } from './FitText'
-import { ImageFrame, VideoFrame } from './MediaFrames'
+import { ImageFrame, VideoFrame, type ClipControl } from './MediaFrames'
 import { TieBreakFrame } from './TieBreakFrame'
 
 export function TieBreakQuestionSlide({
@@ -8,11 +8,15 @@ export function TieBreakQuestionSlide({
   text,
   media,
   teams,
+  clip,
+  still,
 }: {
   quizName: string
   text: string
   media: SlideMedia
   teams: Team[]
+  clip?: ClipControl
+  still?: boolean
 }) {
   return (
     <TieBreakFrame quizName={quizName}>
@@ -36,6 +40,8 @@ export function TieBreakQuestionSlide({
             key={`${text}-${media.clip.videoId}-${media.clip.start}-${media.clip.end}`}
             clip={media.clip}
             size="small"
+            control={clip}
+            still={still}
           />
         )}
         <p className="flex-none text-[24px] font-medium text-[#422006]">

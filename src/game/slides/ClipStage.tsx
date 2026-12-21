@@ -103,12 +103,13 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   })
 
   const start = clip.start ?? 0
-  const length =
+  const limit =
     clip.end !== null
-      ? Math.max(0, clip.end - start)
-      : duration !== null
-        ? Math.max(0, duration - start)
-        : null
+      ? duration !== null
+        ? Math.min(clip.end, duration)
+        : clip.end
+      : duration
+  const length = limit !== null ? Math.max(0, limit - start) : null
 
   const measure = useRef<() => void>(() => {})
   useEffect(() => {
@@ -119,7 +120,9 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
       if (total > 0) setDuration(total)
       const { clip: current } = latest.current
       const from = current.start ?? 0
-      const span = current.end !== null ? current.end - from : total > 0 ? total - from : null
+      const limit =
+        current.end !== null ? (total > 0 ? Math.min(current.end, total) : current.end) : total > 0 ? total : null
+      const span = limit !== null ? limit - from : null
       const seconds = Math.max(0, player.getCurrentTime() - from)
       setElapsed(span === null ? seconds : Math.min(seconds, Math.max(0, span)))
     }
@@ -292,7 +295,8 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
       const { clip: current } = latest.current
       const from = current.start ?? 0
       const total = player.getDuration()
-      const stopAt = current.end !== null ? current.end : total > 0 ? total : null
+      const stopAt =
+        current.end !== null ? (total > 0 ? Math.min(current.end, total) : current.end) : total > 0 ? total : null
       if (stopAt !== null && player.getCurrentTime() >= stopAt - EARLY_STOP) {
         endedRef.current = true
         player.pauseVideo()

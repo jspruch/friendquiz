@@ -1,6 +1,6 @@
 import type { SlideMedia } from '../slide-types'
 import { FitText } from './FitText'
-import { ImageFrame, VideoFrame } from './MediaFrames'
+import { ImageFrame, VideoFrame, type ClipControl } from './MediaFrames'
 import { categoryColor, categoryTitle } from './slide-utils'
 
 type QuestionSlideProps = {
@@ -9,6 +9,8 @@ type QuestionSlideProps = {
   number: number
   text: string
   media: SlideMedia
+  clip?: ClipControl
+  still?: boolean
 }
 
 function dotColor(index: number, number: number) {
@@ -23,6 +25,8 @@ export function QuestionSlide({
   number,
   text,
   media,
+  clip,
+  still,
 }: QuestionSlideProps) {
   const color = categoryColor(categoryPosition)
   const withMedia = media !== null
@@ -81,6 +85,8 @@ export function QuestionSlide({
               key={`${categoryPosition}-${number}-${media.clip.videoId}-${media.clip.start}-${media.clip.end}`}
               clip={media.clip}
               size="large"
+              control={clip}
+              still={still}
             />
           )}
         </div>

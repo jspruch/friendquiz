@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { FakePlayer } from '@/youtube/fake-player'
 import type { Clip } from '../slide-types'
 import { ImageFrame, VideoFrame } from './MediaFrames'
@@ -76,4 +76,66 @@ test('plays a clip in the scaled frame when its cover is clicked', async () => {
   })
   await act(async () => player.settle())
   expect(player.getPlayerState()).toBe(1)
+})
+
+const stopped = { playing: false, restarts: 0, volume: 80 }
+
+async function mountControlled(command: typeof stopped) {
+  const onState = vi.fn()
+  const view = render(<VideoFrame clip={clip} size="large" control={{ command, onState }} />)
+  await act(async () => {})
+  await act(async () => {})
+  const player = FakePlayer.instances.at(-1)!
+  await act(async () => player.events.onReady())
+  await act(async () => player.settle())
+  const rerender = (next: typeof stopped) =>
+    view.rerender(<VideoFrame clip={clip} size="large" control={{ command: next, onState }} />)
+  return { player, onState, rerender }
+}
+
+test('follows the play command of a controlled clip', async () => {
+  const { player, rerender } = await mountControlled(stopped)
+  expect(player.getPlayerState()).toBe(5)
+  rerender({ ...stopped, playing: true })
+  await act(async () => player.settle())
+  expect(player.getPlayerState()).toBe(1)
+  rerender(stopped)
+  await act(async () => player.settle())
+  expect(player.getPlayerState()).toBe(2)
+})
+
+test('passes the volume of the command to a controlled clip', async () => {
+  const { player, rerender } = await mountControlled(stopped)
+  expect(player.setVolume).toHaveBeenLastCalledWith(80)
+  rerender({ ...stopped, volume: 30 })
+  expect(player.setVolume).toHaveBeenLastCalledWith(30)
+})
+
+test('starts a controlled clip again when the command asks for a restart', async () => {
+  const { player, rerender } = await mountControlled({ ...stopped, playing: true })
+  await act(async () => player.settle())
+  player.loadVideoById.mockClear()
+  rerender({ playing: true, restarts: 1, volume: 80 })
+  expect(player.loadVideoById).toHaveBeenCalledOnce()
+})
+
+test('reports the state of a controlled clip', async () => {
+  const { onState } = await mountControlled(stopped)
+  expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ status: 'ready' }))
+})
+
+test('does not start a controlled clip when its cover is clicked', async () => {
+  const { player } = await mountControlled(stopped)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
+  })
+  await act(async () => player.settle())
+  expect(player.getPlayerState()).toBe(5)
+})
+
+test('shows a still box instead of a player when the video is only previewed', () => {
+  render(<VideoFrame clip={clip} size="large" still />)
+  expect(screen.getByText('wideo z YouTube')).toBeTruthy()
+  expect(FakePlayer.instances).toHaveLength(0)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })

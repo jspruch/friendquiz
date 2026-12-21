@@ -22,12 +22,21 @@ const mocks = vi.hoisted(() => {
     signInWithOAuth: vi.fn(),
     signOut: vi.fn(),
   }
-  return { lookup, chain, auth, from: vi.fn(), upsert }
+  return { lookup, chain, auth, from: vi.fn(), upsert, rpc: vi.fn() }
 })
 
-vi.mock('./lib/supabase', () => ({
-  supabase: { auth: mocks.auth, from: mocks.from },
-}))
+vi.mock('./lib/supabase', async () => {
+  const { realtime } = await import('./game/audience/fake-channel')
+  return {
+    supabase: {
+      auth: mocks.auth,
+      from: mocks.from,
+      rpc: mocks.rpc,
+      channel: realtime.channel,
+      removeChannel: realtime.removeChannel,
+    },
+  }
+})
 
 const user = {
   id: 'u1',
@@ -294,6 +303,47 @@ test('hides the explanation when the person tries again', async () => {
   await screen.findByRole('alert')
   await userEvent.click(screen.getByRole('button', { name: 'Zaloguj się przez Google' }))
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+const screenRow = {
+  payload: { kind: 'category', quizName: 'Quiz', position: 1, name: 'Sport' },
+  blackout: false,
+  clip: { playing: false, restarts: 0, volume: 80 },
+  revision: 3,
+  status: 'live',
+}
+
+test.each([
+  ['signed-out', null],
+  ['signed-in', session],
+])('opens the code page for the audience screen when %s', async (_state, initial) => {
+  renderApp('/screen', initial)
+  expect(await screen.findByLabelText('Wpisz kod gry')).toBeTruthy()
+  expect(mocks.rpc).not.toHaveBeenCalled()
+})
+
+test('shows the game of a code without any login, whatever the case of the code', async () => {
+  mocks.rpc.mockResolvedValue({ data: [screenRow], error: null })
+  renderApp('/screen/abc234', null)
+  expect(await screen.findByRole('button', { name: 'Kliknij, aby rozpocząć' })).toBeTruthy()
+  expect(await screen.findByText('Sport')).toBeTruthy()
+  expect(mocks.rpc).toHaveBeenCalledWith('get_screen', { game_code: 'ABC234' })
+})
+
+test('says there is no such game for a wrong code and leads back to the code page', async () => {
+  mocks.rpc.mockResolvedValue({ data: [], error: null })
+  renderApp('/screen/NOPE23', null)
+  expect(await screen.findByText('Nie ma takiej gry. Sprawdź kod.')).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: /kod/i }))
+  expect(await screen.findByLabelText('Wpisz kod gry')).toBeTruthy()
+})
+
+test('opens the game when a code is typed on the code page', async () => {
+  mocks.rpc.mockResolvedValue({ data: [screenRow], error: null })
+  renderApp('/screen', null)
+  await userEvent.type(await screen.findByLabelText('Wpisz kod gry'), 'abc 234{Enter}')
+  expect(await screen.findByRole('button', { name: 'Kliknij, aby rozpocząć' })).toBeTruthy()
+  expect(mocks.rpc).toHaveBeenCalledWith('get_screen', { game_code: 'ABC234' })
 })
 
 test('does not bring the explanation back after signing in and out', async () => {

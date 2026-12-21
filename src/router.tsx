@@ -10,6 +10,7 @@ import {
 } from '@tanstack/react-router'
 import type { AuthState } from '@/auth/auth-context'
 import { LoginPage } from '@/auth/LoginPage'
+import { ScreenCodeRoute, ScreenRoute } from '@/game/audience/screen-routes'
 import { profileQuery } from '@/profile/profile'
 import {
   LoadError,
@@ -113,6 +114,18 @@ const playRoute = createRoute({
   component: PlayRoute,
 })
 
+const screenCodeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/screen',
+  component: ScreenCodeRoute,
+})
+
+const screenRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/screen/$code',
+  component: ScreenRoute,
+})
+
 const notFoundRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '$',
@@ -141,6 +154,8 @@ const routeTree = rootRoute.addChildren([
     onboardingRoute,
     withProfileRoute.addChildren([quizzesRoute, quizEditorRoute, playRoute]),
   ]),
+  screenCodeRoute,
+  screenRoute,
   ...previewRoutes,
   notFoundRoute,
 ])

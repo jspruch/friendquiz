@@ -3,12 +3,21 @@ import { AnswersSlide } from './AnswersSlide'
 import { CategorySlide } from './CategorySlide'
 import { LobbySlide } from './LobbySlide'
 import { FinalSlide } from './FinalSlide'
+import type { ClipControl } from './MediaFrames'
 import { QuestionSlide } from './QuestionSlide'
 import { ScoreboardSlide } from './ScoreboardSlide'
 import { TieBreakAnswerSlide } from './TieBreakAnswerSlide'
 import { TieBreakQuestionSlide } from './TieBreakQuestionSlide'
 
-export function SlideView({ payload }: { payload: SlidePayload }) {
+export function SlideView({
+  payload,
+  clip,
+  still,
+}: {
+  payload: SlidePayload
+  clip?: ClipControl
+  still?: boolean
+}) {
   switch (payload.kind) {
     case 'lobby':
       return <LobbySlide quizName={payload.quizName} teams={payload.teams} />
@@ -24,6 +33,8 @@ export function SlideView({ payload }: { payload: SlidePayload }) {
           number={payload.number}
           text={payload.text}
           media={payload.media}
+          clip={clip}
+          still={still}
         />
       )
     case 'answers':
@@ -52,6 +63,8 @@ export function SlideView({ payload }: { payload: SlidePayload }) {
           text={payload.text}
           media={payload.media}
           teams={payload.teams}
+          clip={clip}
+          still={still}
         />
       )
     case 'tiebreak-answer':

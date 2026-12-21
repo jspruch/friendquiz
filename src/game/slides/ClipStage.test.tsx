@@ -256,6 +256,23 @@ test('stops just before the end of the film when the clip has no end', async () 
   expect(lastState(onState).status).toBe('ended')
 })
 
+test('stops just before the end of the film when the clip ends after it', async () => {
+  vi.useFakeTimers()
+  const { player, onState } = await mount({ clip: { ...clip, end: 500 }, playing: true })
+  await settle(player)
+  player.time = 150
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300)
+  })
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+  player.time = 199.85
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(150)
+  })
+  expect(player.pauseVideo).toHaveBeenCalledOnce()
+  expect(lastState(onState)).toMatchObject({ status: 'ended', elapsed: 158, length: 158 })
+})
+
 test('plays the fragment again after an early stop', async () => {
   vi.useFakeTimers()
   const { player, onState, rerender } = await mount({ playing: true })
