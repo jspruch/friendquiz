@@ -1,0 +1,93 @@
+import type { Category } from '@/editor/editor-data'
+import type { Question } from '@/editor/types'
+import { youTubeId } from '@/editor/youtube'
+import type { Clip, SlideMedia, SlidePayload, Team } from './slide-types'
+
+const CATEGORIES_PER_ROUND = 3
+
+export function clipOf(question: Question): Clip | null {
+  if (question.media_type !== 'youtube' || question.youtube_url === null) return null
+  const videoId = youTubeId(question.youtube_url)
+  if (videoId === null) return null
+  return {
+    videoId,
+    start: question.yt_start,
+    end: question.yt_end,
+    sound: question.yt_sound,
+    autoplay: question.yt_autoplay,
+    hideTitle: question.yt_hide_title,
+  }
+}
+
+function mediaOf(question: Question, mediaUrl: string | null): SlideMedia {
+  if (question.media_type === 'image') {
+    return mediaUrl === null ? null : { type: 'image', url: mediaUrl }
+  }
+  if (question.media_type === 'youtube') {
+    const clip = clipOf(question)
+    return clip === null ? null : { type: 'youtube', clip }
+  }
+  return null
+}
+
+function byPosition<T extends { position: number }>(items: T[]): T[] {
+  return [...items].sort((a, b) => a.position - b.position)
+}
+
+export function categoryPayload(quizName: string, category: Category): SlidePayload {
+  return { kind: 'category', quizName, position: category.position, name: category.name }
+}
+
+export function questionPayload(
+  category: Category,
+  question: Question,
+  mediaUrl: string | null,
+): SlidePayload {
+  return {
+    kind: 'question',
+    categoryPosition: category.position,
+    categoryName: category.name,
+    number: question.position,
+    text: question.text,
+    media: mediaOf(question, mediaUrl),
+  }
+}
+
+export function answersPayload(
+  quizName: string,
+  round: 1 | 2 | 3,
+  categories: Category[],
+  questions: Question[],
+): SlidePayload {
+  const first = (round - 1) * CATEGORIES_PER_ROUND + 1
+  const last = round * CATEGORIES_PER_ROUND
+  const inRound = byPosition(categories).filter((c) => c.position >= first && c.position <= last)
+  return {
+    kind: 'answers',
+    quizName,
+    round,
+    categories: inRound.map((category) => ({
+      position: category.position,
+      name: category.name,
+      items: byPosition(questions.filter((q) => q.category_id === category.id)).map((q) => ({
+        question: q.text,
+        answer: q.answer,
+      })),
+    })),
+  }
+}
+
+export function tieBreakQuestionPayload(
+  quizName: string,
+  question: Question,
+  mediaUrl: string | null,
+  teams: Team[],
+): SlidePayload {
+  return {
+    kind: 'tiebreak-question',
+    quizName,
+    text: question.text,
+    media: mediaOf(question, mediaUrl),
+    teams,
+  }
+}
