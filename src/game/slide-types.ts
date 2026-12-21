@@ -1,0 +1,41 @@
+export type Team = { id: string; name: string; color: number }
+export type Clip = {
+  videoId: string
+  start: number | null
+  end: number | null
+  sound: boolean
+  autoplay: boolean
+  hideTitle: boolean
+}
+export type SlideMedia = { type: 'image'; url: string } | { type: 'youtube'; clip: Clip } | null
+export type ScoreRow = {
+  team: Team
+  place: number
+  change: number | null
+  points: (number | null)[]
+  total: number
+}
+export type FinalRow = { team: Team; place: number; rounds: [number, number, number]; total: number }
+export type Guess = { team: Team; guess: number; difference: number; closest: boolean }
+
+export type SlidePayload =
+  | { kind: 'lobby'; quizName: string; teams: Team[] | null }
+  | { kind: 'category'; quizName: string; position: number; name: string }
+  | {
+      kind: 'question'
+      categoryPosition: number
+      categoryName: string
+      number: number
+      text: string
+      media: SlideMedia
+    }
+  | {
+      kind: 'answers'
+      quizName: string
+      round: 1 | 2 | 3
+      categories: { position: number; name: string; items: { question: string; answer: string }[] }[]
+    }
+  | { kind: 'scoreboard'; quizName: string; round: 1 | 2 | 3; rows: ScoreRow[]; page: number; pages: number }
+  | { kind: 'tiebreak-question'; quizName: string; text: string; media: SlideMedia; teams: Team[] }
+  | { kind: 'tiebreak-answer'; quizName: string; text: string; answer: number; guesses: Guess[] }
+  | { kind: 'final'; quizName: string; rows: FinalRow[]; page: number; pages: number }
