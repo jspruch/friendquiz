@@ -3,9 +3,19 @@ import { expect, test, vi } from 'vitest'
 import type { Clip, Team } from '../slide-types'
 import { TieBreakQuestionSlide } from './TieBreakQuestionSlide'
 
-vi.mock('./ClipStage', () => ({
-  ClipStage: ({ clip }: { clip: Clip }) => <div data-testid="clip">{clip.videoId}</div>,
-}))
+const mounts = vi.hoisted(() => ({ count: 0 }))
+
+vi.mock('./ClipStage', async () => {
+  const { useEffect } = await import('react')
+  return {
+    ClipStage: ({ clip }: { clip: Clip }) => {
+      useEffect(() => {
+        mounts.count += 1
+      }, [])
+      return <div data-testid="clip">{clip.videoId}</div>
+    },
+  }
+})
 
 function teams(count: number): Team[] {
   return Array.from({ length: count }, (_, index) => ({
@@ -86,4 +96,19 @@ test('plays a clip with the question', () => {
     },
   })
   expect(screen.getByTestId('clip').textContent).toBe('abc123')
+})
+
+test('starts a new clip for the next tie-breaker with the same film', () => {
+  const clip: Clip = { videoId: 'abc123', start: 10, end: 20, sound: true, autoplay: true, hideTitle: false }
+  mounts.count = 0
+  const view = show({ text: 'Pierwsze pytanie?', media: { type: 'youtube', clip } })
+  view.rerender(
+    <TieBreakQuestionSlide
+      quizName="Świąteczny Quiz 2026"
+      text="Drugie pytanie?"
+      media={{ type: 'youtube', clip: { ...clip, start: 50, end: 60 } }}
+      teams={teams(2)}
+    />,
+  )
+  expect(mounts.count).toBe(2)
 })

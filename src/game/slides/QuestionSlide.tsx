@@ -130,7 +130,10 @@ export function QuestionSlide({
           {media.type === 'image' ? (
             <ImageFrame key={media.url} url={media.url} />
           ) : (
-            <VideoFrame key={media.clip.videoId} clip={media.clip} />
+            <VideoFrame
+              key={`${categoryPosition}-${number}-${media.clip.videoId}-${media.clip.start}-${media.clip.end}`}
+              clip={media.clip}
+            />
           )}
         </div>
       ) : (

@@ -1,53 +1,10 @@
 import { act, cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Clip } from '@/game/slide-types'
+import { FakePlayer } from '@/youtube/fake-player'
 import { ClipStage, type ClipState } from './ClipStage'
 
-type Events = {
-  onReady: () => void
-  onStateChange: (event: { data: number }) => void
-  onError: (event: { data: number }) => void
-}
-
-class FakePlayer {
-  static instances: FakePlayer[] = []
-  events: Events
-  options: { videoId: string; playerVars: Record<string, number> }
-  time = 0
-  duration = 200
-  state = -1
-  destroy = vi.fn()
-  cueVideoById = vi.fn()
-  loadVideoById = vi.fn()
-  playVideo = vi.fn()
-  pauseVideo = vi.fn()
-  seekTo = vi.fn()
-  setVolume = vi.fn()
-  mute = vi.fn()
-  unMute = vi.fn()
-  frame = document.createElement('iframe')
-  getVideoData = () => ({ title: 'Tytuł filmu' })
-  getDuration = () => this.duration
-  getCurrentTime = () => this.time
-  getPlayerState = () => this.state
-  getIframe = () => this.frame
-
-  constructor(
-    _element: HTMLElement,
-    options: { videoId: string; playerVars: Record<string, number>; events: Events },
-  ) {
-    this.options = options
-    this.events = options.events
-    FakePlayer.instances.push(this)
-  }
-
-  emit(state: number) {
-    this.state = state
-    this.events.onStateChange({ data: state })
-  }
-}
-
-type Win = typeof globalThis & { YT?: unknown; onYouTubeIframeAPIReady?: () => void }
+const fragment = { videoId: 'dQw4w9WgXcQ', startSeconds: 42, endSeconds: 65 }
 
 const clip: Clip = {
   videoId: 'dQw4w9WgXcQ',
@@ -76,29 +33,29 @@ async function mount(overrides: Partial<Parameters<typeof ClipStage>[0]> = {}) {
   return { player, onState, rerender, view }
 }
 
+async function settle(player: FakePlayer) {
+  await act(async () => player.settle())
+}
+
 function lastState(onState: ReturnType<typeof vi.fn>): ClipState {
   return onState.mock.calls.at(-1)![0]
 }
 
 beforeEach(() => {
   vi.resetModules()
-  FakePlayer.instances = []
-  ;(window as Win).YT = { Player: FakePlayer }
+  FakePlayer.install()
 })
 
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
-  delete (window as Win).YT
+  FakePlayer.uninstall()
 })
 
 test('cues only the fragment of the film when the player is ready', async () => {
   const { player } = await mount()
-  expect(player.cueVideoById).toHaveBeenCalledWith({
-    videoId: 'dQw4w9WgXcQ',
-    startSeconds: 42,
-    endSeconds: 65,
-  })
+  expect(player.cueVideoById).toHaveBeenCalledWith(fragment)
+  expect(player.loadVideoById).not.toHaveBeenCalled()
 })
 
 test('cues from the start without an end when the clip has none', async () => {
@@ -111,24 +68,45 @@ test('hides the player controls', async () => {
   expect(player.options.playerVars).toMatchObject({ controls: 0, rel: 0, fs: 0, disablekb: 1 })
 })
 
-test('plays when asked to and pauses when asked to stop', async () => {
-  const { player, rerender } = await mount()
-  expect(player.playVideo).not.toHaveBeenCalled()
+test('starts the fragment when asked to play and pauses when asked to stop', async () => {
+  const { player, onState, rerender } = await mount()
+  await settle(player)
+  expect(lastState(onState).status).toBe('ready')
   rerender({ playing: true })
-  expect(player.playVideo).toHaveBeenCalledOnce()
-  await act(async () => player.emit(1))
+  expect(player.loadVideoById).toHaveBeenCalledWith(fragment)
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
   rerender({ playing: false })
   expect(player.pauseVideo).toHaveBeenCalledOnce()
+  await settle(player)
+  expect(lastState(onState).status).toBe('paused')
 })
 
-test('plays as soon as the player is ready when playing is already on', async () => {
-  const { player } = await mount({ playing: true })
+test('starts the fragment as soon as the player is ready when playing is already on', async () => {
+  const { player, onState } = await mount({ playing: true })
+  expect(player.loadVideoById).toHaveBeenCalledWith(fragment)
+  expect(player.cueVideoById).not.toHaveBeenCalled()
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
+})
+
+test('resumes a paused clip without loading it again', async () => {
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
+  rerender({ playing: false })
+  await settle(player)
+  player.loadVideoById.mockClear()
+  rerender({ playing: true })
+  expect(player.loadVideoById).not.toHaveBeenCalled()
   expect(player.playVideo).toHaveBeenCalledOnce()
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
 })
 
 test('reports the end of the fragment', async () => {
   const { player, onState } = await mount({ playing: true })
-  await act(async () => player.emit(1))
+  await settle(player)
   expect(lastState(onState).status).toBe('playing')
   await act(async () => player.emit(0))
   expect(lastState(onState).status).toBe('ended')
@@ -136,7 +114,7 @@ test('reports the end of the fragment', async () => {
 
 test('reports a pause', async () => {
   const { player, onState } = await mount({ playing: true })
-  await act(async () => player.emit(1))
+  await settle(player)
   await act(async () => player.emit(2))
   expect(lastState(onState).status).toBe('paused')
 })
@@ -160,18 +138,15 @@ test('passes the volume to the player and follows changes', async () => {
   expect(player.setVolume).toHaveBeenLastCalledWith(80)
 })
 
-test('cues the fragment again and plays when a restart is requested while playing', async () => {
-  const { player, rerender } = await mount({ playing: true })
-  await act(async () => player.emit(1))
-  player.cueVideoById.mockClear()
-  player.playVideo.mockClear()
+test('starts the fragment again and keeps playing when a restart is requested while playing', async () => {
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
+  player.loadVideoById.mockClear()
   rerender({ restarts: 1 })
-  expect(player.cueVideoById).toHaveBeenCalledWith({
-    videoId: 'dQw4w9WgXcQ',
-    startSeconds: 42,
-    endSeconds: 65,
-  })
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  expect(player.loadVideoById).toHaveBeenCalledWith(fragment)
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
+  expect(player.getCurrentTime()).toBe(42)
 })
 
 test('cues the fragment again without playing when a restart is requested while stopped', async () => {
@@ -179,30 +154,50 @@ test('cues the fragment again without playing when a restart is requested while 
   player.cueVideoById.mockClear()
   rerender({ restarts: 1 })
   expect(player.cueVideoById).toHaveBeenCalledOnce()
+  expect(player.loadVideoById).not.toHaveBeenCalled()
   expect(player.playVideo).not.toHaveBeenCalled()
 })
 
 test('plays the fragment again from its start after it ended', async () => {
-  const { player, rerender } = await mount({ playing: true })
-  await act(async () => player.emit(1))
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
   await act(async () => player.emit(0))
   rerender({ playing: false })
-  player.cueVideoById.mockClear()
-  player.playVideo.mockClear()
+  player.loadVideoById.mockClear()
   rerender({ playing: true })
-  expect(player.cueVideoById).toHaveBeenCalledWith({
-    videoId: 'dQw4w9WgXcQ',
-    startSeconds: 42,
-    endSeconds: 65,
-  })
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  expect(player.loadVideoById).toHaveBeenCalledWith(fragment)
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+})
+
+test('does not report the old end again while the fragment starts over', async () => {
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
+  await act(async () => player.emit(0))
+  rerender({ playing: false })
+  rerender({ playing: true })
+  expect(lastState(onState).status).toBe('ready')
+})
+
+test('ignores an end that is reported again when the film is cued after it ended', async () => {
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
+  await act(async () => player.emit(0))
+  rerender({ playing: false })
+  rerender({ playing: false, restarts: 1 })
+  onState.mockClear()
+  await settle(player)
+  const statuses = onState.mock.calls.map(([state]) => state.status)
+  expect(statuses).not.toContain('ended')
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
 })
 
 test('shows the time in the fragment against the length of the fragment', async () => {
   vi.useFakeTimers()
   const { player, onState } = await mount({ playing: true })
+  await settle(player)
   player.time = 49
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(500)
   })
@@ -214,8 +209,8 @@ test('shows the time in the fragment against the length of the fragment', async 
 test('stops the clip itself just before the end of the fragment and shows the cover', async () => {
   vi.useFakeTimers()
   const { player, onState } = await mount({ playing: true })
+  await settle(player)
   player.time = 60
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300)
   })
@@ -227,18 +222,19 @@ test('stops the clip itself just before the end of the fragment and shows the co
   })
   expect(player.pauseVideo).toHaveBeenCalledOnce()
   expect(lastState(onState)).toMatchObject({ status: 'ended', elapsed: 23, length: 23 })
-  expect(screen.getByRole('img', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
 })
 
 test('keeps the ended status when the player reports the pause it was told to make', async () => {
   vi.useFakeTimers()
   const { player, onState } = await mount({ playing: true })
+  await settle(player)
   player.time = 64.9
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(150)
   })
-  await act(async () => player.emit(2))
+  await settle(player)
+  expect(player.getPlayerState()).toBe(2)
   expect(lastState(onState).status).toBe('ended')
 })
 
@@ -246,8 +242,8 @@ test('stops just before the end of the film when the clip has no end', async () 
   vi.useFakeTimers()
   const { player, onState } = await mount({ clip: { ...clip, start: 20, end: null }, playing: true })
   player.duration = 100
+  await settle(player)
   player.time = 50
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(300)
   })
@@ -262,18 +258,20 @@ test('stops just before the end of the film when the clip has no end', async () 
 
 test('plays the fragment again after an early stop', async () => {
   vi.useFakeTimers()
-  const { player, rerender } = await mount({ playing: true })
+  const { player, onState, rerender } = await mount({ playing: true })
+  await settle(player)
   player.time = 64.9
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(150)
   })
+  await settle(player)
   rerender({ playing: false })
-  player.cueVideoById.mockClear()
-  player.playVideo.mockClear()
+  player.loadVideoById.mockClear()
   rerender({ playing: true })
-  expect(player.cueVideoById).toHaveBeenCalledOnce()
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  expect(player.loadVideoById).toHaveBeenCalledOnce()
+  expect(player.playVideo).not.toHaveBeenCalled()
+  await settle(player)
+  expect(lastState(onState).status).toBe('playing')
 })
 
 test('keeps the picture inside a 960 by 540 frame with the bar in it', async () => {
@@ -287,8 +285,8 @@ test('takes the length from the film when the clip has no end', async () => {
   vi.useFakeTimers()
   const { player, onState } = await mount({ clip: { ...clip, start: 20, end: null }, playing: true })
   player.duration = 100
+  await settle(player)
   player.time = 30
-  await act(async () => player.emit(1))
   await act(async () => {
     await vi.advanceTimersByTimeAsync(500)
   })
@@ -309,22 +307,30 @@ test('reports no length while the film length is unknown', async () => {
 
 test('shows the cover with the play button before the first play', async () => {
   await mount()
-  expect(screen.getByRole('img', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
+})
+
+test('puts the play button of the cover on the keyboard', async () => {
+  await mount()
+  const button = screen.getByRole('button', { name: 'Odtwórz film' })
+  expect(button.tagName).toBe('BUTTON')
+  button.focus()
+  expect(document.activeElement).toBe(button)
 })
 
 test('hides the cover while the clip plays or is paused', async () => {
   const { player } = await mount({ playing: true })
-  await act(async () => player.emit(1))
-  expect(screen.queryByRole('img', { name: 'Odtwórz film' })).toBeNull()
+  await settle(player)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
   await act(async () => player.emit(2))
-  expect(screen.queryByRole('img', { name: 'Odtwórz film' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
 test('shows the cover again after the end', async () => {
   const { player } = await mount({ playing: true })
-  await act(async () => player.emit(1))
+  await settle(player)
   await act(async () => player.emit(0))
-  expect(screen.getByRole('img', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
 })
 
 test('says the clip cannot be played when the video may not be embedded', async () => {
@@ -332,7 +338,7 @@ test('says the clip cannot be played when the video may not be embedded', async 
   await act(async () => player.events.onError({ data: 150 }))
   expect(screen.getByText('Nie udało się odtworzyć filmu.')).toBeTruthy()
   expect(lastState(onState).status).toBe('blocked')
-  expect(screen.queryByRole('img', { name: 'Odtwórz film' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
 test('says the clip cannot be played when the player reports another error', async () => {
@@ -343,16 +349,52 @@ test('says the clip cannot be played when the player reports another error', asy
 })
 
 test('says the clip cannot be played when the player script does not load', async () => {
-  delete (window as Win).YT
+  delete (window as typeof globalThis & { YT?: unknown }).YT
   vi.useFakeTimers()
   const onState = vi.fn()
   render(<ClipStage {...props({ onState })} />)
-  const script = document.querySelector<HTMLScriptElement>('script[src="https://www.youtube.com/iframe_api"]')!
+  const script = document.querySelector<HTMLScriptElement>(
+    'script[src="https://www.youtube.com/iframe_api"]',
+  )!
   await act(async () => {
     script.onerror?.(new Event('error'))
   })
   expect(screen.getByText('Nie udało się odtworzyć filmu.')).toBeTruthy()
   expect(lastState(onState).status).toBe('failed')
+})
+
+test('says the clip cannot be played when the player is not ready after 15 seconds', async () => {
+  vi.useFakeTimers()
+  const onState = vi.fn()
+  render(<ClipStage {...props({ onState })} />)
+  await act(async () => {})
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(14900)
+  })
+  expect(screen.queryByText('Nie udało się odtworzyć filmu.')).toBeNull()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200)
+  })
+  expect(screen.getByText('Nie udało się odtworzyć filmu.')).toBeTruthy()
+  expect(lastState(onState).status).toBe('failed')
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
+})
+
+test('does not give up on a player that got ready in time', async () => {
+  vi.useFakeTimers()
+  const { onState } = await mount()
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20000)
+  })
+  expect(screen.queryByText('Nie udało się odtworzyć filmu.')).toBeNull()
+  expect(lastState(onState).status).toBe('ready')
+})
+
+test('names the iframe Film instead of the title of the film', async () => {
+  const { player } = await mount()
+  expect(player.getIframe().title).toBe('Film')
+  await settle(player)
+  expect(player.getIframe().title).toBe('Film')
 })
 
 test('makes the player taller than the picture when the title is hidden', async () => {

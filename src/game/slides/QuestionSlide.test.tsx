@@ -1,42 +1,10 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { FakePlayer } from '@/youtube/fake-player'
 import type { Clip } from '../slide-types'
 import { QuestionSlide } from './QuestionSlide'
 
-type PlayerEvents = {
-  onReady: () => void
-  onStateChange: (event: { data: number }) => void
-  onError: (event: { data: number }) => void
-}
-
-class FakePlayer {
-  static instances: FakePlayer[] = []
-  events: PlayerEvents
-  state = -1
-  destroy = vi.fn()
-  cueVideoById = vi.fn()
-  playVideo = vi.fn()
-  pauseVideo = vi.fn()
-  setVolume = vi.fn()
-  mute = vi.fn()
-  unMute = vi.fn()
-  getDuration = () => 200
-  getCurrentTime = () => 0
-  getPlayerState = () => this.state
-  getIframe = () => document.createElement('iframe')
-
-  constructor(_element: HTMLElement, options: { events: PlayerEvents }) {
-    this.events = options.events
-    FakePlayer.instances.push(this)
-  }
-
-  emit(state: number) {
-    this.state = state
-    this.events.onStateChange({ data: state })
-  }
-}
-
-type Win = typeof globalThis & { YT?: unknown }
+const fragment = { videoId: 'dQw4w9WgXcQ', startSeconds: 42, endSeconds: 65 }
 
 const clip: Clip = {
   videoId: 'dQw4w9WgXcQ',
@@ -63,14 +31,17 @@ async function mountVideo(overrides: Partial<Clip> = {}, text?: string) {
   return player
 }
 
+async function settle(player: FakePlayer) {
+  await act(async () => player.settle())
+}
+
 beforeEach(() => {
-  FakePlayer.instances = []
-  ;(window as Win).YT = { Player: FakePlayer }
+  FakePlayer.install()
 })
 
 afterEach(() => {
   cleanup()
-  delete (window as Win).YT
+  FakePlayer.uninstall()
 })
 
 function textQuestion(overrides: Partial<Parameters<typeof QuestionSlide>[0]> = {}) {
@@ -213,40 +184,97 @@ test('puts the number in front of the question on the video layout', async () =>
 
 test('shows the cover with the play button and does not play by itself', async () => {
   const player = await mountVideo()
-  expect(screen.getByRole('img', { name: 'Odtwórz film' })).toBeTruthy()
-  expect(player.playVideo).not.toHaveBeenCalled()
+  await settle(player)
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(player.getPlayerState()).toBe(5)
 })
 
 test('plays the clip when the cover is clicked', async () => {
   const player = await mountVideo()
+  await settle(player)
   await act(async () => {
-    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
   })
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  await settle(player)
+  expect(player.getPlayerState()).toBe(1)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
 test('plays by itself when the clip is set to autoplay', async () => {
   const player = await mountVideo({ autoplay: true })
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  await settle(player)
+  expect(player.getPlayerState()).toBe(1)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
-test('plays again when the cover is clicked after autoplay was blocked', async () => {
+test('plays when the cover is clicked after autoplay was blocked', async () => {
   const player = await mountVideo({ autoplay: true })
+  await act(async () => player.emit(5))
   await act(async () => {
-    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
   })
-  expect(player.playVideo).toHaveBeenCalledTimes(2)
+  await settle(player)
+  expect(player.getPlayerState()).toBe(1)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
-test('plays again when the cover is clicked after the clip ended', async () => {
+test('plays again on the first click after the clip ended', async () => {
   const player = await mountVideo({ autoplay: true })
-  await act(async () => player.emit(1))
+  await settle(player)
   await act(async () => player.emit(0))
-  player.playVideo.mockClear()
+  player.pauseVideo.mockClear()
   await act(async () => {
-    fireEvent.click(screen.getByRole('img', { name: 'Odtwórz film' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
   })
-  expect(player.playVideo).toHaveBeenCalledOnce()
+  await settle(player)
+  expect(player.loadVideoById).toHaveBeenLastCalledWith(fragment)
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+  expect(player.getPlayerState()).toBe(1)
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
+})
+
+test('plays again on the first click after the clip ended on its own', async () => {
+  const player = await mountVideo()
+  await settle(player)
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
+  })
+  await settle(player)
+  await act(async () => player.emit(0))
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Odtwórz film' }))
+  })
+  await settle(player)
+  expect(player.getPlayerState()).toBe(1)
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+})
+
+test('gives the next question with the same film its own player', async () => {
+  const first = textQuestion({
+    number: 1,
+    media: { type: 'youtube', clip: { ...clip, start: 20, end: 23 } },
+  })
+  const second = textQuestion({
+    number: 2,
+    media: { type: 'youtube', clip: { ...clip, start: 60, end: 66, autoplay: true } },
+  })
+  const { rerender } = render(first)
+  await act(async () => {})
+  const firstPlayer = FakePlayer.instances.at(-1)!
+  await act(async () => firstPlayer.events.onReady())
+  rerender(second)
+  await act(async () => {})
+  expect(FakePlayer.instances).toHaveLength(2)
+  expect(firstPlayer.destroy).toHaveBeenCalledOnce()
+  const secondPlayer = FakePlayer.instances.at(-1)!
+  await act(async () => secondPlayer.events.onReady())
+  await settle(secondPlayer)
+  expect(secondPlayer.loadVideoById).toHaveBeenCalledWith({
+    videoId: 'dQw4w9WgXcQ',
+    startSeconds: 60,
+    endSeconds: 66,
+  })
+  expect(secondPlayer.getPlayerState()).toBe(1)
 })
 
 test('says the clip cannot be played and keeps the question readable', async () => {

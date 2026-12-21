@@ -80,6 +80,14 @@ test('builds fragment options without an end when there is none', async () => {
   expect(fragmentOptions('abc', 42, 65)).toEqual({ videoId: 'abc', startSeconds: 42, endSeconds: 65 })
 })
 
+test('loads the fragment so that it plays', async () => {
+  const { loadFragment } = await load()
+  const player = { loadVideoById: vi.fn(), cueVideoById: vi.fn() }
+  loadFragment(player as never, 'abc', 7, null)
+  expect(player.loadVideoById).toHaveBeenCalledWith({ videoId: 'abc', startSeconds: 7 })
+  expect(player.cueVideoById).not.toHaveBeenCalled()
+})
+
 test('cues the fragment and switches the sound', async () => {
   const { cueFragment, applySound } = await load()
   const player = { cueVideoById: vi.fn(), mute: vi.fn(), unMute: vi.fn() }

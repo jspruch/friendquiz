@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatTime } from '@/editor/youtube'
 import {
   EMBED_BLOCKED_ERRORS,
@@ -6,6 +6,7 @@ import {
   applySound,
   cueFragment,
   loadApi,
+  loadFragment,
   type Player,
 } from '@/youtube/player'
 import type { Clip } from '../slide-types'
@@ -28,7 +29,14 @@ const POLL_MS = 100
 const EARLY_STOP = 0.2
 const STAGE_HEIGHT = 488
 const HIDDEN_MARGIN = 120 / 540
+const READY_TIMEOUT_MS = 15000
 const FAILED = 'Nie udało się odtworzyć filmu.'
+const FRAME_TITLE = 'Film'
+
+function nameFrame(container: HTMLElement) {
+  const frame = container.querySelector('iframe')
+  if (frame && frame.title !== FRAME_TITLE) frame.title = FRAME_TITLE
+}
 
 function PlayIcon({ size, color }: { size: number; color: string }) {
   return (
@@ -71,9 +79,14 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   const hostRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
   const endedRef = useRef(false)
-  const previousRestarts = useRef(restarts)
+  const handledPlaying = useRef(false)
+  const statusRef = useRef<ClipState['status']>('loading')
   const [ready, setReady] = useState(false)
   const [status, setStatus] = useState<ClipState['status']>('loading')
+  const update = useCallback((next: ClipState['status']) => {
+    statusRef.current = next
+    setStatus(next)
+  }, [])
   const [elapsed, setElapsed] = useState(0)
   const [duration, setDuration] = useState<number | null>(null)
   const latest = useRef({ clip, playing, volume, onState })
@@ -114,9 +127,20 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
     container.appendChild(host)
     endedRef.current = false
     setReady(false)
-    setStatus('loading')
+    update('loading')
     setElapsed(0)
     setDuration(null)
+
+    const observer = new MutationObserver(() => nameFrame(container))
+    observer.observe(container, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['title'],
+    })
+    const timer = setTimeout(() => {
+      if (!cancelled && !playerRef.current) update('failed')
+    }, READY_TIMEOUT_MS)
 
     loadApi().then(
       (api) => {
@@ -138,8 +162,10 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
             onReady: () => {
               if (cancelled || !player) return
               playerRef.current = player
+              clearTimeout(timer)
+              nameFrame(container)
               setReady(true)
-              setStatus('ready')
+              update('ready')
               measure.current()
             },
             onStateChange: (event) => {
@@ -147,30 +173,33 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
               measure.current()
               if (event.data === PlayerState.playing) {
                 endedRef.current = false
-                setStatus('playing')
+                update('playing')
               } else if (event.data === PlayerState.paused) {
-                if (!endedRef.current) setStatus('paused')
+                if (!endedRef.current) update('paused')
               } else if (event.data === PlayerState.ended) {
+                if (statusRef.current !== 'playing' && statusRef.current !== 'paused') return
                 endedRef.current = true
-                setStatus('ended')
+                update('ended')
               } else if (event.data === PlayerState.cued) {
-                setStatus('ready')
+                update('ready')
               }
             },
             onError: (event) => {
               if (cancelled) return
-              setStatus(EMBED_BLOCKED_ERRORS.includes(event.data) ? 'blocked' : 'failed')
+              update(EMBED_BLOCKED_ERRORS.includes(event.data) ? 'blocked' : 'failed')
             },
           },
         })
       },
       () => {
-        if (!cancelled) setStatus('failed')
+        if (!cancelled) update('failed')
       },
     )
 
     return () => {
       cancelled = true
+      clearTimeout(timer)
+      observer.disconnect()
       playerRef.current = null
       try {
         player?.destroy()
@@ -179,14 +208,26 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
       }
       container.replaceChildren()
     }
-  }, [clip.videoId])
+  }, [clip.videoId, update])
+
+  const issue = useCallback(
+    (play: boolean) => {
+      const player = playerRef.current
+      if (!player) return
+      const current = latest.current.clip
+      endedRef.current = false
+      update('ready')
+      if (play) loadFragment(player, current.videoId, current.start, current.end)
+      else cueFragment(player, current.videoId, current.start, current.end)
+    },
+    [update],
+  )
 
   useEffect(() => {
-    const player = playerRef.current
-    if (!ready || !player) return
-    cueFragment(player, clip.videoId, clip.start, clip.end)
-    endedRef.current = false
-  }, [ready, clip.videoId, clip.start, clip.end])
+    if (!ready || !playerRef.current) return
+    handledPlaying.current = latest.current.playing
+    issue(latest.current.playing)
+  }, [ready, clip.videoId, clip.start, clip.end, restarts, issue])
 
   useEffect(() => {
     const player = playerRef.current
@@ -203,29 +244,16 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   useEffect(() => {
     const player = playerRef.current
     if (!ready || !player) return
+    if (handledPlaying.current === playing) return
+    handledPlaying.current = playing
     if (playing) {
-      if (endedRef.current) {
-        const current = latest.current.clip
-        cueFragment(player, current.videoId, current.start, current.end)
-        endedRef.current = false
-      }
-      player.playVideo()
+      if (!endedRef.current && player.getPlayerState() === PlayerState.paused) player.playVideo()
+      else issue(true)
     } else {
       const state = player.getPlayerState()
       if (state === PlayerState.playing || state === PlayerState.buffering) player.pauseVideo()
     }
-  }, [ready, playing])
-
-  useEffect(() => {
-    if (previousRestarts.current === restarts) return
-    previousRestarts.current = restarts
-    const player = playerRef.current
-    if (!ready || !player) return
-    const current = latest.current.clip
-    cueFragment(player, current.videoId, current.start, current.end)
-    endedRef.current = false
-    if (latest.current.playing) player.playVideo()
-  }, [ready, restarts])
+  }, [ready, playing, issue])
 
   useEffect(() => {
     if (status !== 'playing') return
@@ -240,13 +268,13 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
         endedRef.current = true
         player.pauseVideo()
         setElapsed(Math.max(0, stopAt - from))
-        setStatus('ended')
+        update('ended')
         return
       }
       measure.current()
     }, POLL_MS)
     return () => clearInterval(timer)
-  }, [status])
+  }, [status, update])
 
   useEffect(() => {
     latest.current.onState({ status, elapsed, length })
@@ -280,16 +308,16 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
         />
       </div>
       {covered && !failed && (
-        <div
-          role="img"
+        <button
+          type="button"
           aria-label="Odtwórz film"
-          className="absolute top-0 left-0 w-full bg-[#0F0D2E]"
+          className="absolute top-0 left-0 w-full cursor-[inherit] bg-[#0F0D2E]"
           style={{ height: `${STAGE_HEIGHT}px` }}
         >
           <div className="absolute top-[45%] left-1/2 flex h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#FBBF24]">
             <PlayIcon size={36} color="#1E1B4B" />
           </div>
-        </div>
+        </button>
       )}
       {failed && (
         <div

@@ -86,7 +86,12 @@ export function TieBreakQuestionSlide({
           className="min-h-0 w-full font-extrabold leading-[1.15]"
         />
         {media?.type === 'image' && <ImageFrame key={media.url} url={media.url} />}
-        {media?.type === 'youtube' && <VideoFrame key={media.clip.videoId} clip={media.clip} />}
+        {media?.type === 'youtube' && (
+          <VideoFrame
+            key={`${text}-${media.clip.videoId}-${media.clip.start}-${media.clip.end}`}
+            clip={media.clip}
+          />
+        )}
         <p className="flex-none text-[24px] font-medium text-[#422006]">
           Wpiszcie odpowiedź na odwrocie karty.
         </p>

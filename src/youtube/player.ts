@@ -83,6 +83,15 @@ export function cueFragment(
   player.cueVideoById(fragmentOptions(videoId, start, end))
 }
 
+export function loadFragment(
+  player: Player,
+  videoId: string,
+  start: number | null,
+  end: number | null,
+) {
+  player.loadVideoById(fragmentOptions(videoId, start, end))
+}
+
 export function fragmentOptions(
   videoId: string,
   start: number | null,
