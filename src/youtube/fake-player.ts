@@ -50,11 +50,30 @@ export class FakePlayer {
   static install() {
     FakePlayer.instances = []
     ;(window as Win).YT = { Player: FakePlayer }
+    return FakePlayer.film({ width: 200, height: 113 })
   }
 
   static uninstall() {
     delete (window as Win).YT
     FakePlayer.instances = []
+    vi.unstubAllGlobals()
+  }
+
+  static film(answer: { width: number; height: number; title?: string } | 'error' | 'never') {
+    const fetchMock = vi.fn((_url: string, init?: { signal?: AbortSignal }) => {
+      if (answer === 'error') return Promise.reject(new TypeError('Failed to fetch'))
+      if (answer === 'never') {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        })
+      }
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve({ title: VIDEO_TITLE, ...answer }),
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
   }
 
   private begin(kind: 'cue' | 'load', options: FragmentOptions) {

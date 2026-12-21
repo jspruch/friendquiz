@@ -353,6 +353,7 @@ test('says the clip cannot be played when the player script does not load', asyn
   vi.useFakeTimers()
   const onState = vi.fn()
   render(<ClipStage {...props({ onState })} />)
+  await act(async () => {})
   const script = document.querySelector<HTMLScriptElement>(
     'script[src="https://www.youtube.com/iframe_api"]',
   )!
@@ -395,6 +396,86 @@ test('names the iframe Film instead of the title of the film', async () => {
   expect(player.getIframe().title).toBe('Film')
   await settle(player)
   expect(player.getIframe().title).toBe('Film')
+})
+
+function stageBox() {
+  const stage = screen.getByTestId('clip-stage')
+  return { width: parseFloat(stage.style.width), height: parseFloat(stage.style.height), top: parseFloat(stage.style.top) }
+}
+
+test('creates the player only after the proportions of the film were read', async () => {
+  vi.useFakeTimers()
+  FakePlayer.film('never')
+  render(<ClipStage {...props()} />)
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1900)
+  })
+  expect(FakePlayer.instances).toHaveLength(0)
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200)
+  })
+  expect(FakePlayer.instances).toHaveLength(1)
+  expect(stageBox().width).toBeCloseTo((488 * 16) / 9, 1)
+})
+
+test('keeps the 16:9 stage for a 16:9 film', async () => {
+  await mount()
+  expect(stageBox()).toEqual({ width: expect.closeTo((488 * 16) / 9, 1), height: 488, top: 0 })
+})
+
+test('keeps the 16:9 stage when the proportions cannot be read', async () => {
+  FakePlayer.film('error')
+  await mount()
+  expect(stageBox()).toEqual({ width: expect.closeTo((488 * 16) / 9, 1), height: 488, top: 0 })
+})
+
+test('fits the whole picture of a 4:3 film in the stage', async () => {
+  FakePlayer.film({ width: 200, height: 150 })
+  await mount()
+  expect(stageBox()).toEqual({ width: expect.closeTo((488 * 4) / 3, 1), height: 488, top: 0 })
+  const player = screen.getByTestId('clip-player')
+  expect(parseFloat(player.style.height)).toBeGreaterThan(100)
+  expect(parseFloat(player.style.top)).toBeLessThan(0)
+})
+
+test('fits the whole picture of a vertical film in the stage', async () => {
+  FakePlayer.film({ width: 113, height: 200 })
+  await mount()
+  expect(stageBox()).toEqual({ width: expect.closeTo((488 * 9) / 16, 1), height: 488, top: 0 })
+})
+
+test('centres a very wide film in the frame without leaving it', async () => {
+  FakePlayer.film({ width: 240, height: 100 })
+  await mount()
+  const box = stageBox()
+  expect(box.width).toBe(960)
+  expect(box.height).toBeCloseTo(400, 1)
+  expect(box.top).toBeCloseTo(44, 1)
+})
+
+test('treats a size that makes no sense as 16:9', async () => {
+  FakePlayer.film({ width: 0, height: 100 })
+  await mount()
+  expect(stageBox().width).toBeCloseTo((488 * 16) / 9, 1)
+})
+
+test('reads the proportions once for a film and again for another film', async () => {
+  const fetchMock = FakePlayer.film({ width: 200, height: 150 })
+  const { rerender } = await mount()
+  rerender({ restarts: 1, playing: false })
+  await act(async () => {})
+  expect(fetchMock).toHaveBeenCalledOnce()
+  FakePlayer.film({ width: 113, height: 200 })
+  rerender({ clip: { ...clip, videoId: 'aqz-KE-bpKQ' } })
+  await act(async () => {})
+  await act(async () => {})
+  expect(stageBox().width).toBeCloseTo((488 * 9) / 16, 1)
+})
+
+test('does not show the title of the film from the answer', async () => {
+  FakePlayer.film({ width: 200, height: 150, title: 'Tajny tytuł filmu' })
+  await mount()
+  expect(document.body.textContent).not.toContain('Tajny tytuł filmu')
 })
 
 test('makes the player taller than the picture when the title is hidden', async () => {

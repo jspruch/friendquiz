@@ -9,6 +9,7 @@ import {
   loadFragment,
   type Player,
 } from '@/youtube/player'
+import { fetchFilmRatio } from '@/youtube/oembed'
 import type { Clip } from '../slide-types'
 
 export type ClipState = {
@@ -28,6 +29,9 @@ type ClipStageProps = {
 const POLL_MS = 100
 const EARLY_STOP = 0.2
 const STAGE_HEIGHT = 488
+const FRAME_WIDTH = 960
+const DEFAULT_RATIO = 16 / 9
+const RATIO_TIMEOUT_MS = 2000
 const HIDDEN_MARGIN = 120 / 540
 const READY_TIMEOUT_MS = 15000
 const FAILED = 'Nie udało się odtworzyć filmu.'
@@ -89,7 +93,10 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   }, [])
   const [elapsed, setElapsed] = useState(0)
   const [duration, setDuration] = useState<number | null>(null)
+  const [shape, setShape] = useState<{ videoId: string; ratio: number } | null>(null)
   const latest = useRef({ clip, playing, volume, onState })
+  const shaped = shape?.videoId === clip.videoId
+  const ratio = shaped ? shape.ratio : DEFAULT_RATIO
 
   useEffect(() => {
     latest.current = { clip, playing, volume, onState }
@@ -119,8 +126,30 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   })
 
   useEffect(() => {
+    const videoId = clip.videoId
+    const controller = new AbortController()
+    let done = false
+    const finish = (value: number | null) => {
+      if (done) return
+      done = true
+      clearTimeout(timer)
+      setShape({ videoId, ratio: value ?? DEFAULT_RATIO })
+    }
+    const timer = setTimeout(() => {
+      controller.abort()
+      finish(null)
+    }, RATIO_TIMEOUT_MS)
+    void fetchFilmRatio(videoId, controller.signal).then(finish)
+    return () => {
+      done = true
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [clip.videoId])
+
+  useEffect(() => {
     const container = hostRef.current
-    if (!container) return
+    if (!container || !shaped) return
     let cancelled = false
     let player: Player | null = null
     const host = document.createElement('div')
@@ -208,7 +237,7 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
       }
       container.replaceChildren()
     }
-  }, [clip.videoId, update])
+  }, [clip.videoId, shaped, update])
 
   const issue = useCallback(
     (play: boolean) => {
@@ -286,6 +315,8 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
   const fraction = length !== null && length > 0 ? Math.min(1, shownElapsed / length) : 0
   const hidden = clip.hideTitle
   const muted = !clip.sound || volume === 0
+  const stageHeight = Math.min(STAGE_HEIGHT, FRAME_WIDTH / ratio)
+  const stageWidth = stageHeight * ratio
 
   return (
     <div
@@ -294,8 +325,12 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
     >
       <div
         data-testid="clip-stage"
-        className="absolute top-0 left-1/2 -translate-x-1/2 overflow-hidden"
-        style={{ height: `${STAGE_HEIGHT}px`, width: `${(STAGE_HEIGHT * 16) / 9}px` }}
+        className="absolute left-1/2 -translate-x-1/2 overflow-hidden"
+        style={{
+          top: `${(STAGE_HEIGHT - stageHeight) / 2}px`,
+          height: `${stageHeight}px`,
+          width: `${stageWidth}px`,
+        }}
       >
         <div
           data-testid="clip-player"

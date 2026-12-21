@@ -1,8 +1,17 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
+import { FakePlayer } from '@/youtube/fake-player'
 import { SlidesPreviewPage } from './SlidesPreviewPage'
 import { samples } from './samples'
+
+beforeEach(() => {
+  FakePlayer.install()
+})
+
+afterEach(() => {
+  FakePlayer.uninstall()
+})
 
 test('lists every sample', () => {
   render(<SlidesPreviewPage />)
