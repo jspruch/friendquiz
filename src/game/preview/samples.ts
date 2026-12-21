@@ -1,4 +1,5 @@
-import type { SlideMedia, SlidePayload, Team } from '../slide-types'
+import { finalPageCount, finalPageOf, pageCount, pageOf } from '../pages'
+import type { FinalRow, Guess, ScoreRow, SlideMedia, SlidePayload, Team } from '../slide-types'
 
 export type Sample = { label: string; payload: SlidePayload }
 
@@ -64,7 +65,297 @@ const longAnswerRows = answerRows.map(([q], index) => [
   index === 1 ? words(200) : index === 3 ? 'W'.repeat(60) : answerRows[index][1],
 ])
 
-export const samples: Sample[] = [
+const teamNames = [
+  'Quizowe Lisy',
+  'Mądre Głowy',
+  'Pod Złotym Kuflem',
+  'Sąsiedzi z czwórki',
+  'Ekipa Kuby',
+  'Nocne Marki',
+  'Szybkie Strzały',
+  'Dream Team',
+  'Zielone Żaby',
+  'Ostatni Mohikanie',
+  'Wszechwiedzący',
+  'Znawcy Kina',
+  'Kuchenni Rewolucjoniści',
+]
+
+function namedTeam(index: number, long = false): Team {
+  const base = teamNames[index % teamNames.length]
+  const name = long ? `${base} ${words(60)}`.slice(0, 60) : index < teamNames.length ? base : `${base} ${Math.floor(index / teamNames.length) + 1}`
+  return { id: `t${index}`, name, color: index }
+}
+
+function ranked(count: number, ties: number[] = [], long = false) {
+  const totals: number[] = []
+  let total = 40
+  for (let index = 0; index < count; index++) {
+    if (!ties.includes(index)) total -= 1 + (index % 3)
+    totals.push(Math.max(0, total))
+  }
+  return totals.map((points, index) => ({
+    team: namedTeam(index, long && index % 4 === 0),
+    total: points,
+    place: totals.findIndex((value) => value === points) + 1,
+    index,
+  }))
+}
+
+function scoreRows(count: number, round: 1 | 2 | 3, ties: number[] = [], long = false): ScoreRow[] {
+  return ranked(count, ties, long).map(({ team, total, place, index }) => ({
+    team,
+    place,
+    total,
+    change: round === 1 ? null : [1, -1, 0, 2, null][index % 5] ?? 0,
+    points: Array.from({ length: round * 3 }, (_, cell) => ((index + cell) % 6 === 5 ? null : (index + cell) % 6)),
+  }))
+}
+
+function finalRows(count: number, ties: number[] = [], long = false): FinalRow[] {
+  return ranked(count, ties, long).map(({ team, total, place }) => ({
+    team,
+    place,
+    total,
+    rounds: [Math.floor(total / 3), Math.floor(total / 3), total - 2 * Math.floor(total / 3)],
+  }))
+}
+
+function scoreboard(label: string, count: number, round: 1 | 2 | 3, page: number, ties: number[] = [], long = false): Sample {
+  const all = scoreRows(count, round, ties, long)
+  return {
+    label,
+    payload: {
+      kind: 'scoreboard',
+      quizName,
+      round,
+      rows: pageOf(all, page),
+      page,
+      pages: pageCount(count),
+    },
+  }
+}
+
+function finalResults(label: string, count: number, page: number, ties: number[] = [], long = false): Sample {
+  const all = finalRows(count, ties, long)
+  const podium = all.filter((row) => row.place <= 3).length
+  return {
+    label,
+    payload: {
+      kind: 'final',
+      quizName,
+      rows: finalPageOf(all, page),
+      page,
+      pages: finalPageCount(count, podium),
+    },
+  }
+}
+
+const guessRows = (answer: number, values: number[], closestDifference?: number): Guess[] => {
+  const guesses = values.map((value, index) => ({
+    team: namedTeam(index),
+    guess: value,
+    difference: Math.abs(value - answer),
+  }))
+  const best = closestDifference ?? Math.min(...guesses.map((entry) => entry.difference))
+  return guesses.map((entry) => ({ ...entry, closest: entry.difference === best }))
+}
+
+const clip = (videoId: string) => ({
+  type: 'youtube' as const,
+  clip: { videoId, start: 20, end: 40, sound: true, autoplay: false, hideTitle: true },
+})
+
+const tieTeams = (count: number, long = false) => Array.from({ length: count }, (_, index) => namedTeam(index, long))
+
+const designTeam = (index: number): Team => ({ id: `d${index}`, name: designNames[index], color: index })
+const designNames = [
+  'Quizowe Lisy',
+  'Mądre Głowy',
+  'Pod Złotym Kuflem',
+  'Sąsiedzi z czwórki',
+  'Ekipa Kuby',
+  'Nocne Marki',
+]
+const designPoints = [
+  [5, 4, 5, 4, 5, 4],
+  [5, 5, 5, 3, 4, 4],
+  [3, 4, 5, 4, 4, 5],
+  [4, 3, 4, 3, 5, 3],
+  [2, 4, 3, 4, 3, 4],
+  [3, 2, 3, 2, 3, 3],
+]
+const designChange = [1, -1, 0, 0, 0, 0]
+
+const designSamples: Sample[] = [
+  {
+    label: 'Tabela · runda 2 · jak w projekcie',
+    payload: {
+      kind: 'scoreboard',
+      quizName,
+      round: 2,
+      page: 1,
+      pages: 1,
+      rows: designPoints.map((points, index) => ({
+        team: designTeam(index),
+        place: index + 1,
+        change: designChange[index],
+        points,
+        total: points.reduce((sum, value) => sum + value, 0),
+      })),
+    },
+  },
+  {
+    label: 'Wyniki · jak w projekcie',
+    payload: {
+      kind: 'final',
+      quizName,
+      page: 1,
+      pages: 1,
+      rows: [
+        { team: designTeam(0), place: 1, rounds: [13, 14, 13], total: 40 },
+        { team: designTeam(1), place: 2, rounds: [13, 13, 13], total: 39 },
+        { team: designTeam(2), place: 3, rounds: [12, 13, 13], total: 38 },
+        { team: designTeam(3), place: 4, rounds: [11, 11, 11], total: 33 },
+        { team: designTeam(4), place: 5, rounds: [9, 11, 10], total: 30 },
+        { team: designTeam(5), place: 6, rounds: [8, 8, 8], total: 24 },
+      ],
+    },
+  },
+  {
+    label: 'Dogrywka · pytanie · jak w projekcie',
+    payload: {
+      kind: 'tiebreak-question',
+      quizName,
+      text: '[Treść pytania bonusowego – może też mieć obraz lub wideo, tak jak zwykłe pytania]',
+      media: null,
+      teams: [],
+    },
+  },
+]
+
+const extraSamples: Sample[] = [
+  ...designSamples,
+  {
+    label: 'Pytanie z filmem',
+    payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', clip('aqz-KE-bpKQ')),
+  },
+  {
+    label: 'Pytanie z filmem · zły identyfikator',
+    payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', clip('xxxxxxxxxxx')),
+  },
+  {
+    label: 'Pytanie z filmem · 500 znaków',
+    payload: question(2, words(500), clip('aqz-KE-bpKQ')),
+  },
+  scoreboard('Tabela · runda 1 · 1 drużyna', 1, 1, 1),
+  scoreboard('Tabela · runda 1 · 2 drużyny', 2, 1, 1),
+  scoreboard('Tabela · runda 1 · 3 drużyny', 3, 1, 1),
+  scoreboard('Tabela · runda 2 · 6 drużyn', 6, 2, 1),
+  scoreboard('Tabela · runda 2 · 7 drużyn, remisy na 1. miejscu', 7, 2, 1, [1, 2]),
+  scoreboard('Tabela · runda 3 · 7 drużyn, remis na 2. i 3. miejscu', 7, 3, 1, [2, 4]),
+  scoreboard('Tabela · runda 2 · 13 drużyn (strona 1)', 13, 2, 1, [1]),
+  scoreboard('Tabela · runda 2 · 13 drużyn (strona 2)', 13, 2, 2, [1]),
+  scoreboard('Tabela · runda 3 · 30 drużyn (strona 1)', 30, 3, 1, [1, 2, 3, 4]),
+  scoreboard('Tabela · runda 3 · 30 drużyn (strona 2)', 30, 3, 2, [1, 2, 3, 4]),
+  scoreboard('Tabela · runda 3 · 30 drużyn (strona 3)', 30, 3, 3, [1, 2, 3, 4]),
+  scoreboard('Tabela · runda 2 · długie nazwy', 12, 2, 1, [], true),
+  finalResults('Wyniki · 1 drużyna', 1, 1),
+  finalResults('Wyniki · 2 drużyny', 2, 1),
+  finalResults('Wyniki · 3 drużyny', 3, 1),
+  finalResults('Wyniki · 7 drużyn', 7, 1),
+  finalResults('Wyniki · 7 drużyn, remis na 1. miejscu', 7, 1, [1]),
+  finalResults('Wyniki · 7 drużyn, remis na 2. miejscu', 7, 1, [2]),
+  finalResults('Wyniki · 13 drużyn', 13, 1),
+  finalResults('Wyniki · 30 drużyn (strona 1)', 30, 1, [1, 2]),
+  finalResults('Wyniki · 30 drużyn (strona 2)', 30, 2, [1, 2]),
+  finalResults('Wyniki · 30 drużyn (strona 3)', 30, 3, [1, 2]),
+  finalResults('Wyniki · 5 drużyn remisuje na 1. miejscu', 9, 1, [1, 2, 3, 4]),
+  finalResults('Wyniki · długie nazwy', 8, 1, [], true),
+  {
+    label: 'Dogrywka · pytanie',
+    payload: {
+      kind: 'tiebreak-question',
+      quizName,
+      text: 'Ile metrów wysokości ma Mount Everest?',
+      media: null,
+      teams: tieTeams(3),
+    },
+  },
+  {
+    label: 'Dogrywka · pytanie 500 znaków, 30 drużyn',
+    payload: { kind: 'tiebreak-question', quizName, text: words(500), media: null, teams: tieTeams(30, true) },
+  },
+  {
+    label: 'Dogrywka · pytanie, jedno słowo 100 znaków',
+    payload: { kind: 'tiebreak-question', quizName, text: wide, media: null, teams: tieTeams(2) },
+  },
+  {
+    label: 'Dogrywka · pytanie z obrazem',
+    payload: {
+      kind: 'tiebreak-question',
+      quizName,
+      text: 'Ile osób stoi na tym zdjęciu?',
+      media: { type: 'image', url: imageUrl },
+      teams: tieTeams(4),
+    },
+  },
+  {
+    label: 'Dogrywka · pytanie z filmem',
+    payload: {
+      kind: 'tiebreak-question',
+      quizName,
+      text: 'Ile razy bohater skacze w tym fragmencie?',
+      media: clip('aqz-KE-bpKQ'),
+      teams: tieTeams(3),
+    },
+  },
+  {
+    label: 'Dogrywka · pytanie z filmem · zły identyfikator',
+    payload: {
+      kind: 'tiebreak-question',
+      quizName,
+      text: 'Ile razy bohater skacze w tym fragmencie?',
+      media: clip('xxxxxxxxxxx'),
+      teams: tieTeams(3),
+    },
+  },
+  {
+    label: 'Dogrywka · odpowiedź',
+    payload: {
+      kind: 'tiebreak-answer',
+      quizName,
+      text: 'Ile metrów wysokości ma Mount Everest?',
+      answer: 8849,
+      guesses: guessRows(8849, [8861, 8800, 9000]),
+    },
+  },
+  {
+    label: 'Dogrywka · odpowiedź · remis o najbliższą',
+    payload: {
+      kind: 'tiebreak-answer',
+      quizName,
+      text: 'Ile metrów wysokości ma Mount Everest?',
+      answer: 8849,
+      guesses: guessRows(8849, [8850, 8848, 9000, 8700]),
+    },
+  },
+  {
+    label: 'Dogrywka · odpowiedź · 30 drużyn, długie pytanie i liczba',
+    payload: {
+      kind: 'tiebreak-answer',
+      quizName,
+      text: words(500),
+      answer: 123456789012,
+      guesses: guessRows(
+        123456789012,
+        Array.from({ length: 30 }, (_, index) => 123456789012 - 1000 * (index + 1) * (index % 2 ? 1 : -1)),
+      ),
+    },
+  },
+]
+
+const baseSamples: Sample[] = [
   { label: 'Ekran startowy', payload: { kind: 'lobby', quizName, teams: null } },
   { label: 'Ekran startowy · 6 drużyn', payload: { kind: 'lobby', quizName, teams: teams(6) } },
   { label: 'Ekran startowy · 30 drużyn', payload: { kind: 'lobby', quizName, teams: teams(30) } },
@@ -136,3 +427,5 @@ export const samples: Sample[] = [
     },
   },
 ]
+
+export const samples: Sample[] = [...baseSamples, ...extraSamples]

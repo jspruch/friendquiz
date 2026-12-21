@@ -1,7 +1,8 @@
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { Team } from '../slide-types'
+import { fitSize } from './fit'
 import { FitText } from './FitText'
 import { categoryColor, teamColor } from './slide-utils'
-import { useFit } from './use-fit'
 
 const rounds = [
   { title: 'Runda 1', range: 'Kategorie 1–3', category: 1 },
@@ -9,17 +10,82 @@ const rounds = [
   { title: 'Runda 3', range: 'Kategorie 7–9', category: 7 },
 ]
 
+const MAX_TEAM_SIZE = 26
+const MIN_TEAM_SIZE = 16
+const MAX_COLUMNS = 8
+const ROW_GAP = 0.5
+const ROW_HEIGHT = 1.4
+
+function useTeamFit(count: number, teams: Team[]) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  const measure = useCallback(() => {
+    const list = ref.current
+    if (!list) return
+    const chips = Array.from(list.children) as HTMLElement[]
+    const more = chips[chips.length - 1]
+    const apply = (size: number, shown: number) => {
+      const rows = Math.max(
+        1,
+        Math.floor((list.clientHeight + size * ROW_GAP) / (size * (ROW_HEIGHT + ROW_GAP))),
+      )
+      const items = shown + (shown < count ? 1 : 0)
+      const columns = Math.min(MAX_COLUMNS, Math.max(1, Math.ceil(items / rows)))
+      list.style.fontSize = `${size}px`
+      list.style.gridTemplateColumns = `repeat(${columns}, auto)`
+      chips.forEach((chip, index) => {
+        if (index < count) chip.style.display = index < shown ? '' : 'none'
+      })
+      more.style.display = shown < count ? '' : 'none'
+      more.textContent = `+${count - shown}`
+    }
+    const fits = (size: number, shown: number) => {
+      apply(size, shown)
+      return list.scrollHeight <= list.clientHeight && list.scrollWidth <= list.clientWidth
+    }
+    const size = fitSize((candidate) => fits(candidate, count), MAX_TEAM_SIZE, MIN_TEAM_SIZE)
+    if (fits(size, count)) return
+    let low = 0
+    let high = count - 1
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2)
+      if (fits(MIN_TEAM_SIZE, middle)) low = middle
+      else high = middle - 1
+    }
+    apply(MIN_TEAM_SIZE, low)
+  }, [count])
+
+  useLayoutEffect(() => {
+    measure()
+  }, [measure, teams])
+
+  useEffect(() => {
+    let current = true
+    void document.fonts?.ready.then(() => {
+      if (current) measure()
+    })
+    const observer =
+      typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => measure())
+    if (observer && ref.current) observer.observe(ref.current)
+    return () => {
+      current = false
+      observer?.disconnect()
+    }
+  }, [measure])
+
+  return ref
+}
+
 function TeamList({ teams }: { teams: Team[] }) {
-  const { ref, size } = useFit<HTMLDivElement>(26, 8)
+  const ref = useTeamFit(teams.length, teams)
   return (
     <div
       ref={ref}
       aria-label="Drużyny"
-      className="flex min-h-0 w-full flex-1 flex-wrap content-center items-center justify-center gap-x-[1em] gap-y-[0.5em]"
-      style={{ fontSize: `${size}px` }}
+      className="grid min-h-[90px] w-full flex-1 content-center justify-center gap-x-[1.2em] gap-y-[0.5em]"
     >
       {teams.map((team) => (
-        <div key={team.id} className="flex min-w-0 items-center gap-[0.46em]">
+        <div key={team.id} className="flex min-w-0 items-center gap-[0.46em] whitespace-nowrap">
           <span
             className="h-[1.38em] w-[0.23em] flex-none"
             style={{ backgroundColor: teamColor(team.color) }}
@@ -27,6 +93,7 @@ function TeamList({ teams }: { teams: Team[] }) {
           <span className="font-bold">{team.name}</span>
         </div>
       ))}
+      <div className="font-bold text-[#FBBF24]" style={{ display: 'none' }} />
     </div>
   )
 }

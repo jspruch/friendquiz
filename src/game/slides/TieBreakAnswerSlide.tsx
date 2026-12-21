@@ -1,0 +1,86 @@
+import type { Guess } from '../slide-types'
+import { FitText } from './FitText'
+import { formatNumber, teamColor } from './slide-utils'
+import { TieBreakFrame } from './TieBreakFrame'
+import { useFit } from './use-fit'
+
+function columnsFor(count: number) {
+  if (count <= 6) return 1
+  if (count <= 12) return 2
+  return 3
+}
+
+function GuessList({ guesses }: { guesses: Guess[] }) {
+  const { ref, size } = useFit<HTMLUListElement>(26, 12)
+  const ordered = [...guesses].sort((a, b) => a.difference - b.difference)
+  return (
+    <ul
+      ref={ref}
+      className="grid min-h-0 w-full flex-1 content-start text-left gap-x-[2em] gap-y-[0.4em]"
+      style={{
+        fontSize: `${size}px`,
+        gridTemplateColumns: `repeat(${columnsFor(ordered.length)}, minmax(0, 1fr))`,
+      }}
+    >
+      {ordered.map((entry) => (
+        <li
+          key={entry.team.id}
+          className={`flex items-center gap-[0.5em] rounded-[0.4em] px-[0.5em] py-[0.15em] ${entry.closest ? 'bg-[#1E1B4B] text-white' : ''}`}
+        >
+          <span
+            className="h-[1.38em] w-[0.23em] flex-none"
+            style={{ backgroundColor: teamColor(entry.team.color) }}
+          />
+          <span className="min-w-0 flex-1 font-bold">{entry.team.name}</span>
+          <span className="flex-none font-extrabold">{formatNumber(entry.guess)}</span>
+          <span className={`flex-none text-[0.75em] ${entry.closest ? 'text-[#C7D2FE]' : 'text-[#422006]'}`}>
+            różnica {formatNumber(entry.difference)}
+          </span>
+          {entry.closest && (
+            <span className="flex-none rounded-full bg-[#FBBF24] px-[0.6em] py-[0.1em] text-[0.7em] font-extrabold text-[#1E1B4B]">
+              Najbliżej
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function TieBreakAnswerSlide({
+  quizName,
+  text,
+  answer,
+  guesses,
+}: {
+  quizName: string
+  text: string
+  answer: number
+  guesses: Guess[]
+}) {
+  return (
+    <TieBreakFrame quizName={quizName}>
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-[20px] px-[96px] py-[32px] text-center">
+        <FitText
+          as="p"
+          text={text}
+          max={26}
+          min={12}
+          className="min-h-0 w-full flex-none font-medium text-[#422006]"
+          style={{ maxHeight: 96 }}
+        />
+        <div className="flex flex-none flex-col items-center gap-[4px]">
+          <p className="text-[28px] font-bold">Poprawna odpowiedź</p>
+          <FitText
+            as="h1"
+            text={formatNumber(answer)}
+            max={120}
+            min={40}
+            className="w-[1200px] max-w-full font-extrabold leading-none"
+          />
+        </div>
+        <GuessList guesses={guesses} />
+      </div>
+    </TieBreakFrame>
+  )
+}

@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import type { Team } from '../slide-types'
+import { fontSizeOf, stubLayout } from './layout-stubs'
 import { LobbySlide } from './LobbySlide'
 
 function teams(count: number): Team[] {
@@ -53,9 +54,54 @@ test('reuses team colours after the sixth team', () => {
   expect(bar.style.backgroundColor).toContain('team-1)')
 })
 
-test('shows all 30 teams', () => {
+function shownTeams() {
+  const list = screen.getByLabelText('Drużyny')
+  return Array.from(list.children).filter(
+    (chip) => (chip as HTMLElement).style.display !== 'none' && !chip.textContent?.startsWith('+'),
+  )
+}
+
+function listContent(visibleHeight: (visible: number, size: number) => number) {
+  return (el: HTMLElement) => {
+    if (el.getAttribute('aria-label') !== 'Drużyny') return 0
+    const visible = Array.from(el.children).filter(
+      (chip) => (chip as HTMLElement).style.display !== 'none',
+    ).length
+    return visibleHeight(visible, fontSizeOf(el))
+  }
+}
+
+test('shows all 30 teams at a readable size when they fit', () => {
+  stubLayout({ clientHeight: 300, clientWidth: 1312 }, listContent(() => 100))
   render(<LobbySlide quizName="Quiz" teams={teams(30)} />)
-  expect(screen.getByLabelText('Drużyny').children.length).toBe(30)
+  expect(shownTeams().length).toBe(30)
+  expect((screen.getByLabelText('Drużyny').lastElementChild as HTMLElement).style.display).toBe('none')
+  expect(screen.getByLabelText('Drużyny').style.fontSize).toBe('26px')
+})
+
+test('never shrinks team names below 16px', () => {
+  stubLayout({ clientHeight: 300, clientWidth: 1312 }, listContent((visible, size) => visible * size * 1.9))
+  render(<LobbySlide quizName="Quiz" teams={teams(30)} />)
+  expect(parseInt(screen.getByLabelText('Drużyny').style.fontSize)).toBeGreaterThanOrEqual(16)
+})
+
+test('shows as many teams as fit and ends with the number left', () => {
+  stubLayout({ clientHeight: 300, clientWidth: 1312 }, listContent((visible) => visible * 30))
+  render(<LobbySlide quizName="Quiz" teams={teams(30)} />)
+  expect(shownTeams().length).toBe(9)
+  expect(screen.getByText('+21')).toBeTruthy()
+  expect((screen.getByText('+21') as HTMLElement).style.display).not.toBe('none')
+})
+
+test('uses more columns for more teams', () => {
+  stubLayout({ clientHeight: 120, clientWidth: 1312 }, listContent(() => 10))
+  const { unmount } = render(<LobbySlide quizName="Quiz" teams={teams(3)} />)
+  const few = screen.getByLabelText('Drużyny').style.gridTemplateColumns
+  unmount()
+  render(<LobbySlide quizName="Quiz" teams={teams(30)} />)
+  const many = screen.getByLabelText('Drużyny').style.gridTemplateColumns
+  const count = (value: string) => parseInt(/repeat\((\d+)/.exec(value)?.[1] ?? '0')
+  expect(count(many)).toBeGreaterThan(count(few))
 })
 
 test('puts the team list between the round boxes and the closing line', () => {

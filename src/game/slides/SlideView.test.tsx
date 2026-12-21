@@ -40,9 +40,59 @@ test('shows the answers for an answers payload', () => {
   expect(screen.getByText('Runda 1 z 3')).toBeTruthy()
 })
 
-test('shows nothing for a kind it has no slide for yet', () => {
-  const { container } = render(
-    <SlideView payload={{ kind: 'final', quizName: 'Quiz A', rows: [], page: 1, pages: 1 }} />,
+const team = { id: 't1', name: 'Quizowe Lisy', color: 0 }
+
+test('shows the scoreboard for a scoreboard payload', () => {
+  render(
+    <SlideView
+      payload={{
+        kind: 'scoreboard',
+        quizName: 'Quiz A',
+        round: 1,
+        rows: [{ team, place: 1, change: null, points: [1, 2, 3], total: 6 }],
+        page: 1,
+        pages: 1,
+      }}
+    />,
   )
-  expect(container.textContent).toBe('')
+  expect(screen.getByText('Po rundzie 1 z 3 · kategorie 1–3')).toBeTruthy()
+})
+
+test('shows the tie-breaker question for a tie-breaker question payload', () => {
+  render(
+    <SlideView
+      payload={{ kind: 'tiebreak-question', quizName: 'Quiz A', text: 'Ile?', media: null, teams: [team] }}
+    />,
+  )
+  expect(screen.getByText('Grają: Quizowe Lisy')).toBeTruthy()
+})
+
+test('shows the tie-breaker answer for a tie-breaker answer payload', () => {
+  render(
+    <SlideView
+      payload={{
+        kind: 'tiebreak-answer',
+        quizName: 'Quiz A',
+        text: 'Ile?',
+        answer: 42,
+        guesses: [{ team, guess: 40, difference: 2, closest: true }],
+      }}
+    />,
+  )
+  expect(screen.getByText('Poprawna odpowiedź')).toBeTruthy()
+})
+
+test('shows the final results for a final payload', () => {
+  render(
+    <SlideView
+      payload={{
+        kind: 'final',
+        quizName: 'Quiz A',
+        rows: [{ team, place: 1, rounds: [1, 2, 3], total: 6 }],
+        page: 1,
+        pages: 1,
+      }}
+    />,
+  )
+  expect(screen.getByText('Wyniki końcowe · maks. 45 pkt')).toBeTruthy()
 })
