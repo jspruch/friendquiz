@@ -189,6 +189,24 @@ test("shows the person's quizzes with their progress", async () => {
   expect(screen.getByText('Edytowano 2 godz. temu')).toBeTruthy()
 })
 
+test('shows the page with placeholder cards while the quizzes load', async () => {
+  let answer: (rows: Row[]) => void = () => {}
+  mocks.overview.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = (rows) => resolve({ data: rows, error: null })
+      }),
+  )
+  renderApp()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Moje quizy' })).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('Ładowanie…')
+  expect(document.querySelector('[data-quiz-list-skeleton]')).toBeTruthy()
+  await act(async () => answer([christmas]))
+  expect(await screen.findByRole('heading', { level: 2, name: christmas.name })).toBeTruthy()
+  expect(document.querySelector('[data-quiz-list-skeleton]')).toBeNull()
+  expect(screen.queryByRole('status')).toBeNull()
+})
+
 test('invites to create the first quiz', async () => {
   renderApp()
   expect(await screen.findByText(EMPTY)).toBeTruthy()

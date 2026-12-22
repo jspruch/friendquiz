@@ -4,7 +4,7 @@ import { RouterProvider, type RouterHistory } from '@tanstack/react-router'
 import { useAuth, type AuthState } from '@/auth/auth-context'
 import { SignInErrorContext } from '@/auth/sign-in-error-context'
 import { createAppRouter } from '@/router'
-import { Pending } from '@/route-components'
+import { PendingFor } from '@/route-components'
 
 function AppRoutes({
   auth,
@@ -44,7 +44,9 @@ export function App({
 
   if (signedIn && failed) setFailed(false)
 
-  if (auth.status === 'loading') return <Pending />
+  if (auth.status === 'loading') {
+    return <PendingFor pathname={(history ?? window).location.pathname} />
+  }
 
   return (
     <QueryClientProvider client={queryClient}>

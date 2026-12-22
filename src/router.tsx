@@ -16,10 +16,10 @@ import {
   HostRoute,
   LoadError,
   OnboardingRoute,
-  Pending,
   PlayRoute,
   QuizEditorRoute,
   QuizzesRoute,
+  RoutePending,
 } from '@/route-components'
 
 type RouterContext = { auth: AuthState; queryClient: QueryClient }
@@ -39,6 +39,8 @@ const rootRoute = createRootRouteWithContext<RouterContext>()({
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
+  pendingMs: 0,
+  pendingMinMs: 0,
   beforeLoad: async ({ context }) => {
     throw redirect({ to: await destination(context), replace: true })
   },
@@ -81,6 +83,8 @@ const onboardingRoute = createRoute({
 const withProfileRoute = createRoute({
   getParentRoute: () => signedInRoute,
   id: 'with-profile',
+  pendingMs: 0,
+  pendingMinMs: 0,
   beforeLoad: async ({ context }) => {
     const profile = await context.queryClient.ensureQueryData(
       profileQuery(context.user.id),
@@ -185,7 +189,7 @@ export function createAppRouter({
     routeTree,
     history,
     context: { auth, queryClient },
-    defaultPendingComponent: Pending,
+    defaultPendingComponent: RoutePending,
     defaultErrorComponent: LoadError,
   })
 }

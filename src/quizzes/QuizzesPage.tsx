@@ -8,6 +8,7 @@ import { editorQuery } from '@/editor/editor-data'
 import { CreateQuizDialog } from '@/quizzes/CreateQuizDialog'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
 import { QuizCard } from '@/quizzes/QuizCard'
+import { QuizListSkeleton } from '@/quizzes/QuizzesSkeleton'
 import {
   createQuiz,
   deleteQuiz,
@@ -87,11 +88,7 @@ export function QuizzesPage({
       </div>
     )
   } else if (!all) {
-    content = (
-      <p role="status" className="m-0 text-[15px] text-muted-foreground">
-        Ładowanie…
-      </p>
-    )
+    content = <QuizListSkeleton />
   } else if (all.length === 0) {
     content = (
       <p className="m-0 text-[15px] text-muted-foreground">

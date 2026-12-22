@@ -6,6 +6,7 @@ import {
   useNavigate,
   useParams,
   useRouter,
+  useRouterState,
   useSearch,
 } from '@tanstack/react-router'
 import { useAuth } from '@/auth/auth-context'
@@ -19,6 +20,7 @@ import {
   suggestedDisplayName,
 } from '@/profile/profile'
 import { editorQuery } from '@/editor/editor-data'
+import { QuizzesPageSkeleton } from '@/quizzes/QuizzesSkeleton'
 import {
   createGame,
   finishGame,
@@ -295,6 +297,19 @@ export function HostRoute() {
 
 export function Pending() {
   return <p role="status">Ładowanie…</p>
+}
+
+function showsQuizList(pathname: string) {
+  return pathname === '/' || pathname.replace(/\/$/, '') === '/quizzes'
+}
+
+export function PendingFor({ pathname }: { pathname: string }) {
+  return showsQuizList(pathname) ? <QuizzesPageSkeleton /> : <Pending />
+}
+
+export function RoutePending() {
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  return <PendingFor pathname={pathname} />
 }
 
 export function LoadError({ onRetry }: { onRetry?: () => Promise<unknown> }) {

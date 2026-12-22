@@ -258,6 +258,7 @@ test('waits for the auth answer before choosing a page', async () => {
     </AuthProvider>,
   )
   expect(screen.getByRole('status').textContent).toBe('Ładowanie…')
+  expect(document.querySelector('[data-quizzes-skeleton]')).toBeTruthy()
   await act(async () => {
     await new Promise((resolve) => setTimeout(resolve, 50))
   })
@@ -266,6 +267,25 @@ test('waits for the auth answer before choosing a page', async () => {
   const visited = [...replace.mock.calls, ...push.mock.calls].map(([path]) => path)
   expect(visited).not.toContain('/login')
   expect(history.location.pathname).toBe('/quizzes')
+})
+
+test('shows the quiz list skeleton while the profile loads after signing in', async () => {
+  let answer: (data: typeof profile) => void = () => {}
+  mocks.chain.maybeSingle.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        answer = (data) => resolve({ data, error: null })
+      }),
+  )
+  renderApp('/', session)
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  })
+  expect(document.querySelector('[data-quizzes-skeleton]')).toBeTruthy()
+  expect(screen.getByRole('status').textContent).toBe('Ładowanie…')
+  await act(async () => answer(profile))
+  expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
+  expect(document.querySelector('[data-quizzes-skeleton]')).toBeNull()
 })
 
 test('does not show the previous profile to the next account', async () => {
