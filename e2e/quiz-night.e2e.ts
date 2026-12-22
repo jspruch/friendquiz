@@ -152,14 +152,6 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
       .toContain(64)
     await tvKeepsAnswersSecret()
 
-    await expect(tv.getByTestId('blackout')).toHaveCount(0)
-    await host.getByRole('button', { name: 'Wygaś ekran' }).click()
-    await expect(tv.getByTestId('blackout')).toBeVisible()
-    await expect(host.getByRole('button', { name: 'Pokaż ekran' })).toBeVisible()
-    await host.getByRole('button', { name: 'Pokaż ekran' }).click()
-    await expect(tv.getByTestId('blackout')).toHaveCount(0)
-    await tvShows(questionText(1, 2))
-
     await jumpTo('3 · Filmy świąteczne')
     await tvShows('Kategoria 3 z 9')
     await next()

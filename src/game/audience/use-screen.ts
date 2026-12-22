@@ -19,12 +19,10 @@ function parseScreenState(value: unknown): ScreenState | null {
   if (typeof clip !== 'object' || clip === null) return null
   if (typeof clip.playing !== 'boolean') return null
   if (typeof clip.restarts !== 'number' || typeof clip.volume !== 'number') return null
-  if (typeof raw.blackout !== 'boolean') return null
   if (typeof raw.revision !== 'number' || !Number.isFinite(raw.revision)) return null
   if (raw.status !== 'live' && raw.status !== 'finished') return null
   return {
     payload: payload as ScreenState['payload'],
-    blackout: raw.blackout,
     clip: { playing: clip.playing, restarts: clip.restarts, volume: clip.volume },
     revision: raw.revision,
     status: raw.status,

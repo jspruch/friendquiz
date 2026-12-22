@@ -58,7 +58,7 @@ export function usePresenter({
   data,
   refresh,
 }: {
-  session: { id: string; current_slide: string; clip: ClipCommand; blackout: boolean }
+  session: { id: string; current_slide: string; clip: ClipCommand }
   data: GameData
   refresh: () => Promise<RemoteSession | null>
 }) {
@@ -68,7 +68,6 @@ export function usePresenter({
   const index = indexOfKey(steps, key)
   const shownIndex = indexOfKey(steps, shownKey)
   const [clip, setClip] = useState(session.clip)
-  const [blackout, setBlackout] = useState(session.blackout)
   const [error, setError] = useState(false)
   const [commandError, setCommandError] = useState(false)
   const [finished, setFinished] = useState(false)
@@ -81,22 +80,19 @@ export function usePresenter({
   const latest = useRef({ data, steps, refresh, tracker })
   const confirmed = useRef({
     clip: session.clip,
-    blackout: session.blackout,
     audienceKey: steps[index]?.audience ?? 'lobby',
     slideKey: session.current_slide,
   })
   const pending = useRef<{
     slide: SlideJob | null
     clip: { command: ClipCommand; forKey: string } | null
-    blackout: boolean | null
-  }>({ slide: null, clip: null, blackout: null })
+  }>({ slide: null, clip: null })
   const failed = useRef<SlideJob | null>(null)
   const runner = useRef<Promise<void> | null>(null)
   const shown = useRef(key)
   const wanted = useRef(key)
   const slideWrites = useRef(0)
   const command = useRef(session.clip)
-  const blackoutRef = useRef(session.blackout)
   const sessionId = session.id
 
   useEffect(() => {
@@ -120,7 +116,7 @@ export function usePresenter({
   const freeze = useCallback((failure: unknown) => {
     if ((failure as { code?: unknown } | null)?.code !== FROZEN) return false
     frozen.current = true
-    pending.current = { slide: null, clip: null, blackout: null }
+    pending.current = { slide: null, clip: null }
     setError(false)
     setCommandError(false)
     setFinished(true)
@@ -225,22 +221,6 @@ export function usePresenter({
               if (pending.current.clip === null) {
                 command.current = confirmed.current.clip
                 setClip(confirmed.current.clip)
-                setCommandError(true)
-              }
-            }
-            continue
-          }
-          if (jobs.blackout !== null) {
-            const next = jobs.blackout
-            jobs.blackout = null
-            try {
-              await updateScreen(sessionId, { blackout: next })
-              confirmed.current.blackout = next
-            } catch (failure) {
-              if (freeze(failure)) continue
-              if (pending.current.blackout === null) {
-                blackoutRef.current = confirmed.current.blackout
-                setBlackout(confirmed.current.blackout)
                 setCommandError(true)
               }
             }
@@ -370,16 +350,6 @@ export function usePresenter({
     [sendClip],
   )
 
-  const toggleBlackout = useCallback(() => {
-    if (frozen.current) return
-    const target = !blackoutRef.current
-    blackoutRef.current = target
-    setBlackout(target)
-    setCommandError(false)
-    pending.current.blackout = target
-    void pump()
-  }, [pump])
-
   const rewrite = useCallback(() => {
     pending.current.slide = { key: shown.current, keepClip: true }
     return pump()
@@ -470,7 +440,6 @@ export function usePresenter({
     payload,
     screenClip: payload ? clipOfPayload(payload) : null,
     clip,
-    blackout,
     error,
     commandError,
     finished,
@@ -482,7 +451,6 @@ export function usePresenter({
     setPlaying,
     setVolume,
     restartClip,
-    toggleBlackout,
     rewrite,
   }
 }

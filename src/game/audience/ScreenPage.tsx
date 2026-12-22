@@ -85,11 +85,9 @@ function LiveScreen({
     )
   }, [])
 
-  const blackoutNow = state?.blackout ?? false
   const waitingToPlay =
     state !== null &&
     command.playing &&
-    !blackoutNow &&
     (clipState?.status === 'loading' || clipState?.status === 'ready' || clipState === null)
   const [refusal, setRefusal] = useState<string | null>(null)
   const commandKey = `${state?.revision ?? 0}:${command.restarts}`
@@ -124,7 +122,6 @@ function LiveScreen({
   }
 
   const finished = state?.status === 'finished'
-  const blackout = state?.blackout ?? false
 
   return (
     <div
@@ -145,15 +142,9 @@ function LiveScreen({
         <SlideFrame>
           <SlideView
             payload={state.payload}
-            clip={{
-              command: { ...command, playing: command.playing && !blackout },
-              onState: onClipState,
-            }}
+            clip={{ command, onState: onClipState }}
           />
         </SlideFrame>
-      )}
-      {blackout && !finished && (
-        <div data-testid="blackout" className="absolute inset-0 bg-black" />
       )}
       {!started && (
         <button

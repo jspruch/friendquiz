@@ -5,7 +5,6 @@ import { HostHeader } from './HostHeader'
 
 function setup(overrides: Partial<Parameters<typeof HostHeader>[0]> = {}) {
   const handlers = {
-    onToggleBlackout: vi.fn(),
     onOpenScreen: vi.fn(),
     onCopyLink: vi.fn(),
     onTeams: vi.fn(),
@@ -18,7 +17,6 @@ function setup(overrides: Partial<Parameters<typeof HostHeader>[0]> = {}) {
       slideCount={52}
       code="ABC234"
       screens={1}
-      blackout={false}
       copied={false}
       {...handlers}
       {...overrides}
@@ -80,16 +78,10 @@ test('confirms the copied link with a check and a message for screen readers', (
   expect(message.textContent).toBe('Skopiowano link')
 })
 
-test('puts the screen out and offers to bring it back', async () => {
-  const handlers = setup()
-  await userEvent.click(screen.getByRole('button', { name: 'Wygaś ekran' }))
-  expect(handlers.onToggleBlackout).toHaveBeenCalledTimes(1)
-})
-
-test('offers to show the screen again after a blackout', () => {
-  setup({ blackout: true })
-  expect(screen.getByRole('button', { name: 'Pokaż ekran' })).toBeTruthy()
+test('has no blackout button', () => {
+  setup()
   expect(screen.queryByRole('button', { name: 'Wygaś ekran' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Pokaż ekran' })).toBeNull()
 })
 
 test('asks to end the game', async () => {

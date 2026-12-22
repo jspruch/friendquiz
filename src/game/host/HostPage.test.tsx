@@ -55,12 +55,10 @@ function setup(
   current = 'lobby',
   {
     data = gameData(),
-    blackout = false,
     scores = new Map(),
     guesses = new Map(),
   }: {
     data?: ReturnType<typeof gameData>
-    blackout?: boolean
     scores?: Points
     guesses?: Guesses
   } = {},
@@ -71,7 +69,7 @@ function setup(
   const onSaveGuess = vi.fn().mockResolvedValue(undefined)
   const view = render(
     <HostPage
-      session={sessionOf({ current_slide: current, blackout })}
+      session={sessionOf({ current_slide: current })}
       editor={editorOf(data)}
       scores={scores}
       guesses={guesses}
@@ -329,16 +327,10 @@ test('shows the number of connected screens', () => {
   expect(screen.getByText('● Ekrany graczy połączone: 2')).toBeTruthy()
 })
 
-test('puts the screen out and back on', async () => {
+test('offers no way to black out the screen', () => {
   setup('c1')
-  await userEvent.click(screen.getByRole('button', { name: 'Wygaś ekran' }))
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledWith('sess-1', { blackout: true }))
-  expect(await screen.findByRole('button', { name: 'Pokaż ekran' })).toBeTruthy()
-})
-
-test('starts with the screen out when the game was left that way', () => {
-  setup('c1', { blackout: true })
-  expect(screen.getByRole('button', { name: 'Pokaż ekran' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Wygaś ekran' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Pokaż ekran' })).toBeNull()
 })
 
 test('shows the points entry for the round on its points step instead of the slide', () => {
@@ -498,7 +490,10 @@ test('writes the scoreboard on the screen again when another tab changed the poi
 
 async function finishFromAnotherTab() {
   mocks.updateScreen.mockRejectedValueOnce({ code: '55000', message: 'frozen' })
-  await userEvent.click(screen.getByRole('button', { name: 'Wygaś ekran' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Drużyny' }))
+  const field = await screen.findByLabelText('Nazwa drużyny 2')
+  await userEvent.type(field, ' 2')
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz nazwy' }))
   expect(await screen.findByText('Ta gra jest już zakończona.')).toBeTruthy()
 }
 

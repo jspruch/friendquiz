@@ -16,7 +16,6 @@ import { useScreen } from './use-screen'
 function screenState(revision: number, overrides: Partial<ScreenState> = {}): ScreenState {
   return {
     payload: { kind: 'category', quizName: 'Quiz', position: 1, name: `Slajd ${revision}` },
-    blackout: false,
     clip: { playing: false, restarts: 0, volume: 80 },
     revision,
     status: 'live',
@@ -123,7 +122,7 @@ describe('the channel', () => {
     ['the same revision', 1],
   ])('ignores a message with %s', async (_name, revision) => {
     const view = await mount()
-    await act(async () => screenChannel().receive('screen', screenState(revision, { blackout: true })))
+    await act(async () => screenChannel().receive('screen', screenState(revision, { clip: { playing: true, restarts: 3, volume: 10 } })))
     expect(view.result.current.state).toEqual(screenState(1))
   })
 

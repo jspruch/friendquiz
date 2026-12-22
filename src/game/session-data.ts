@@ -10,7 +10,7 @@ import type {
 import type { SlidePayload } from './slide-types'
 
 const sessionColumns =
-  'id, quiz_id, code, current_slide, show_teams, blackout, clip, status, teams(id, name, position)'
+  'id, quiz_id, code, current_slide, show_teams, clip, status, teams(id, name, position)'
 
 type SessionRow = Omit<Session, 'teams'> & { teams: SessionTeam[] | null }
 
@@ -98,7 +98,6 @@ export function updateScreen(
   sessionId: string,
   change:
     | { current_slide: string; screen: SlidePayload; clip?: ClipCommand }
-    | { blackout: boolean }
     | { clip: ClipCommand },
 ): Promise<void> {
   return writeSession(sessionId, change)
@@ -219,7 +218,6 @@ export async function getScreen(code: string): Promise<ScreenState | null> {
   if (!row) return null
   return {
     payload: row.payload,
-    blackout: row.blackout,
     clip: row.clip,
     revision: Number(row.revision),
     status: row.status,

@@ -3,7 +3,6 @@ import type { SlidePayload } from './slide-types'
 export type ClipCommand = { playing: boolean; restarts: number; volume: number }
 export type ScreenState = {
   payload: SlidePayload
-  blackout: boolean
   clip: ClipCommand
   revision: number
   status: 'live' | 'finished'
@@ -15,7 +14,6 @@ export type Session = {
   code: string
   current_slide: string
   show_teams: boolean
-  blackout: boolean
   clip: ClipCommand
   status: 'live' | 'finished'
   teams: SessionTeam[]

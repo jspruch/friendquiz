@@ -31,7 +31,6 @@ function setup(current = 'lobby', data = gameData(), session = sessionOf({ curre
           id: session.id,
           current_slide: session.current_slide,
           clip: session.clip,
-          blackout: session.blackout,
         },
         data: input,
         refresh,
@@ -143,13 +142,6 @@ test('keeps the screen and the clip as they are when moving to a step only the a
   expect('clip' in change).toBe(false)
 })
 
-test('does not touch the blackout when moving', async () => {
-  const { result } = setup('lobby')
-  act(() => result.current.next())
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
-  expect('blackout' in lastChange()).toBe(false)
-})
-
 test('writes only the newest of several quick steps, one write at a time', async () => {
   const first = deferred()
   mocks.updateScreen.mockReturnValueOnce(first.promise)
@@ -219,15 +211,14 @@ test('stops sending and reports a finished game when a write is refused as froze
   expect(mocks.updateScreen).toHaveBeenCalledTimes(1)
   act(() => result.current.next())
   act(() => result.current.setPlaying(true))
-  act(() => result.current.toggleBlackout())
   await new Promise((resolve) => setTimeout(resolve, 30))
   expect(mocks.updateScreen).toHaveBeenCalledTimes(1)
 })
 
-test('treats a frozen game the same when a clip command or the blackout is refused', async () => {
+test('treats a frozen game the same when a clip command is refused', async () => {
   mocks.updateScreen.mockRejectedValueOnce({ code: '55000', message: 'frozen' })
   const { result } = setup('c1')
-  act(() => result.current.toggleBlackout())
+  act(() => result.current.setPlaying(true))
   await waitFor(() => expect(result.current.finished).toBe(true))
   expect(result.current.commandError).toBe(false)
 })
@@ -322,38 +313,6 @@ test('still sends a clip command for the slide on the screen when the next write
   act(() => result.current.setPlaying(true))
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
   expect(lastChange()).toEqual({ clip: { playing: true, restarts: 0, volume: 80 } })
-})
-
-test('counts every click on the blackout button even while a write is running', async () => {
-  const first = deferred()
-  mocks.updateScreen.mockReturnValueOnce(first.promise)
-  const { result } = setup('c1')
-  act(() => result.current.toggleBlackout())
-  act(() => result.current.toggleBlackout())
-  act(() => result.current.toggleBlackout())
-  expect(result.current.blackout).toBe(true)
-  first.resolve()
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
-  expect(lastChange()).toEqual({ blackout: true })
-  expect(result.current.blackout).toBe(true)
-})
-
-test('puts the screen out and back on', async () => {
-  const { result } = setup('c1')
-  act(() => result.current.toggleBlackout())
-  await waitFor(() => expect(result.current.blackout).toBe(true))
-  expect(mocks.updateScreen).toHaveBeenLastCalledWith('sess-1', { blackout: true })
-  act(() => result.current.toggleBlackout())
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
-  expect(mocks.updateScreen).toHaveBeenLastCalledWith('sess-1', { blackout: false })
-})
-
-test('goes back to the confirmed blackout and reports when the write fails', async () => {
-  mocks.updateScreen.mockRejectedValueOnce(new Error('boom'))
-  const { result } = setup('c1')
-  act(() => result.current.toggleBlackout())
-  await waitFor(() => expect(result.current.commandError).toBe(true))
-  expect(result.current.blackout).toBe(false)
 })
 
 test('writes the current slide again with the new team names and leaves the clip alone', async () => {
@@ -609,7 +568,6 @@ function setupGated(current: string, data = gameData()) {
           id: session.id,
           current_slide: session.current_slide,
           clip: session.clip,
-          blackout: session.blackout,
         },
         data: input,
         refresh,

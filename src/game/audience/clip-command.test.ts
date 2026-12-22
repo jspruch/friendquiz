@@ -8,7 +8,6 @@ const playing: ClipCommand = { playing: true, restarts: 2, volume: 70 }
 function screen(clip: ClipCommand, name = 'Film', revision = 1): ScreenState {
   return {
     payload: { kind: 'category', quizName: 'Quiz', position: 1, name },
-    blackout: false,
     clip,
     revision,
     status: 'live',

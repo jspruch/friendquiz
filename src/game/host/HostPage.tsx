@@ -78,7 +78,6 @@ function HostPageContent({
     code: string
     current_slide: string
     show_teams: boolean
-    blackout: boolean
     clip: { playing: boolean; restarts: number; volume: number }
     teams: SessionTeam[]
   }
@@ -342,9 +341,7 @@ function HostPageContent({
         slideCount={steps.length}
         code={session.code}
         screens={screens}
-        blackout={presenter.blackout}
         copied={copied}
-        onToggleBlackout={presenter.toggleBlackout}
         onOpenScreen={() => window.open(`/screen/${session.code}`, '_blank')}
         onCopyLink={copyLink}
         onTeams={() => setDialog('teams')}

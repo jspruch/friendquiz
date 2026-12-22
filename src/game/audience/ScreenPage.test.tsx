@@ -44,7 +44,6 @@ function screenState(
 ): ScreenState {
   return {
     payload,
-    blackout: false,
     clip: { playing: false, restarts: 0, volume: 80 },
     revision,
     status: 'live',
@@ -213,14 +212,11 @@ describe('what is shown', () => {
     expect(screen.getByText('Slajd 1')).toBeTruthy()
   })
 
-  test('shows a black screen during a blackout and the slide again after it', async () => {
+  test('ignores a blackout that an older game left in the database', async () => {
     await open()
-    expect(screen.queryByTestId('blackout')).toBeNull()
-    await receive(screenState(2, category('Slajd 2'), { blackout: true }))
-    expect(screen.getByTestId('blackout')).toBeTruthy()
-    await receive(screenState(3, category('Slajd 2'), { blackout: false }))
-    expect(screen.queryByTestId('blackout')).toBeNull()
+    await receive({ ...screenState(2, category('Slajd 2')), blackout: true } as ScreenState)
     expect(screen.getByText('Slajd 2')).toBeTruthy()
+    expect(screen.queryByTestId('blackout')).toBeNull()
   })
 
   test('thanks the players when the game is finished', async () => {
@@ -304,18 +300,6 @@ describe('the clip', () => {
     expect(current.getPlayerState()).toBe(1)
   })
 
-  test('pauses the clip during a blackout and goes on after it', async () => {
-    await open()
-    await receive(screenState(2, film, { clip: { playing: true, restarts: 0, volume: 80 } }))
-    const current = await player()
-    await receive(screenState(3, film, { blackout: true, clip: { playing: true, restarts: 0, volume: 80 } }))
-    await act(async () => current.settle())
-    expect(current.getPlayerState()).toBe(2)
-    expect(screen.getByTestId('blackout')).toBeTruthy()
-    await receive(screenState(4, film, { blackout: false, clip: { playing: true, restarts: 0, volume: 80 } }))
-    await act(async () => current.settle())
-    expect(current.getPlayerState()).toBe(1)
-  })
 })
 
 describe('the mouse pointer', () => {
@@ -420,13 +404,6 @@ describe('the report for the presenter', () => {
       await readyClip()
       await advance(10000)
       expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', soundUnlocked: true })
-    })
-
-    test('is not reported during a blackout', async () => {
-      await readyClip()
-      await receive(screenState(2, film, { blackout: true, clip: playing }))
-      await advance(5000)
-      expect(reports().at(-1)?.clipStatus).toBe('ready')
     })
 
     test('stops being reported once the clip plays', async () => {

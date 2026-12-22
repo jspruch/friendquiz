@@ -62,7 +62,6 @@ function game(overrides: Partial<Session> = {}): Session {
     code: 'ABC234',
     current_slide: 'lobby',
     show_teams: true,
-    blackout: false,
     clip: { playing: false, restarts: 0, volume: 80 },
     status: 'live',
     teams: [{ id: 't1', name: 'Lisy', position: 1 }],

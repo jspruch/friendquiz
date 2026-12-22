@@ -12,9 +12,7 @@ export function HostHeader({
   slideCount,
   code,
   screens,
-  blackout,
   copied,
-  onToggleBlackout,
   onOpenScreen,
   onCopyLink,
   onTeams,
@@ -25,9 +23,7 @@ export function HostHeader({
   slideCount: number
   code: string
   screens: number
-  blackout: boolean
   copied: boolean
-  onToggleBlackout: () => void
   onOpenScreen: () => void
   onCopyLink: () => void
   onTeams: () => void
@@ -78,9 +74,6 @@ export function HostHeader({
           className={iconButton}
         >
           <ExternalLink aria-hidden="true" className="size-[18px]" />
-        </Button>
-        <Button type="button" variant="outline" onClick={onToggleBlackout} className={headerButton}>
-          {blackout ? 'Pokaż ekran' : 'Wygaś ekran'}
         </Button>
         <Button type="button" variant="outline" onClick={onTeams} className={headerButton}>
           Drużyny

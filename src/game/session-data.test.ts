@@ -218,12 +218,6 @@ describe('updateScreen', () => {
     })
   })
 
-  test('writes the blackout', async () => {
-    mocks.result.data = [{ id: 's1' }]
-    await updateScreen('s1', { blackout: true })
-    expect(mocks.chain.update).toHaveBeenCalledWith({ blackout: true })
-  })
-
   test('writes the clip command', async () => {
     mocks.result.data = [{ id: 's1' }]
     await updateScreen('s1', { clip: { playing: true, restarts: 1, volume: 50 } })
@@ -234,12 +228,12 @@ describe('updateScreen', () => {
 
   test('fails when the write is refused', async () => {
     mocks.result.error = new Error('denied')
-    await expect(updateScreen('s1', { blackout: true })).rejects.toBeTruthy()
+    await expect(updateScreen('s1', { clip: { playing: true, restarts: 0, volume: 80 } })).rejects.toBeTruthy()
   })
 
   test('fails when no game was changed', async () => {
     mocks.result.data = []
-    await expect(updateScreen('s1', { blackout: true })).rejects.toBeTruthy()
+    await expect(updateScreen('s1', { clip: { playing: true, restarts: 0, volume: 80 } })).rejects.toBeTruthy()
   })
 })
 
@@ -307,11 +301,11 @@ describe('getScreen', () => {
     status: 'live',
   }
 
-  test('asks for the screen by code and returns its state', async () => {
+  test('asks for the screen by code and returns its state without the old blackout flag', async () => {
     mocks.result.data = [screenRow]
     const state = await getScreen('ABC234')
     expect(mocks.rpc).toHaveBeenCalledWith('get_screen', { game_code: 'ABC234' })
-    expect(state).toEqual(screenRow)
+    expect(state).toEqual({ payload: lobby, clip, revision: 7, status: 'live' })
   })
 
   test('returns the revision as a number', async () => {
