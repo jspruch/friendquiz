@@ -37,9 +37,12 @@ export function buildSequence(input: SequenceInput): Step[] {
 
   player('lobby', 'Ekran startowy')
 
+  const tieBreakers = Array.from({ length: input.tieBreakers }, (_, index) => index + 1)
+
   for (const round of ROUNDS) {
     const first = (round - 1) * CATEGORIES_PER_ROUND + 1
     const last = round * CATEGORIES_PER_ROUND
+    const closing = round === ROUNDS.length && tieBreakers.length > 0
     for (const category of categories) {
       if (category.position < first || category.position > last) continue
       const name = category.name.trim() === '' ? `Kategoria ${category.position}` : category.name
@@ -48,17 +51,19 @@ export function buildSequence(input: SequenceInput): Step[] {
         player(`c${category.position}q${number}`, `Pytanie ${number}`, 'question')
       }
     }
+    if (closing) {
+      for (const number of tieBreakers) player(`tb${number}`, '★ Dogrywka')
+    }
     player(`r${round}-answers`, `Odpowiedzi · kategorie ${first}–${last}`)
+    if (closing) {
+      adminOnly(`r${round}-points`, `Punkty · runda ${round} i dogrywka`)
+      for (const number of tieBreakers) player(`tb${number}-answer`, 'Odpowiedź · dogrywka')
+      continue
+    }
     adminOnly(`r${round}-points`, `Punkty · runda ${round}`)
     for (let page = 1; page <= input.scorePages[round - 1]; page += 1) {
       player(pageKey(`r${round}-scores`, page), 'Tabela wyników')
     }
-  }
-
-  for (let number = 1; number <= input.tieBreakers; number += 1) {
-    player(`tb${number}`, '★ Dogrywka')
-    adminOnly(`tb${number}-guesses`, 'Odpowiedzi drużyn · dogrywka')
-    player(`tb${number}-answer`, 'Odpowiedź · dogrywka')
   }
 
   for (let page = 1; page <= input.finalPages; page += 1) {

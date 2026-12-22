@@ -87,18 +87,33 @@ function guessesOf(entries: Record<string, Record<string, number>>): Guesses {
 
 const tiedAtTheTop = pointsOf({ t1: { 1: 5, 7: 3 }, t2: { 1: 5, 7: 3 } })
 
-test('plays the tie-breaker in every game, between the last scoreboard and the final results', () => {
+test('plays the bonus question in every game, right after the last question of category 9', () => {
   const steps = buildSteps(dataOf())
   expect(steps[0].key).toBe('lobby')
-  expect(steps.map((step) => step.key).slice(-4)).toEqual(['tb1', 'tb1-guesses', 'tb1-answer', 'final'])
-  expect(steps.length).toBe(1 + 3 * (3 * 6 + 1 + 1 + 1) + 3 + 1)
+  expect(steps.map((step) => step.key).slice(-6)).toEqual([
+    'c9q5',
+    'tb1',
+    'r3-answers',
+    'r3-points',
+    'tb1-answer',
+    'final',
+  ])
+  expect(steps.length).toBe(1 + 2 * (3 * 6 + 3) + (3 * 6 + 4) + 1)
 })
 
 test('keeps one set of tie-breaker steps whatever the guesses are', () => {
   for (const guesses of [new Map(), guessesOf({ t1: { tb1: 5 }, t2: { tb1: 15 } })]) {
     const keys = buildSteps(dataOf({ points: tiedAtTheTop, guesses })).map((step) => step.key)
-    expect(keys.filter((key) => key.startsWith('tb'))).toEqual(['tb1', 'tb1-guesses', 'tb1-answer'])
+    expect(keys.filter((key) => key.startsWith('tb'))).toEqual(['tb1', 'tb1-answer'])
   }
+})
+
+test('takes a game stored on a step of the old order to the points of round 3', () => {
+  const steps = buildSteps(dataOf())
+  const points = steps.findIndex((step) => step.key === 'r3-points')
+  expect(indexOfKey(steps, 'tb1-guesses')).toBe(points)
+  expect(indexOfKey(steps, 'r3-scores')).toBe(points)
+  expect(indexOfKey(steps, 'r3-scores-2')).toBe(points)
 })
 
 test('has no tie-breaker steps when the quiz has no tie-breaker question', () => {

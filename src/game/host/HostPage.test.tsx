@@ -397,11 +397,11 @@ test('does not move on from the points while a cell is empty and puts the cursor
 })
 
 test('goes back to the round of the step when its missing points are on another tab', async () => {
-  setup('r3-points', { scores: allBut('t1', 8) })
+  setup('r2-points', { scores: allBut('t1', 5) })
   await userEvent.click(screen.getByRole('tab', { name: 'Runda 1' }))
   expect(screen.getByLabelText('Lisy – Kategoria 1')).toBeTruthy()
   await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
-  expect(await screen.findByLabelText('Lisy – Kategoria 8')).toBeTruthy()
+  expect(await screen.findByLabelText('Lisy – Kategoria 5')).toBeTruthy()
   expect(mocks.updateScreen).not.toHaveBeenCalled()
 })
 
@@ -429,17 +429,17 @@ const remoteOf = (slide: string, extra: object = {}) => ({
 })
 
 test('waits for a save that is held back when the next button is clicked', async () => {
-  const { onSaveScore } = setup('r3-points', { scores: allBut('t1', 7) })
+  const { onSaveScore } = setup('r2-points', { scores: allBut('t1', 4) })
   let finish: () => void = () => {}
   onSaveScore.mockImplementation(() => new Promise<void>((done) => (finish = done)))
-  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 4'), { target: { value: '5' } })
   await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
-  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 7, 5))
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 4, 5))
   await new Promise((resolve) => setTimeout(resolve, 30))
   expect(mocks.updateScreen).not.toHaveBeenCalled()
   finish()
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
-  expect(lastChange().current_slide).toBe('r3-scores')
+  expect(lastChange().current_slide).toBe('r2-scores')
   expect(lastChange().screen.rows[0].total).toBe(5)
 })
 
@@ -492,9 +492,9 @@ test('does not move on with the next button while a typed guess is invalid', asy
 })
 
 test('writes the scoreboard with the points the database has before it writes a step', async () => {
-  setup('r3-points', { scores: completePoints(['t1', 't2'], 0) })
+  setup('r2-points', { scores: completePoints(['t1', 't2'], 0) })
   mocks.refreshSession.mockResolvedValue(
-    remoteOf('r3-points', { points: new Map([['t1', new Map([[7, 5]])]]) }),
+    remoteOf('r2-points', { points: new Map([['t1', new Map([[4, 5]])]]) }),
   )
   await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
@@ -503,9 +503,9 @@ test('writes the scoreboard with the points the database has before it writes a 
 })
 
 test('writes the tie-breaker answer with the guesses the database has before it writes a step', async () => {
-  setup('tb1-guesses', { scores: tiedScores })
+  setup('r3-points', { scores: completePoints(['t1', 't2'], 0) })
   mocks.refreshSession.mockResolvedValue(
-    remoteOf('tb1-guesses', { guesses: new Map([['t1', new Map([['tb1', 12]])]]) }),
+    remoteOf('r3-points', { guesses: new Map([['t1', new Map([['tb1', 12]])]]) }),
   )
   await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
@@ -557,12 +557,12 @@ test('shows the points read only and saves nothing once the game is finished', a
   await new Promise((resolve) => setTimeout(resolve, 600))
   expect(onSaveScore).not.toHaveBeenCalled()
   expect(cell.value).toBe('')
-  const show = screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' })
+  const show = screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź na dogrywkę →' })
   expect((show as HTMLButtonElement).disabled).toBe(true)
 })
 
 test('shows the guesses read only and saves nothing once the game is finished', async () => {
-  const { onSaveGuess } = setup('tb1-guesses', { scores: tiedScores })
+  const { onSaveGuess } = setup('r3-points', { scores: tiedScores })
   await finishFromAnotherTab()
   const field = screen.getByLabelText('Lisy') as HTMLInputElement
   expect(field.readOnly).toBe(true)
@@ -594,7 +594,7 @@ test('goes back to the answers of the round', async () => {
   await waitFor(() => expect(lastChange().current_slide).toBe('r2-answers'))
 })
 
-test('shows the guess entry with every team on the tie-breaker guess step', () => {
+test('shows the guesses of every team under the points of round 3', () => {
   const teams = [
     { id: 't1', name: 'Lisy', position: 1 },
     { id: 't2', name: 'Wilki', position: 2 },
@@ -607,7 +607,7 @@ test('shows the guess entry with every team on the tie-breaker guess step', () =
   ])
   render(
     <HostPage
-      session={sessionOf({ current_slide: 'tb1-guesses', teams })}
+      session={sessionOf({ current_slide: 'r3-points', teams })}
       editor={editorOf()}
       scores={scores}
       guesses={new Map()}
@@ -619,16 +619,25 @@ test('shows the guess entry with every team on the tie-breaker guess step', () =
       onTeamsRenamed={vi.fn()}
     />,
   )
-  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toBeTruthy()
+  expect(screen.getByLabelText('Lisy – Kategoria 7')).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 2, name: 'Odpowiedzi drużyn · dogrywka' })).toBeTruthy()
   expect(screen.getByLabelText('Lisy')).toBeTruthy()
   expect(screen.getByLabelText('Wilki')).toBeTruthy()
   expect(screen.getByLabelText('Sowy')).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź na dogrywkę →' })).toBeTruthy()
+})
+
+test('has no guesses on the points of rounds 1 and 2', () => {
+  setup('r2-points')
+  expect(screen.queryByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' })).toBeTruthy()
 })
 
 test('saves a guess with the question it belongs to and moves on to the answer slide', async () => {
-  const { onSaveGuess } = setup('tb1-guesses', { scores: tiedScores })
+  const { onSaveGuess } = setup('r3-points', { scores: completePoints(['t1', 't2'], 0) })
   fireEvent.change(screen.getByLabelText('Lisy'), { target: { value: '12' } })
-  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź na dogrywkę →' }))
   await waitFor(() => expect(onSaveGuess).toHaveBeenCalledWith('t1', 'tb1', 12))
   await waitFor(() => expect(lastChange().current_slide).toBe('tb1-answer'))
   expect(lastChange().screen.kind).toBe('tiebreak-answer')

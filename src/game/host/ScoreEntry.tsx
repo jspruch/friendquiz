@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { useAutosavedValue } from '@/editor/autosave'
 import type { Points } from '@/game/scoring'
 import { categoryColor, teamColor } from '@/game/slides/slide-utils'
@@ -133,6 +133,8 @@ export function ScoreEntry({
   onRoundChange,
   onBack,
   onShow,
+  showLabel = 'Zapisz i pokaż tabelę wyników →',
+  children,
 }: {
   round: 1 | 2 | 3
   teams: Team[]
@@ -143,6 +145,8 @@ export function ScoreEntry({
   onRoundChange: (round: 1 | 2 | 3) => void
   onBack: () => void
   onShow: () => Promise<void>
+  showLabel?: string
+  children?: ReactNode
 }) {
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
@@ -310,6 +314,7 @@ export function ScoreEntry({
           Wszystkie pola uzupełnione
         </div>
       )}
+      {children}
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         <button
           type="button"
@@ -327,7 +332,7 @@ export function ScoreEntry({
           }}
           className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] bg-[#15803D] px-[22px] text-[16px] font-bold text-white disabled:cursor-wait disabled:opacity-70"
         >
-          Zapisz i pokaż tabelę wyników →
+          {showLabel}
         </button>
       </div>
     </div>

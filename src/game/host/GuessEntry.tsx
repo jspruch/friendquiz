@@ -4,7 +4,7 @@ import { formatNumber, parseNumber } from '@/editor/numbers'
 import type { Question } from '@/editor/types'
 import { formatNumber as formatAnswer, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
-import { cellTarget, focusCell, useBatchedSave, useShow } from './score-input'
+import { cellTarget, focusCell, useBatchedSave } from './score-input'
 
 function GuessField({
   team,
@@ -107,25 +107,20 @@ export function GuessEntry({
   guesses,
   readOnly = false,
   onSave,
-  onBack,
-  onShow,
 }: {
   question: Question
   teams: Team[]
   guesses: Map<string, number>
   readOnly?: boolean
   onSave: (teamId: string, value: number | null) => Promise<void>
-  onBack: () => void
-  onShow: () => Promise<void>
 }) {
   const list = useRef<HTMLUListElement>(null)
-  const { busy, show } = useShow(onShow)
   const scheduleSave = useBatchedSave()
 
   return (
-    <div className="flex flex-col gap-5 leading-[normal]">
+    <section className="flex flex-col gap-4 leading-[normal]">
       <div>
-        <h1 className="m-0 text-[30px] font-extrabold">Odpowiedzi drużyn · dogrywka</h1>
+        <h2 className="m-0 text-[24px] font-extrabold">Odpowiedzi drużyn · dogrywka</h2>
         <p className="mt-1.5 mb-0 text-[15px] text-[#4B5563]">
           Wpisz liczby z kart drużyn. Puste pole oznacza brak odpowiedzi.
         </p>
@@ -158,26 +153,6 @@ export function GuessEntry({
           />
         ))}
       </ul>
-      <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <button
-          type="button"
-          disabled={readOnly}
-          onClick={onBack}
-          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3] disabled:cursor-not-allowed disabled:opacity-70"
-        >
-          ← Wróć do pytania
-        </button>
-        <button
-          type="button"
-          disabled={busy || readOnly}
-          onClick={() => {
-            void show()
-          }}
-          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] bg-[#15803D] px-[22px] text-[16px] font-bold text-white disabled:cursor-wait disabled:opacity-70"
-        >
-          Zapisz i pokaż odpowiedź →
-        </button>
-      </div>
-    </div>
+    </section>
   )
 }

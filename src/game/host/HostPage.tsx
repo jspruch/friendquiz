@@ -298,6 +298,7 @@ function HostPageContent({
         .filter((item) => item.position >= first && item.position < first + CATEGORIES_PER_ROUND)
         .sort((a, b) => a.position - b.position)
         .map(({ position, name }) => ({ position, name: name.trim() || `Kategoria ${position}` }))
+      const question = following?.key === 'tb1-answer' ? tieBreaker(data) : null
       return (
         <ScoreEntry
           key={`${step.key}:${round}`}
@@ -310,28 +311,23 @@ function HostPageContent({
           onRoundChange={(target) => setEntryRounds((all) => ({ ...all, [step.key]: target }))}
           onBack={() => presenter.goTo(`r${current.round}-answers`)}
           onShow={async () => presenter.next()}
-        />
-      )
-    }
-    if (current?.kind === 'tiebreak-guesses') {
-      const question = current.number === 1 ? tieBreaker(data) : null
-      if (!question) return null
-      return (
-        <GuessEntry
-          key={step.key}
-          question={question}
-          teams={entryTeams}
-          guesses={new Map(
-            entryTeams.flatMap((team) => {
-              const value = guessed.get(team.id)?.get(question.id)
-              return value === undefined ? [] : [[team.id, value] as const]
-            }),
+          showLabel={question ? 'Zapisz i pokaż odpowiedź na dogrywkę →' : undefined}
+        >
+          {question && (
+            <GuessEntry
+              question={question}
+              teams={entryTeams}
+              guesses={new Map(
+                entryTeams.flatMap((team) => {
+                  const value = guessed.get(team.id)?.get(question.id)
+                  return value === undefined ? [] : [[team.id, value] as const]
+                }),
+              )}
+              readOnly={finished}
+              onSave={(teamId, value) => saveGuess(teamId, question.id, value)}
+            />
           )}
-          readOnly={finished}
-          onSave={(teamId, value) => saveGuess(teamId, question.id, value)}
-          onBack={() => presenter.goTo(`tb${current.number}`)}
-          onShow={async () => presenter.next()}
-        />
+        </ScoreEntry>
       )
     }
     return null

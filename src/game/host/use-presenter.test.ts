@@ -249,7 +249,7 @@ test('plays, pauses, restarts and sets the volume of the clip', async () => {
   expect(lastChange().clip.playing).toBe(false)
 })
 
-test('starts the countdown, keeps it during the guess entry and clears it with the answer', async () => {
+test('starts the countdown on the bonus question and clears it with the answers slide after it', async () => {
   const { result } = setup('tb1', tiedData())
   const before = Date.now()
   act(() => result.current.startTimer())
@@ -260,13 +260,7 @@ test('starts the countdown, keeps it during the guess entry and clears it with t
   expect(result.current.clip.timer).toBe(timer)
   act(() => result.current.next())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
-  expect(lastChange().current_slide).toBe('tb1-guesses')
-  expect('clip' in lastChange()).toBe(false)
-  act(() => {
-    void result.current.next()
-  })
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(3))
-  expect(lastChange().current_slide).toBe('tb1-answer')
+  expect(lastChange().current_slide).toBe('r3-answers')
   expect('timer' in lastChange().clip).toBe(false)
 })
 
@@ -386,8 +380,8 @@ test('reports a tie that the tie-breaker could not settle', () => {
 })
 
 test('goes back to the closest earlier step and writes it when the current step disappears', async () => {
-  const { result, rerender } = setup('tb1-guesses', tiedData())
-  expect(result.current.steps[result.current.index].key).toBe('tb1-guesses')
+  const { result, rerender } = setup('tb1-answer', tiedData())
+  expect(result.current.steps[result.current.index].key).toBe('tb1-answer')
   const data = tiedData()
   rerender({ data: { ...data, questions: data.questions.filter((item) => item.category_id !== null) } })
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
@@ -444,27 +438,27 @@ test('finds the clip of the slide on the screen', async () => {
 })
 
 test('stays on its step when steps before it appear', () => {
-  const { result, rerender } = setup('r3-scores')
+  const { result, rerender } = setup('r2-scores')
   const before = result.current.index
   rerender({ data: manyTeams() })
-  expect(result.current.steps[result.current.index].key).toBe('r3-scores')
+  expect(result.current.steps[result.current.index].key).toBe('r2-scores')
   expect(result.current.index).toBeGreaterThan(before)
 })
 
 test('goes to the step after its own when steps before it appear', async () => {
-  const { result, rerender } = setup('r3-scores')
+  const { result, rerender } = setup('r2-scores')
   rerender({ data: manyTeams() })
   act(() => result.current.next())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
-  expect(lastChange().current_slide).toBe('r3-scores-2')
+  expect(lastChange().current_slide).toBe('r2-scores-2')
 })
 
 test('goes to the step before its own when steps appear after it', async () => {
-  const { result, rerender } = setup('tb1', tiedData())
+  const { result, rerender } = setup('c7', tiedData())
   rerender({ data: tiedData({ teams: manyTeams().teams }) })
   act(() => result.current.prev())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
-  expect(lastChange().current_slide).toBe('r3-scores-2')
+  expect(lastChange().current_slide).toBe('r2-scores-2')
 })
 
 test('writes a waiting step by its key when the steps shift before it is written', async () => {
@@ -472,22 +466,22 @@ test('writes a waiting step by its key when the steps shift before it is written
   mocks.updateScreen.mockReturnValueOnce(first.promise)
   const { result, rerender } = setup('lobby')
   act(() => result.current.goTo('c1'))
-  act(() => result.current.goTo('r3-scores'))
+  act(() => result.current.goTo('r2-scores'))
   rerender({ data: manyTeams() })
   first.resolve()
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
-  expect(lastChange().current_slide).toBe('r3-scores')
+  expect(lastChange().current_slide).toBe('r2-scores')
 })
 
 test('writes a failed step by its key when the steps shift before the retry', async () => {
   mocks.updateScreen.mockRejectedValueOnce(new Error('boom'))
   const { result, rerender } = setup('lobby')
-  act(() => result.current.goTo('r3-scores'))
+  act(() => result.current.goTo('r2-scores'))
   await waitFor(() => expect(result.current.error).toBe(true))
   rerender({ data: manyTeams() })
   act(() => result.current.retry())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
-  expect(lastChange().current_slide).toBe('r3-scores')
+  expect(lastChange().current_slide).toBe('r2-scores')
 })
 
 test('follows the step another tab moved to without writing', async () => {
@@ -613,7 +607,7 @@ function holdSave(result: Gated, save: () => Promise<void>) {
 }
 
 const moves: [string, string, (result: Gated) => void][] = [
-  ['the next button', 'r3-scores', (result) => result.current.presenter.next()],
+  ['the next button', 'tb1-answer', (result) => result.current.presenter.next()],
   ['the previous button', 'r3-answers', (result) => result.current.presenter.prev()],
   ['the slide list', 'c1', (result) => result.current.presenter.goTo('c1')],
 ]
@@ -675,26 +669,12 @@ test.each(moves)(
   },
 )
 
-test('waits for a running save before it leaves a tie-breaker guess step', async () => {
-  const { result } = setupGated('tb1-guesses', tiedData())
-  const saving = deferred()
-  holdSave(result, () => saving.promise)
-  act(() => {
-    void result.current.presenter.next()
-  })
-  await new Promise((resolve) => setTimeout(resolve, 30))
-  expect(mocks.updateScreen).not.toHaveBeenCalled()
-  saving.resolve()
-  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
-  expect(lastChange().current_slide).toBe('tb1-answer')
-})
-
 test('moves on at once from a points step when nothing is being saved', async () => {
   const { result } = setupGated('r3-points')
   act(() => {
     void result.current.presenter.next()
   })
-  expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-scores')
+  expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('tb1-answer')
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
 })
 

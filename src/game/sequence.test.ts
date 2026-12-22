@@ -120,38 +120,37 @@ describe('buildSequence', () => {
     expect(keys.slice(-3)).toEqual(['final', 'final-2', 'final-3'])
   })
 
-  it('puts tie-breakers between the last scoreboard and the final results', () => {
-    const keys = buildSequence(input({ tieBreakers: 2 })).map((s) => s.key)
-    expect(keys.slice(-8)).toEqual([
-      'r3-scores',
+  it('ends the last round with the bonus question, the answers, the points, the bonus answer and the results', () => {
+    const keys = buildSequence(input({ tieBreakers: 1 })).map((s) => s.key)
+    expect(keys.slice(-7)).toEqual([
+      'c9q4',
+      'c9q5',
       'tb1',
-      'tb1-guesses',
+      'r3-answers',
+      'r3-points',
       'tb1-answer',
-      'tb2',
-      'tb2-guesses',
-      'tb2-answer',
       'final',
     ])
   })
 
-  it('puts tie-breakers after every page of the last scoreboard', () => {
+  it('has no scoreboard after the last round when there is a bonus question', () => {
     const keys = buildSequence(input({ scorePages: [1, 1, 2], tieBreakers: 1 })).map((s) => s.key)
-    expect(keys.slice(-6)).toEqual([
-      'r3-scores',
-      'r3-scores-2',
-      'tb1',
-      'tb1-guesses',
-      'tb1-answer',
-      'final',
-    ])
+    expect(keys.filter((key) => key.startsWith('r3-scores'))).toEqual([])
+    expect(keys).toContain('r2-scores')
   })
 
-  it('labels the tie-breaker steps without a number', () => {
+  it('keeps the scoreboard after the last round for a quiz without a bonus question', () => {
+    const keys = buildSequence(input({ scorePages: [1, 1, 2] })).map((s) => s.key)
+    expect(keys.slice(-4)).toEqual(['r3-points', 'r3-scores', 'r3-scores-2', 'final'])
+  })
+
+  it('labels the bonus steps and the points step that also takes the guesses', () => {
     const steps = buildSequence(input({ tieBreakers: 1 }))
     const label = (key: string) => steps.find((s) => s.key === key)?.label
     expect(label('tb1')).toBe('★ Dogrywka')
-    expect(label('tb1-guesses')).toBe('Odpowiedzi drużyn · dogrywka')
+    expect(label('r3-points')).toBe('Punkty · runda 3 i dogrywka')
     expect(label('tb1-answer')).toBe('Odpowiedź · dogrywka')
+    expect(label('r2-points')).toBe('Punkty · runda 2')
   })
 
   it('shows admin-only steps the slide before them to the players', () => {
@@ -159,23 +158,14 @@ describe('buildSequence', () => {
     const audience = (key: string) => steps.find((s) => s.key === key)?.audience
     expect(audience('r1-points')).toBe('r1-answers')
     expect(audience('r3-points')).toBe('r3-answers')
-    expect(audience('tb1-guesses')).toBe('tb1')
     expect(audience('tb1')).toBe('tb1')
     expect(audience('lobby')).toBe('lobby')
     expect(audience('c1q1')).toBe('c1q1')
     expect(audience('final')).toBe('final')
   })
 
-  it('adds the tie-breaker steps once for one tie-breaker question', () => {
+  it('has no separate guess step any more', () => {
     const keys = buildSequence(input({ tieBreakers: 1 })).map((s) => s.key)
-    expect(keys.filter((key) => key.startsWith('tb'))).toEqual(['tb1', 'tb1-guesses', 'tb1-answer'])
-  })
-
-  it('keeps the keys and their order when tie-breakers are added later', () => {
-    const without = buildSequence(input()).map((s) => s.key)
-    const withTies = buildSequence(input({ tieBreakers: 3 })).map((s) => s.key)
-    expect(withTies.filter((key) => without.includes(key))).toEqual(without)
-    const beforeFinal = without.indexOf('final')
-    expect(withTies.slice(0, beforeFinal)).toEqual(without.slice(0, beforeFinal))
+    expect(keys.filter((key) => key.startsWith('tb'))).toEqual(['tb1', 'tb1-answer'])
   })
 })

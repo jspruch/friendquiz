@@ -28,12 +28,6 @@ const SCOREBOARDS = [
     '3 Gamma – 2 2 2 2 2 2 12',
     '4 Delta – 1 1 1 1 1 1 6',
   ],
-  [
-    '1 Alfa ▲ 1 4 4 2 3 3 2 5 4 2 29',
-    '1 Beta – 3 3 2 5 4 3 3 3 3 29',
-    '3 Gamma – 2 2 2 2 2 2 2 2 2 18',
-    '4 Delta – 1 1 1 1 1 1 1 1 1 9',
-  ],
 ]
 
 const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
@@ -71,6 +65,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
       }
     }
     await expect(host.getByText('Wszystkie pola uzupełnione')).toBeVisible()
+    if (round === 3) return
     await host.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }).click()
     await expect.poll(tvRows).toEqual(SCOREBOARDS[round - 1])
     expect(fake.db.scores).toHaveLength(round * Object.keys(POINTS[0]).length * 3)
@@ -181,21 +176,17 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tvShows(questionAnswer(3, 5))
   })
 
-  await test.step('enter points for all three rounds', async () => {
+  await test.step('enter points for rounds 1 and 2', async () => {
     await next()
     await enterPoints(1)
     await jumpTo('Odpowiedzi · kategorie 4–6')
     await tvShows(questionAnswer(6, 1))
     await next()
     await enterPoints(2)
-    await jumpTo('Odpowiedzi · kategorie 7–9')
-    await tvShows(questionAnswer(9, 1))
-    await next()
-    await enterPoints(3)
   })
 
-  await test.step('settle the tie for first place and the consolation prize with the tie-breaker', async () => {
-    await next()
+  await test.step('play the bonus question right after category 9, then the answers of round 3', async () => {
+    await jumpTo('★ Dogrywka')
     await tvShows(TIE_BREAKER.text)
     expect(await screenText(tv)).not.toContain('Grają')
     expect(await screenText(tv)).not.toContain('Wpiszcie odpowiedź na odwrocie karty.')
@@ -205,12 +196,20 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tvKeepsAnswersSecret()
 
     await next()
+    await tvShows(questionAnswer(9, 1))
+    await expect(tv.getByRole('timer')).toHaveCount(0)
+  })
+
+  await test.step('enter the points of round 3 with the bonus guesses and show the bonus answer', async () => {
+    await next()
+    await enterPoints(3)
     await host.getByLabel('Alfa', { exact: true }).fill('2000')
     await host.getByLabel('Beta', { exact: true }).fill('2600')
     await host.getByLabel('Gamma', { exact: true }).fill('2490')
     await host.getByLabel('Delta', { exact: true }).fill('2450')
-    await host.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }).click()
+    await host.getByRole('button', { name: 'Zapisz i pokaż odpowiedź na dogrywkę →' }).click()
     await tvShows('Nagroda pocieszenia')
+    expect(fake.db.scores).toHaveLength(3 * Object.keys(POINTS[0]).length * 3)
     const answer = await screenText(tv)
     expect(answer).toContain('Gamma 2 490 różnica 9 Delta')
     expect(answer).toContain('Delta 2 450 różnica 49 Nagroda pocieszenia')

@@ -22,8 +22,6 @@ const teams: Team[] = [
 function setup(overrides: Partial<Parameters<typeof GuessEntry>[0]> = {}) {
   const handlers = {
     onSave: vi.fn().mockResolvedValue(undefined),
-    onBack: vi.fn(),
-    onShow: vi.fn().mockResolvedValue(undefined),
   }
   const props = {
     question: makeQuestion({ text: 'Ile metrów ma Everest?', answer_number: 8849 }),
@@ -141,10 +139,10 @@ test('Enter and the arrows move between teams', () => {
   expect(document.activeElement).toBe(first)
 })
 
-test('the back button calls onBack', () => {
-  const { onBack } = setup()
-  fireEvent.click(screen.getByRole('button', { name: '← Wróć do pytania' }))
-  expect(onBack).toHaveBeenCalledTimes(1)
+test('is a section of the points step with no buttons of its own', () => {
+  setup()
+  expect(screen.getByRole('heading', { level: 2, name: 'Odpowiedzi drużyn · dogrywka' })).toBeTruthy()
+  expect(screen.queryAllByRole('button')).toEqual([])
 })
 
 test('an invalid draft marks the entry so the presenter can block leaving it', () => {
@@ -153,25 +151,14 @@ test('an invalid draft marks the entry so the presenter can block leaving it', (
   expect(document.querySelector('[data-entry] [aria-invalid="true"]')).toBe(field('Mądre Głowy'))
 })
 
-test('read only entry keeps the values, ignores typing and cannot be shown', async () => {
-  const { onSave, onShow } = setup({ readOnly: true })
+test('read only entry keeps the values and ignores typing', async () => {
+  const { onSave } = setup({ readOnly: true })
   expect(field('Quizowe Lisy').readOnly).toBe(true)
   expect(field('Quizowe Lisy').value).toBe('8000')
   fireEvent.change(field('Quizowe Lisy'), { target: { value: '9000' } })
-  await act(() => vi.advanceTimersByTimeAsync(1000))
+  await act(() => vi.advanceTimersByTimeAsync(ENTRY_SAVE_DELAY_MS))
   expect(field('Quizowe Lisy').value).toBe('8000')
   expect(onSave).not.toHaveBeenCalled()
-  const show = screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' })
-  expect((show as HTMLButtonElement).disabled).toBe(true)
-  fireEvent.click(show)
-  expect(onShow).not.toHaveBeenCalled()
-})
-
-test('showing calls onShow', async () => {
-  const { onShow } = setup()
-  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }))
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(onShow).toHaveBeenCalledTimes(1)
 })
 
 test('long names stay in the list with 30 teams', () => {

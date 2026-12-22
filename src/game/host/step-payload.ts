@@ -62,16 +62,33 @@ export function buildSteps(data: GameData): Step[] {
   })
 }
 
-const everyKey = buildSequence({
-  categories: Array.from({ length: 9 }, (_, index) => ({ position: index + 1, name: 'x' })),
-  scorePages: [99, 99, 99],
-  finalPages: 99,
-  tieBreakers: 3,
-}).map((step) => step.key)
+function allKeys(tieBreakers: number): string[] {
+  return buildSequence({
+    categories: Array.from({ length: 9 }, (_, index) => ({ position: index + 1, name: 'x' })),
+    scorePages: [99, 99, 99],
+    finalPages: 99,
+    tieBreakers,
+  }).map((step) => step.key)
+}
 
-export function indexOfKey(steps: Step[], key: string): number {
-  const exact = steps.findIndex((step) => step.key === key)
+const everyKey = (() => {
+  const keys = allKeys(3)
+  const lastScores = allKeys(0).filter((key) => key.startsWith('r3-scores'))
+  keys.splice(keys.indexOf('r3-points') + 1, 0, ...lastScores)
+  return keys
+})()
+
+function currentKey(key: string): string {
+  if (/^tb\d-guesses$/.test(key) || /^r3-scores(-\d+)?$/.test(key)) return 'r3-points'
+  return key
+}
+
+export function indexOfKey(steps: Step[], stored: string): number {
+  const exact = steps.findIndex((step) => step.key === stored)
   if (exact >= 0) return exact
+  const key = currentKey(stored)
+  const moved = steps.findIndex((step) => step.key === key)
+  if (moved >= 0) return moved
   const rank = everyKey.indexOf(key)
   if (rank < 0) return 0
   let found = 0

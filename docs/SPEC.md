@@ -67,7 +67,8 @@ React 19 + TypeScript (strict) + Vite, TanStack Router + TanStack Query, Tailwin
 ### Tie-breaker
 - One tie-breaker question per quiz, played in every game after the round 3 scoreboard, whatever the number of teams. Its answer is a number, usually a large one. Every team writes a guess; the admin types them all in.
 - The question is written in the quiz editor beforehand. It can have media, like regular questions.
-- After reading the question, the presenter starts a one-minute countdown (`Odliczanie na ekranie`, `▶ Start`, `↺ Od nowa`). The TV shows it under the question (`1:00` → `0:00` with a bar, then `Czas minął!`); it keeps running while the presenter types the guesses and goes away with the answer slide.
+- After reading the question, the presenter starts a one-minute countdown (`Odliczanie na ekranie`, `▶ Start`, `↺ Od nowa`). The TV shows it under the question (`1:00` → `0:00` with a bar, then `Czas minął!`); it goes away with the next slide.
+- The tie-breaker question comes right after question 5 of category 9, before the answers of round 3. The presenter types the guesses on the same step as the round 3 points, and the tie-breaker answer comes right before the final results; there is no scoreboard after round 3.
 - Podium: teams tied on points for a place that touches the podium (1–3) are ordered by how close their guess is, above or below the answer: the closer team takes the higher place. One question settles every such tie. Equally close guesses share the place, and a team without a guess comes after the teams with one. Ties that start below the podium, and ties on the scoreboards between rounds, share a place: 1, 2, 2, 4.
 - Consolation prize („Nagroda pocieszenia”): among the teams outside the podium (place 4 and below after the tie-breaker), the team with the closest guess wins it. Podium teams' guesses don't count for it. Equally close teams share it. Nobody gets it when no team outside the podium has a guess, so there is none with 3 teams or fewer.
 - The answer slide lists every team's guess, closest first, with the place won next to the teams that were tied on the podium („1. miejsce”) and the consolation prize highlighted. The final results name the prize winners under the table.
@@ -80,12 +81,13 @@ for round in 1..3:
   for category in round:
     Category intro
     Question 1..5
+  if round 3: Tie-breaker question
   Answers recap (15 answers of the round)
-  [admin-only: score entry]  →  Scoreboard
-Tie-breaker question  →  [admin-only: guess entry]  →  Tie-breaker answer
+  if round 1 or 2: [admin-only: score entry]  →  Scoreboard
+  if round 3: [admin-only: score entry and tie-breaker guesses]  →  Tie-breaker answer
 Final results
 ```
-This gives 64 audience slides (more when the scoreboards or final results need more pages).
+This gives 63 audience slides (more when the scoreboards or final results need more pages).
 
 ## Data model (Postgres)
 ```
