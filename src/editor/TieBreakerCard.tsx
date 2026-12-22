@@ -78,12 +78,10 @@ function NumberField({
 
 export function TieBreakerCard({
   question,
-  number,
   onChange,
   media,
 }: {
   question: Question
-  number: number
   onChange: (patch: QuestionPatch) => Promise<void>
   media?: ReactNode
 }) {
@@ -93,7 +91,7 @@ export function TieBreakerCard({
 
   return (
     <section className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5 focus-within:border-primary focus-within:shadow-[0_0_0_1px_var(--primary)]">
-      <h2 className="m-0 text-base font-bold">Pytanie dogrywkowe {number}</h2>
+      <h2 className="m-0 text-base font-bold">Pytanie dogrywkowe</h2>
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
         Treść pytania
         <textarea

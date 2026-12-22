@@ -74,7 +74,7 @@ function DesktopEditorSkeleton() {
       >
         <div className="box-border flex max-w-full flex-[1_1_270px] flex-col gap-1 self-start rounded-[14px] border border-border bg-card p-4">
           <div className="px-2 pt-1 pb-2 text-xs font-bold tracking-[0.06em] uppercase">
-            <TextSkeleton>Struktura · 0/48</TextSkeleton>
+            <TextSkeleton>Struktura · 0/46</TextSkeleton>
           </div>
           {Array.from({ length: CATEGORIES }, (_, index) => (
             <Fragment key={index}>

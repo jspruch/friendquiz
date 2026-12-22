@@ -178,7 +178,7 @@ export function createFake(origin: string) {
       created_at: quiz.created_at,
       updated_at: quiz.updated_at,
       completed_questions: done,
-      is_finished: done === 48 && named === 9,
+      is_finished: done === 46 && named === 9,
     }
   }
 
@@ -485,9 +485,7 @@ export function createFake(origin: string) {
         db.questions.push({ ...blank, id: randomUUID(), quiz_id: quiz.id, category_id: category.id, position: n })
       }
     }
-    for (let n = 1; n <= 3; n++) {
-      db.questions.push({ ...blank, id: randomUUID(), quiz_id: quiz.id, category_id: null, position: n })
-    }
+    db.questions.push({ ...blank, id: randomUUID(), quiz_id: quiz.id, category_id: null, position: 1 })
     return { status: 200, body: quiz.id }
   }
 

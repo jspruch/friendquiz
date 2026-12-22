@@ -119,16 +119,14 @@ function seed({ finished }: { finished: boolean }) {
       )
     }
   }
-  for (let position = 1; position <= 3; position += 1) {
-    questions.push(
-      question({
-        id: `tb-${position}`,
-        position,
-        text: finished ? `Dogrywka ${position}` : '',
-        answer_number: finished ? position : null,
-      }),
-    )
-  }
+  questions.push(
+    question({
+      id: 'tb-1',
+      position: 1,
+      text: finished ? 'Dogrywka' : '',
+      answer_number: finished ? 1 : null,
+    }),
+  )
   db.questions = questions
   db.updates = []
   db.swaps = []
@@ -277,7 +275,7 @@ test('shows the top bar with the quiz name and the number of finished questions'
   await openPhone()
   const bar = screen.getByRole('banner')
   expect(within(bar).getByText('Świąteczny Quiz')).toBeTruthy()
-  expect(within(bar).getByRole('status').textContent).toBe('✓ Zapisano · 44/48 pytań')
+  expect(within(bar).getByRole('status').textContent).toBe('✓ Zapisano · 44/46 pytań')
   const back = within(bar).getByRole('link', { name: 'Wróć do listy quizów' })
   expect(back.getAttribute('href')).toBe('/quizzes')
 })
@@ -297,7 +295,7 @@ test('lists every category with its progress and the tie-breakers in the select'
   expect(labels).toHaveLength(10)
   expect(labels).toContain('3 · Filmy świąteczne (5/5)')
   expect(labels).toContain('2 · Sporty zimowe (4/5)')
-  expect(labels.at(-1)).toBe('★ Dogrywka (0/3)')
+  expect(labels.at(-1)).toBe('★ Dogrywka (0/1)')
   expect(select.value).toBe('2')
 })
 
@@ -318,7 +316,7 @@ test('keeps the chosen category in the address', async () => {
   )
   await userEvent.selectOptions(screen.getByLabelText('Wybierz kategorię'), 'tb')
   await waitFor(() => expect(history.location.search).toContain('c=tb'))
-  expect(screen.getByRole('heading', { name: 'Pytanie dogrywkowe 1' })).toBeTruthy()
+  expect(screen.getAllByRole('heading', { name: 'Pytanie dogrywkowe' })).toHaveLength(1)
 })
 
 test('opens the first unfinished question and shows the others as rows', async () => {
@@ -500,9 +498,9 @@ test('keeps the name field open while the new name is empty', async () => {
 test('shows the save progress in the top bar', async () => {
   await openPhone()
   await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowe')
-  expect(screen.getByRole('status').textContent).toBe('Zapisywanie… · 44/48 pytań')
+  expect(screen.getByRole('status').textContent).toBe('Zapisywanie… · 44/46 pytań')
   await waitFor(
-    () => expect(screen.getByRole('status').textContent).toBe('✓ Zapisano · 44/48 pytań'),
+    () => expect(screen.getByRole('status').textContent).toBe('✓ Zapisano · 44/46 pytań'),
     waitLong,
   )
 })

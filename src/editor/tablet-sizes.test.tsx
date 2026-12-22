@@ -100,7 +100,7 @@ test('question rows keep a 44 px edit button below 1280 px', () => {
 })
 
 test('tie-breaker cards keep 16 px text below 1280 px', () => {
-  render(<TieBreakerCard question={makeQuestion({ category_id: null })} number={1} onChange={change} />)
+  render(<TieBreakerCard question={makeQuestion({ category_id: null })} onChange={change} />)
   for (const label of ['Treść pytania', 'Poprawna odpowiedź (liczba)']) {
     const field = screen.getByLabelText(label)
     expect(growsAtTabletWidth(field)).toEqual([])

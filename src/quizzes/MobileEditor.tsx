@@ -21,13 +21,13 @@ import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
 import type { Question, QuestionPatch } from '@/editor/types'
 import { useAutosavedText } from '@/editor/useAutosavedText'
+import { TIE_BREAKERS, TOTAL_QUESTIONS } from '@/lib/quiz-shape'
 import { START_HINT } from '@/quizzes/editor-copy'
 import { QuizNameField } from '@/quizzes/QuizNameField'
 
 export type Target = number | 'tb'
 export type MoveResult = 'moved' | 'failed' | 'skipped'
 
-const TOTAL_QUESTIONS = 48
 const SCROLL_DELAY_MS = 300
 
 function byPosition(a: { position: number }, b: { position: number }) {
@@ -294,11 +294,10 @@ function MobileTieBreakers({
 }) {
   return (
     <>
-      {questions.map((question, index) => (
+      {questions.map((question) => (
         <TieBreakerCard
           key={question.id}
           question={question}
-          number={index + 1}
           onChange={(patch) => onChange(question.id, patch)}
           media={
             <MediaEditor
@@ -441,7 +440,7 @@ export function MobileEditor({
                 </option>
               ))}
               <option value="tb">
-                ★ Dogrywka ({tieBreakers.filter((question) => question.is_complete).length}/3)
+                {`★ Dogrywka (${tieBreakers.filter((question) => question.is_complete).length}/${TIE_BREAKERS})`}
               </option>
             </select>
             <SelectChevron />

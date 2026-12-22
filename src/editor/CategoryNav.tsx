@@ -1,8 +1,7 @@
 import { Fragment } from 'react'
 import { isBlank } from './blank'
+import { TIE_BREAKERS, TOTAL_QUESTIONS } from '@/lib/quiz-shape'
 import { categoryBadgeClasses, categoryIndex } from './category-colors'
-
-const TOTAL_QUESTIONS = 48
 
 function doneColor(done: number, total: number) {
   return done === total ? 'text-[#166534]' : 'text-[#92400E]'
@@ -102,8 +101,8 @@ export function CategoryNav({
         badge="★"
         badgeClass="bg-[#A16207]"
         name="Dogrywka"
-        done={`${tieBreakersDone}/3`}
-        doneClass={doneColor(tieBreakersDone, 3)}
+        done={`${tieBreakersDone}/${TIE_BREAKERS}`}
+        doneClass={doneColor(tieBreakersDone, TIE_BREAKERS)}
         selected={current === 'tb'}
         tint="color-mix(in srgb, #A16207 12%, white)"
         onClick={() => onSelect('tb')}

@@ -14,11 +14,7 @@ export const CATEGORY_NAMES = [
   'Przyroda',
 ]
 
-export const TIE_BREAKERS = [
-  { text: 'Ile metrów ma najwyższy szczyt Polski?', number: 2499 },
-  { text: 'Ile kilometrów ma równik?', number: 40075 },
-  { text: 'Ile lat ma Wszechświat w milionach?', number: 13800 },
-]
+export const TIE_BREAKER = { text: 'Ile metrów ma najwyższy szczyt Polski?', number: 2499 }
 
 export const CLIP_URL = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
 export const CLIP_CATEGORY = 3
@@ -79,9 +75,7 @@ export function fillQuiz(fake: FakeSupabase, quizId: string) {
       fake.setQuestion(quizId, category, number, { text, answer })
     }
   }
-  TIE_BREAKERS.forEach((tieBreaker, index) => {
-    fake.setTieBreaker(quizId, index + 1, { text: tieBreaker.text, answer_number: tieBreaker.number })
-  })
+  fake.setTieBreaker(quizId, 1, { text: TIE_BREAKER.text, answer_number: TIE_BREAKER.number })
 }
 
 export function answerLeaks(fake: FakeSupabase, quizId: string): string[] {

@@ -24,7 +24,7 @@ test('shows the name, the edit time and the progress', () => {
   setup()
   expect(screen.getByRole('heading', { name: 'Świąteczny Quiz 2026' })).toBeTruthy()
   expect(screen.getByText('Edytowano 2 godz. temu')).toBeTruthy()
-  expect(screen.getByText('31/48 pytań')).toBeTruthy()
+  expect(screen.getByText('31/46 pytań')).toBeTruthy()
 })
 
 test('shows the draft badge while the quiz is unfinished', () => {
@@ -34,7 +34,7 @@ test('shows the draft badge while the quiz is unfinished', () => {
 })
 
 test('shows the ready badge when the quiz is finished', () => {
-  setup({ isFinished: true, completedQuestions: 48 })
+  setup({ isFinished: true, completedQuestions: 46 })
   expect(screen.getByText('Gotowy')).toBeTruthy()
   expect(screen.queryByText('Szkic')).toBeNull()
 })
@@ -53,7 +53,7 @@ test('disables play with a hint while the quiz is unfinished', () => {
 test('offers the play link without a hint when the quiz is finished', () => {
   setup({
     isFinished: true,
-    completedQuestions: 48,
+    completedQuestions: 46,
     playLink: <a href="/quizzes/quiz-1/play">▶ Graj</a>,
   })
   expect(screen.getByRole('link', { name: '▶ Graj' }).getAttribute('href')).toBe(
@@ -80,7 +80,7 @@ test('renders the open link as a pencil icon named after the quiz', () => {
 test('puts play first, then open, then delete', () => {
   setup({
     isFinished: true,
-    completedQuestions: 48,
+    completedQuestions: 46,
     playLink: <a href="/quizzes/quiz-1/play">▶ Graj</a>,
   })
   const order = screen

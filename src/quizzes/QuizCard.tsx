@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
 import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-
-const TOTAL_QUESTIONS = 48
+import { TOTAL_QUESTIONS } from '@/lib/quiz-shape'
 
 export type OpenLinkProps = { 'aria-label': string; children: ReactNode }
 

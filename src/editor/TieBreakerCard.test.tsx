@@ -20,7 +20,7 @@ function setup(
 ) {
   const handler = onChange ?? vi.fn().mockResolvedValue(undefined)
   const view = render(
-    <TieBreakerCard question={question} number={1} onChange={handler} media={media} />,
+    <TieBreakerCard question={question} onChange={handler} media={media} />,
   )
   return { onChange: handler, ...view }
 }
@@ -30,7 +30,7 @@ const text = () => screen.getByLabelText('Treść pytania') as HTMLTextAreaEleme
 
 test('shows the heading, the question and the hint', () => {
   setup()
-  expect(screen.getByRole('heading', { name: 'Pytanie dogrywkowe 1' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Pytanie dogrywkowe' })).toBeTruthy()
   expect(text().value).toBe('Z jakiego filmu pochodzi ten kadr?')
   expect(screen.getByText('Wygrywa drużyna, która poda liczbę najbliższą odpowiedzi.')).toBeTruthy()
 })

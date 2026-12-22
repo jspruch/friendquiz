@@ -64,7 +64,7 @@ const movies: Row = {
   id: '22222222-2222-4222-8222-222222222222',
   name: 'Wieczór Filmowy',
   updated_at: hoursAgo(30),
-  completed_questions: 48,
+  completed_questions: 46,
   is_finished: true,
 }
 const geography: Row = {
@@ -184,8 +184,8 @@ test("shows the person's quizzes with their progress", async () => {
   renderApp()
   expect(await screen.findByRole('heading', { level: 2, name: christmas.name })).toBeTruthy()
   expect(screen.getByRole('heading', { level: 2, name: movies.name })).toBeTruthy()
-  expect(screen.getByText('31/48 pytań')).toBeTruthy()
-  expect(screen.getByText('48/48 pytań')).toBeTruthy()
+  expect(screen.getByText('31/46 pytań')).toBeTruthy()
+  expect(screen.getByText('46/46 pytań')).toBeTruthy()
   expect(screen.getByText('Edytowano 2 godz. temu')).toBeTruthy()
 })
 

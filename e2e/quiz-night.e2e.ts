@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import {
   CATEGORY_NAMES,
   PNG,
-  TIE_BREAKERS,
+  TIE_BREAKER,
   answerLeaks,
   expect,
   fillQuiz,
@@ -101,10 +101,10 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
 
     fillQuiz(fake, quizId)
     await host.reload()
-    await expect(host.getByText('Struktura · 48/48')).toBeVisible()
+    await expect(host.getByText('Struktura · 46/46')).toBeVisible()
     await host.getByRole('link', { name: '← Wszystkie quizy' }).click()
     await expect(host.getByText('Gotowy')).toBeVisible()
-    await expect(host.getByText('48/48 pytań')).toBeVisible()
+    await expect(host.getByText('46/46 pytań')).toBeVisible()
   })
 
   await test.step('enter three teams and open the screen for the players', async () => {
@@ -194,7 +194,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
   await test.step('settle the tie for first place with a tie-breaker', async () => {
     await next()
     await tvShows('Grają: Alfa, Beta')
-    await tvShows(TIE_BREAKERS[0].text)
+    await tvShows(TIE_BREAKER.text)
     expect(await screenText(tv)).not.toContain('Gamma')
     await tvKeepsAnswersSecret()
 

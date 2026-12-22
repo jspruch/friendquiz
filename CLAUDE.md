@@ -8,7 +8,7 @@ Friendquiz is a pub-quiz style web app for hosting quizzes for friends. It is a 
 
 Current state: Google sign-in (PKCE), first-login onboarding (display name stored in `profiles`) and the quiz list at `/quizzes`: a person sees their own quizzes and can search, sort, create and delete them. `/quizzes/$quizId/edit` is the quiz editor (build step 3: text, answers, tie-breakers, question images and YouTube clips). All UI copy is Polish.
 
-**Quiz data.** Tables `quizzes`, `categories` and `questions`, the view `quiz_overview` (each quiz with its progress and whether it is finished) and the function `create_quiz(quiz_name)`, which creates a quiz with its 9 categories and 48 questions. The browser can't insert or delete categories or questions, only fill them in. The list reads `quiz_overview` through TanStack Query (`src/quizzes/quizzes.ts`). Row level security keeps each admin to their own quizzes.
+**Quiz data.** Tables `quizzes`, `categories` and `questions`, the view `quiz_overview` (each quiz with its progress and whether it is finished) and the function `create_quiz(quiz_name)`, which creates a quiz with its 9 categories and 46 questions (45 and one tie-breaker; the counts are in `src/lib/quiz-shape.ts`). The browser can't insert or delete categories or questions, only fill them in. The list reads `quiz_overview` through TanStack Query (`src/quizzes/quizzes.ts`). Row level security keeps each admin to their own quizzes.
 
 **Editor.** The editor route reads the quiz by id with `editorQuery(quizId)` (`src/editor/editor-data.ts`, key `['editor', quizId]`): three parallel reads of `quiz_overview`, `categories` and `questions`. It goes back to `/quizzes` when the result is `null`, which includes ids that are not uuids. The page is `src/quizzes/QuizEditorPage.tsx`; the components are in `src/editor`. The selected category is the `c` search parameter (`1`-`9` or `tb` for the tie-breakers; anything else opens category 1). Questions start collapsed except the first incomplete one, and `Edytuj` opens a row.
 
@@ -69,7 +69,7 @@ Tests need no env vars or Supabase project.
 
 **Styling.** Tailwind 4 with shadcn/ui (radix, nova). Theme variables and the brand, category and team colours are in `src/index.css`. UI primitives are in `src/components/ui`; `AuthLayout` and `Logo` are shared. The `@` alias points to `src`.
 
-**Database.** Migrations are in `supabase/migrations`. They are run by hand in the Supabase SQL editor. A migration that has been run must not be edited: add a new one instead. `20261220190000_create_profiles.sql` and `20261220210000_create_quizzes.sql` have been run.
+**Database.** Migrations are in `supabase/migrations`. They are run by hand in the Supabase SQL editor. A migration that has been run must not be edited: add a new one instead. `create_profiles`, `create_quizzes`, `quiz_editor` and `game_sessions` have been run; `20261222120000_one_tie_breaker.sql` has not been run yet.
 
 **Game slides.** `src/game/` holds what the players see on a TV. `slide-types.ts` has the `SlidePayload` union (one variant per `kind`: `lobby`, `category`, `question`, `answers`, `scoreboard`, `tiebreak-question`, `tiebreak-answer`, `final`), `payloads.ts` builds payloads from editor data, `sequence.ts` builds the steps and `pages.ts` splits scoreboards (12 teams a page) and final results (podium and 10 others, then 12 a page). Payloads are plain JSON, so they can travel over Realtime. `scoreboard` and `final` payloads carry `total`, the number of all teams, because a page only holds its own rows.
 

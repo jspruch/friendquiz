@@ -181,11 +181,10 @@ function TieBreakerView({
       <div className="rounded-l-none rounded-r-[14px] border border-l-[6px] border-border border-l-[#A16207] bg-card p-5">
         <h2 className="m-0 text-xl font-bold">Dogrywka</h2>
       </div>
-      {questions.map((question, index) => (
+      {questions.map((question) => (
         <TieBreakerCard
           key={question.id}
           question={question}
-          number={index + 1}
           onChange={(patch) => onChange(question.id, patch)}
           media={
             <MediaEditor

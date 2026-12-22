@@ -81,7 +81,7 @@ function CreateQuizForm({
       </div>
       <DialogDescription className="m-0 rounded-[12px] bg-secondary px-4 py-3.5 text-[13px] leading-normal text-secondary-foreground">
         Quiz zostanie utworzony z pustą strukturą: <strong>9 kategorii × 5 pytań</strong> +{' '}
-        <strong>3 pytania dogrywkowe</strong>. Nazwy kategorii i pytania uzupełnisz w edytorze.
+        <strong>1 pytanie dogrywkowe</strong>. Nazwy kategorii i pytania uzupełnisz w edytorze.
       </DialogDescription>
       {failed && (
         <p role="alert" className="m-0 text-[13px] text-destructive">

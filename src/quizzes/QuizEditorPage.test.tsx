@@ -140,16 +140,14 @@ function seed({ finished }: { finished: boolean }) {
       )
     }
   }
-  for (let position = 1; position <= 3; position += 1) {
-    questions.push(
-      blank({
-        id: `tb-${position}`,
-        position,
-        text: finished ? `Dogrywka ${position}` : '',
-        answer_number: finished ? position : null,
-      }),
-    )
-  }
+  questions.push(
+    blank({
+      id: 'tb-1',
+      position: 1,
+      text: finished ? 'Dogrywka' : '',
+      answer_number: finished ? 1 : null,
+    }),
+  )
   db.questions = questions
   db.failQuestionUpdates = 0
   db.failAllQuestionUpdates = false
@@ -171,7 +169,7 @@ function overview() {
     name: mocks.db.quiz.name,
     updated_at: '2026-12-20T10:00:00Z',
     completed_questions: completed,
-    is_finished: completed === 48 && categories.every((category) => filled(category.name)),
+    is_finished: completed === 46 && categories.every((category) => filled(category.name)),
   }
 }
 
@@ -356,7 +354,7 @@ test('opens the category named in the address', async () => {
 test('opens the tie-breakers when the address asks for them', async () => {
   await openEditor(`/quizzes/${QUIZ_ID}/edit?c=tb`)
   expect(screen.getByRole('heading', { name: 'Dogrywka' })).toBeTruthy()
-  expect(screen.getByRole('heading', { name: 'Pytanie dogrywkowe 3' })).toBeTruthy()
+  expect(screen.getAllByRole('heading', { name: 'Pytanie dogrywkowe' })).toHaveLength(1)
   expect(navRow(/Dogrywka/).getAttribute('aria-current')).toBe('true')
 })
 
@@ -401,8 +399,8 @@ test('shows the progress of each category', async () => {
   await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
   expect(navRow(/Tradycje/).textContent).toContain('5/5')
   expect(navRow(/Sporty zimowe/).textContent).toContain('4/5')
-  expect(navRow(/Dogrywka/).textContent).toContain('0/3')
-  expect(screen.getByText('Struktura · 44/48')).toBeTruthy()
+  expect(navRow(/Dogrywka/).textContent).toContain('0/1')
+  expect(screen.getByText('Struktura · 44/46')).toBeTruthy()
 })
 
 test('updates the progress after a question is filled in', async () => {
@@ -411,7 +409,7 @@ test('updates the progress after a question is filled in', async () => {
   await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
   await userEvent.tab()
   await waitFor(() => expect(navRow(/Sporty zimowe/).textContent).toContain('5/5'), waitLong)
-  expect(screen.getByText('Struktura · 45/48')).toBeTruthy()
+  expect(screen.getByText('Struktura · 45/46')).toBeTruthy()
 })
 
 test('keeps the progress when the answers to two saves arrive in the wrong order', async () => {
@@ -449,10 +447,10 @@ test('keeps the progress when the answers to two saves arrive in the wrong order
   await waitFor(() => expect(updates()).toHaveLength(1), waitLong)
   await userEvent.type(screen.getByLabelText('Poprawna odpowiedź'), 'Odpowiedź')
   await userEvent.tab()
-  await waitFor(() => expect(screen.getByText('Struktura · 45/48')).toBeTruthy(), waitLong)
+  await waitFor(() => expect(screen.getByText('Struktura · 45/46')).toBeTruthy(), waitLong)
   await act(async () => release())
   await new Promise((resolve) => setTimeout(resolve, 200))
-  expect(screen.getByText('Struktura · 45/48')).toBeTruthy()
+  expect(screen.getByText('Struktura · 45/46')).toBeTruthy()
   expect(navRow(/Sporty zimowe/).textContent).toContain('5/5')
 })
 
@@ -529,9 +527,9 @@ test('refreshes the quiz list when a save finishes after the editor is closed', 
     return true
   })
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))
-  expect(await screen.findByText('44/48 pytań')).toBeTruthy()
+  expect(await screen.findByText('44/46 pytań')).toBeTruthy()
   await act(async () => openGate())
-  expect(await screen.findByText('45/48 pytań')).toBeTruthy()
+  expect(await screen.findByText('45/46 pytań')).toBeTruthy()
 })
 
 test('explains a failed save and retries', async () => {

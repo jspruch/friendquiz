@@ -26,10 +26,9 @@ The bonus question was replaced by tie-breakers and the app was renamed after th
 | File | Design says | Use instead |
 |---|---|---|
 | Login, Register, Main | PubQuiz | Friendquiz |
-| Main, QuizEditor, MobileEditor | …/46 | …/48 |
 | Main, QuizEditor, MobileEditor | „▶ Graj” / „▶ Rozpocznij grę” always active | disabled until the quiz is finished |
-| CreateQuiz | 1 pytanie bonusowe | 3 pytania dogrywkowe |
-| QuizEditor | ★ Pytanie bonusowe · 0/1 | ★ Dogrywka · 0/3 |
+| CreateQuiz | 1 pytanie bonusowe | 1 pytanie dogrywkowe |
+| QuizEditor | ★ Pytanie bonusowe · 0/1 | ★ Dogrywka · 0/1 |
 | Lobby | 9 kategorii · 45 pytań · 1 bonus | 9 kategorii · 45 pytań |
 | Lobby | Kategorie 7–9 + bonus | Kategorie 7–9 |
 | Bonus | PYTANIE BONUSOWE / Ostatnie pytanie | DOGRYWKA / Dogrywka |
@@ -55,7 +54,7 @@ React 19 + TypeScript (strict) + Vite, TanStack Router + TanStack Query, Tailwin
 - Audience screen (`/screen/:code`) needs no login.
 
 ## Game rules
-- Quiz = 9 categories × 5 questions + 3 tie-breaker questions (the number 3 is *(proposed)*). There is no bonus question.
+- Quiz = 9 categories × 5 questions + 1 tie-breaker question. There is no bonus question.
 - Rounds: categories 1–3, 4–6, 7–9.
 - Question media: none, image (upload to Storage) or **YouTube link only** (no video upload). YouTube has start/end time, sound on/off, autoplay, "hide video title".
 - Scoring: teams are entered before the game. After each round the admin enters points per team per category (0–5, empty = 0), then the scoreboard is shown to players. Final results with podium at the end.
@@ -63,7 +62,7 @@ React 19 + TypeScript (strict) + Vite, TanStack Router + TanStack Query, Tailwin
 
 ### Finished and unfinished quizzes
 - An unfinished quiz cannot be played. "Graj" and "Rozpocznij grę" are disabled, `/quizzes/:quizId/play` redirects to the editor, and creating a game session checks it again.
-- A quiz is finished ("Gotowy", 48/48) when all 9 categories have a name and all 48 questions have text and an answer. A question with media type image or YouTube also needs its image or a valid link *(proposed)*.
+- A quiz is finished ("Gotowy", 46/46) when all 9 categories have a name and all 46 questions have text and an answer. A question with media type image or YouTube also needs its image or a valid link *(proposed)*.
 
 ### Tie-breakers
 - Used only when teams are tied. Each tie-breaker question has a number as its answer, usually a large one. The team whose guess is closest wins, whether it is above or below the answer.
@@ -94,7 +93,7 @@ profiles     (id uuid pk = auth.users.id, display_name text, created_at)
 quizzes      (id uuid pk, owner_id uuid → profiles, name text, created_at, updated_at)
 categories   (id uuid pk, quiz_id → quizzes on delete cascade, position int 1..9, name text, unique(quiz_id, position))
 questions    (id uuid pk, quiz_id → quizzes on delete cascade, category_id → categories null (null = tie-breaker),
-              position int (1..5 in a category, 1..3 for tie-breakers), text text,
+              position int (1..5 in a category, 1 for the tie-breaker), text text,
               answer text (category questions), answer_number numeric (tie-breakers),
               media_type text check in ('none','image','youtube'),
               image_path text, youtube_url text, yt_start int, yt_end int,

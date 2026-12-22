@@ -21,6 +21,12 @@ test('creates a quiz with the trimmed name', async () => {
   await waitFor(() => expect(onCreate).toHaveBeenCalledWith('Quiz świąteczny'))
 })
 
+test('says the quiz gets one tie-breaker question', () => {
+  setup()
+  const description = screen.getByText(/Quiz zostanie utworzony z pustą strukturą/)
+  expect(description.textContent).toContain('9 kategorii × 5 pytań + 1 pytanie dogrywkowe.')
+})
+
 test('asks for a name when the field is empty', async () => {
   const user = userEvent.setup()
   const { onCreate } = setup()

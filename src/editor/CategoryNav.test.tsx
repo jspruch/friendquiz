@@ -29,14 +29,14 @@ function setup(overrides: Partial<Parameters<typeof CategoryNav>[0]> = {}) {
   return { onSelect }
 }
 
-test('shows the overall progress out of 48', () => {
+test('shows the overall progress out of 46', () => {
   setup()
-  expect(screen.getByText('Struktura · 41/48')).toBeTruthy()
+  expect(screen.getByText('Struktura · 41/46')).toBeTruthy()
 })
 
-test('counts finished tie-breakers in the overall progress', () => {
-  setup({ tieBreakersDone: 3 })
-  expect(screen.getByText('Struktura · 44/48')).toBeTruthy()
+test('counts the finished tie-breaker in the overall progress', () => {
+  setup({ tieBreakersDone: 1 })
+  expect(screen.getByText('Struktura · 42/46')).toBeTruthy()
 })
 
 test('shows every category with its name and progress', () => {
@@ -72,7 +72,7 @@ test('shows the tie-breaker row with its progress', () => {
   setup({ tieBreakersDone: 1 })
   const row = screen.getByRole('button', { name: /Dogrywka/ })
   expect(row.textContent).toContain('★')
-  expect(row.textContent).toContain('1/3')
+  expect(row.textContent).toContain('1/1')
 })
 
 test('marks the current category', () => {
