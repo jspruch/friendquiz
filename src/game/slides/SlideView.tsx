@@ -84,6 +84,7 @@ export function SlideView({
           page={payload.page}
           pages={payload.pages}
           total={payload.total}
+          tie={payload.tie ?? false}
         />
       )
   }

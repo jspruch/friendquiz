@@ -178,12 +178,14 @@ export function FinalSlide({
   rows,
   page,
   total,
+  tie = false,
 }: {
   quizName: string
   rows: FinalRow[]
   page: number
   pages: number
   total: number
+  tie?: boolean
 }) {
   const header = <SlideTopBar quizName={quizName} right="Wyniki końcowe · maks. 45 pkt" />
 
@@ -210,6 +212,11 @@ export function FinalSlide({
 
   const podium = rows.filter((row) => row.place <= 3)
   const others = rows.filter((row) => row.place > 3)
+  const note = tie ? (
+    <p className="mt-[8px] text-[15px] text-[#C7D2FE]">
+      Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
+    </p>
+  ) : null
   return (
     <div className="flex h-full w-full flex-col">
       {header}
@@ -220,12 +227,13 @@ export function FinalSlide({
         <div className="flex min-h-0 flex-1 items-end gap-[48px]">
           <div className="flex min-w-0 flex-1 flex-col">
             <Podium rows={podium} />
+            {others.length === 0 && note}
           </div>
           {others.length > 0 && (
             <div className="flex w-[440px] flex-none flex-col gap-[12px]">
               <h2 className="text-[18px] font-bold text-[#C7D2FE]">Pozostałe miejsca</h2>
               <FinalTable rows={others} budget={FIRST_PAGE_BUDGET} widths={NARROW_COLUMNS} />
-              <p className="mt-[8px] text-[15px] text-[#C7D2FE]">Remis? Rozstrzyga dogrywka.</p>
+              {note}
             </div>
           )}
         </div>

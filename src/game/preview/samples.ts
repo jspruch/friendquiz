@@ -150,6 +150,7 @@ function finalResults(label: string, count: number, page: number, ties: number[]
       page,
       pages: finalPageCount(all),
       total: count,
+      tie: ties.some((place) => place <= 3),
     },
   }
 }

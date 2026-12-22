@@ -21,6 +21,7 @@ export type TieBreakPlan = {
 const CATEGORIES_PER_ROUND = 3
 const PODIUM = 3
 const MAX_TIE_BREAKERS = 3
+const RELATIVE_TOLERANCE = 1e-12
 
 function round6(value: number): number {
   return Math.round(value * 1e6) / 1e6
@@ -74,7 +75,24 @@ export function changes(previous: Standing[], current: Standing[]): Map<string, 
 
 function distance(question: Question, guess: number | undefined): number {
   if (guess === undefined || question.answer_number === null) return Infinity
-  return round6(Math.abs(round6(guess) - round6(question.answer_number)))
+  return Math.abs(guess - question.answer_number)
+}
+
+function sameDistance(a: number, b: number): boolean {
+  if (a === b) return true
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return false
+  return Math.abs(a - b) <= RELATIVE_TOLERANCE * Math.max(a, b)
+}
+
+function byDistance(a: number, b: number): number {
+  return sameDistance(a, b) ? 0 : a - b
+}
+
+function podiumTie(rows: Standing[]): boolean {
+  return rows.some(
+    (row, index) =>
+      row.place <= PODIUM && rows.some((other, at) => at !== index && other.place === row.place),
+  )
 }
 
 export function planTieBreaks(
@@ -86,7 +104,6 @@ export function planTieBreaks(
   let ranked = standings(teams, points, 3)
   const groups: TieBreakGroup[] = []
   const available = Math.min(MAX_TIE_BREAKERS, tieBreakers.length)
-  let unresolved = false
 
   while (true) {
     const start = ranked.findIndex(
@@ -98,10 +115,7 @@ export function planTieBreaks(
     let end = start
     while (end < ranked.length && ranked[end].place === place) end += 1
 
-    if (groups.length >= available) {
-      unresolved = true
-      break
-    }
+    if (groups.length >= available) break
 
     const question = tieBreakers[groups.length]
     const run = ranked.slice(start, end)
@@ -115,12 +129,12 @@ export function planTieBreaks(
     const distances = new Map(
       run.map((row) => [row.team.id, distance(question, guesses.get(row.team.id)?.get(question.id))]),
     )
-    const sorted = [...run].sort(
-      (a, b) => (distances.get(a.team.id) ?? Infinity) - (distances.get(b.team.id) ?? Infinity),
+    const sorted = [...run].sort((a, b) =>
+      byDistance(distances.get(a.team.id) ?? Infinity, distances.get(b.team.id) ?? Infinity),
     )
     const settled = sorted.map((row) => {
-      const first = sorted.findIndex(
-        (other) => distances.get(other.team.id) === distances.get(row.team.id),
+      const first = sorted.findIndex((other) =>
+        sameDistance(distances.get(other.team.id) ?? Infinity, distances.get(row.team.id) ?? Infinity),
       )
       return { ...row, place: place + first }
     })
@@ -130,7 +144,7 @@ export function planTieBreaks(
     if (!answered) break
   }
 
-  return { steps: groups.length, groups, final: ranked, unresolved }
+  return { steps: groups.length, groups, final: ranked, unresolved: podiumTie(ranked) }
 }
 
 export function guessRows(group: TieBreakGroup, guesses: Guesses): Guess[] {
@@ -150,12 +164,17 @@ export function guessRows(group: TieBreakGroup, guesses: Guesses): Guess[] {
       })
     }
   }
-  answered.sort(
-    (a, b) => (a.difference ?? Infinity) - (b.difference ?? Infinity),
-  )
+  answered.sort((a, b) => byDistance(a.difference ?? Infinity, b.difference ?? Infinity))
   const best = answered.length > 0 ? answered[0].difference : null
   return [
-    ...answered.map((row) => ({ ...row, closest: best !== null && row.difference === best })),
+    ...answered.map((row) => ({
+      ...row,
+      difference: row.difference === null ? null : round6(row.difference),
+      closest:
+        best !== null &&
+        row.difference !== null &&
+        sameDistance(row.difference, best),
+    })),
     ...silent,
   ]
 }

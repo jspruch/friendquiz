@@ -127,6 +127,26 @@ describe('finalPayload', () => {
     ])
   })
 
+  it('marks the final results when a tie on the podium is left', () => {
+    const plan = planTieBreaks(
+      makeTeams(2),
+      pointsOf({ t1: { 1: 5 }, t2: { 1: 5 } }),
+      [tieBreaker(1, 100)],
+      new Map(),
+    )
+    expect(finalSlide(finalPayload('Quiz', plan, 1)).tie).toBe(true)
+  })
+
+  it('does not mark the final results when no tie is left on the podium', () => {
+    const plan = planTieBreaks(
+      makeTeams(3),
+      pointsOf({ t1: { 1: 5 }, t2: { 1: 3 }, t3: { 1: 1 } }),
+      [tieBreaker(1, 100)],
+      new Map(),
+    )
+    expect(finalSlide(finalPayload('Quiz', plan, 1)).tie).toBe(false)
+  })
+
   it('splits 30 teams into pages that together hold every team once', () => {
     const plan = planTieBreaks(makeTeams(30), new Map(), [], new Map())
     const first = finalSlide(finalPayload('Quiz', plan, 1))

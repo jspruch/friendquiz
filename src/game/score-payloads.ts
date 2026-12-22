@@ -68,5 +68,6 @@ export function finalPayload(quizName: string, plan: TieBreakPlan, page: number)
     page,
     pages: finalPageCount(rows),
     total: rows.length,
+    tie: plan.unresolved,
   }
 }

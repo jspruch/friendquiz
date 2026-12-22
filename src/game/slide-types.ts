@@ -51,4 +51,12 @@ export type SlidePayload =
     }
   | { kind: 'tiebreak-question'; quizName: string; text: string; media: SlideMedia; teams: Team[] }
   | { kind: 'tiebreak-answer'; quizName: string; text: string; answer: number; guesses: Guess[] }
-  | { kind: 'final'; quizName: string; rows: FinalRow[]; page: number; pages: number; total: number }
+  | {
+      kind: 'final'
+      quizName: string
+      rows: FinalRow[]
+      page: number
+      pages: number
+      total: number
+      tie?: boolean
+    }

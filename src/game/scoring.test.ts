@@ -155,8 +155,68 @@ describe('planTieBreaks', () => {
     expect(plan.groups[0].place).toBe(1)
     expect(plan.groups[0].question.id).toBe('q1')
     expect(plan.groups[0].teams.map((team) => team.id)).toEqual(['t1', 't2'])
-    expect(plan.unresolved).toBe(false)
     expect(placesOf(plan)).toEqual(['t1:1', 't2:1', 't3:3'])
+  })
+
+  it('keeps the shared place and reports it when nobody in a group answered', () => {
+    const plan = planTieBreaks(makeTeams(3), pointsOf({ t1: 5, t2: 5, t3: 1 }), questions, new Map())
+    expect(plan.steps).toBe(1)
+    expect(plan.unresolved).toBe(true)
+    expect(placesOf(plan)).toEqual(['t1:1', 't2:1', 't3:3'])
+  })
+
+  it('does not report a tie when the tie-breakers settled it', () => {
+    const plan = planTieBreaks(
+      makeTeams(3),
+      pointsOf({ t1: 5, t2: 5, t3: 1 }),
+      questions,
+      guessesOf({ t1: { q1: 80 }, t2: { q1: 105 } }),
+    )
+    expect(plan.unresolved).toBe(false)
+  })
+
+  it('reports a tie that stays on the podium while another group was settled', () => {
+    const plan = planTieBreaks(
+      makeTeams(4),
+      pointsOf({ t1: 9, t2: 9, t3: 7, t4: 7 }),
+      questions,
+      guessesOf({ t1: { q1: 100 } }),
+    )
+    expect(plan.unresolved).toBe(true)
+    expect(placesOf(plan)).toEqual(['t1:1', 't2:2', 't3:3', 't4:3'])
+  })
+
+  it('treats guesses 0.1 above and below an answer of 9 460 730 472 580 as equally close', () => {
+    const light = 9460730472580
+    const plan = planTieBreaks(
+      makeTeams(2),
+      pointsOf({ t1: 5, t2: 5 }),
+      [question(1, light), question(2), question(3)],
+      guessesOf({ t1: { q1: light + 0.1 }, t2: { q1: light - 0.1 } }),
+    )
+    expect(plan.steps).toBe(2)
+    expect(placesOf(plan)).toEqual(['t1:1', 't2:1'])
+  })
+
+  it('treats small decimals above and below the answer as equally close', () => {
+    const plan = planTieBreaks(
+      makeTeams(2),
+      pointsOf({ t1: 5, t2: 5 }),
+      [question(1, 0.3), question(2), question(3)],
+      guessesOf({ t1: { q1: 0.4 }, t2: { q1: 0.2 } }),
+    )
+    expect(plan.steps).toBe(2)
+  })
+
+  it('still separates guesses that are a little further apart', () => {
+    const plan = planTieBreaks(
+      makeTeams(2),
+      pointsOf({ t1: 5, t2: 5 }),
+      [question(1, 0.3), question(2), question(3)],
+      guessesOf({ t1: { q1: 0.301 }, t2: { q1: 0.302 } }),
+    )
+    expect(plan.steps).toBe(1)
+    expect(placesOf(plan)).toEqual(['t1:1', 't2:2'])
   })
 
   it('ranks the closest guess first whether above or below', () => {
@@ -322,7 +382,7 @@ describe('planTieBreaks', () => {
       [2, 2, ['t2', 't3']],
     ])
     expect(plan.steps).toBe(2)
-    expect(plan.unresolved).toBe(false)
+    expect(plan.unresolved).toBe(true)
     expect(placesOf(plan)).toEqual(['t1:1', 't2:2', 't3:2'])
   })
 
@@ -428,6 +488,21 @@ describe('guessRows', () => {
       ['t1', null, null, false],
       ['t3', null, null, false],
     ])
+  })
+
+  it('marks both closest for guesses 0.1 above and below a very large answer', () => {
+    const light = 9460730472580
+    const big = { number: 1, question: question(1, light), teams: makeTeams(2), place: 1 }
+    const rows = guessRows(big, guessesOf({ t1: { q1: light + 0.1 }, t2: { q1: light - 0.1 } }))
+    expect(rows.map((row) => row.closest)).toEqual([true, true])
+  })
+
+  it('shows differences rounded to six decimals', () => {
+    const rows = guessRows(
+      { number: 1, question: question(1, 0.3), teams: makeTeams(1), place: 1 },
+      guessesOf({ t1: { q1: 0.4 } }),
+    )
+    expect(rows[0].difference).toBe(0.1)
   })
 
   it('marks nobody closest when nobody guessed', () => {

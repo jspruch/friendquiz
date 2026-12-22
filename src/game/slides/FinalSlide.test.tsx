@@ -17,11 +17,20 @@ function distinct(count: number) {
   return Array.from({ length: count }, (_, index) => row(index, index + 1))
 }
 
-function show(rows: FinalRow[], page = 1, pages = 1, total = 30) {
+function show(rows: FinalRow[], page = 1, pages = 1, total = 30, tie = false) {
   return render(
-    <FinalSlide quizName="Świąteczny Quiz 2026" rows={rows} page={page} pages={pages} total={total} />,
+    <FinalSlide
+      quizName="Świąteczny Quiz 2026"
+      rows={rows}
+      page={page}
+      pages={pages}
+      total={total}
+      tie={tie}
+    />,
   )
 }
+
+const TIE_NOTE = 'Remis bez rozstrzygnięcia – drużyny dzielą miejsce.'
 
 function rowHeights() {
   return Array.from(document.querySelectorAll('tbody tr')).map((tr) =>
@@ -82,7 +91,23 @@ test('lists the remaining places in a table', () => {
   const rowOf = (name: string) =>
     Array.from((screen.getByText(name).closest('tr') as HTMLElement).children).map((cell) => cell.textContent)
   expect(rowOf('Drużyna 4')).toEqual(['4.', 'Drużyna 4', '10', '11', '12', '37'])
-  expect(screen.getByText('Remis? Rozstrzyga dogrywka.')).toBeTruthy()
+})
+
+test('says nothing about a tie when there is none', () => {
+  show(distinct(6))
+  expect(screen.queryByText(TIE_NOTE)).toBeNull()
+  expect(screen.queryByText('Remis? Rozstrzyga dogrywka.')).toBeNull()
+})
+
+test('says that the teams share the place under the table when a tie is left', () => {
+  show([row(0, 1), row(1, 1), row(2, 3), row(3, 4), row(4, 5)], 1, 1, 5, true)
+  expect(screen.getByText(TIE_NOTE)).toBeTruthy()
+  expect(screen.queryByText('Remis? Rozstrzyga dogrywka.')).toBeNull()
+})
+
+test('says that the teams share the place when nobody is left for the table', () => {
+  show([row(0, 1), row(1, 1), row(2, 3)], 1, 1, 3, true)
+  expect(screen.getByText(TIE_NOTE)).toBeTruthy()
 })
 
 test('shows only the steps that are needed for two teams', () => {
@@ -101,7 +126,7 @@ test('shows one step for a single team', () => {
 test('drops the table and its note when nobody is left', () => {
   show(distinct(3))
   expect(screen.queryByText('Pozostałe miejsca')).toBeNull()
-  expect(screen.queryByText('Remis? Rozstrzyga dogrywka.')).toBeNull()
+  expect(screen.queryByText(TIE_NOTE)).toBeNull()
   expect(screen.queryByRole('table')).toBeNull()
 })
 

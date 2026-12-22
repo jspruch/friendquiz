@@ -169,7 +169,7 @@ export function GuessEntry({
           onClick={onBack}
           className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3]"
         >
-          ← Wróć do odpowiedzi
+          ← Wróć do pytania
         </button>
         <button
           type="button"

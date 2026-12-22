@@ -110,7 +110,7 @@ test('Enter and the arrows move between teams', () => {
 
 test('the back button calls onBack', () => {
   const { onBack } = setup()
-  fireEvent.click(screen.getByRole('button', { name: '← Wróć do odpowiedzi' }))
+  fireEvent.click(screen.getByRole('button', { name: '← Wróć do pytania' }))
   expect(onBack).toHaveBeenCalledTimes(1)
 })
 
