@@ -1,7 +1,6 @@
 import { useId, useRef, useState } from 'react'
 import { useAutosavedValue } from '@/editor/autosave'
 import { formatNumber, parseNumber } from '@/editor/numbers'
-import { SaveStatus } from '@/editor/SaveStatus'
 import type { Question } from '@/editor/types'
 import { formatNumber as formatAnswer, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
@@ -157,7 +156,6 @@ export function GuessEntry({
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <SaveStatus />
         <button
           type="button"
           disabled={readOnly}

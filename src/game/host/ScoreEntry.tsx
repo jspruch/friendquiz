@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useAutosavedValue } from '@/editor/autosave'
-import { SaveStatus } from '@/editor/SaveStatus'
 import type { Points } from '@/game/scoring'
 import { categoryColor, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
@@ -86,6 +85,8 @@ function PointsCell({
           readOnly={readOnly}
           data-row={row}
           data-col={col}
+          data-team={team.id}
+          data-category={category.position}
           aria-label={`${team.name} – ${category.name}`}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={invalid ? `${id}-error` : undefined}
@@ -102,11 +103,6 @@ function PointsCell({
           className={`box-border h-11 w-16 rounded-[10px] border-2 p-0 text-center text-[18px] font-bold text-[#1E1B4B] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ${border}`}
         />
         <span className="text-[14px] text-[#4B5563]">/5</span>
-        {empty && (
-          <span className="text-[12px] text-[#92400E] max-sm:basis-full max-sm:text-center">
-            uzupełnij
-          </span>
-        )}
       </div>
       {invalid && (
         <span id={`${id}-error`} role="alert" className="text-[12px] text-destructive">
@@ -296,7 +292,6 @@ export function ScoreEntry({
             pól uzupełnionych · brakuje: {listed}
             {rest > 0 ? ` … i ${rest} więcej` : ''}
           </span>
-          <span className="text-[13px] text-[#92400E]">Puste pole liczy się jako 0</span>
         </div>
       ) : (
         <div className="rounded-r-[12px] border border-[#86EFAC] border-l-[5px] border-l-[#15803D] bg-[#F0FDF4] px-[18px] py-3.5 text-[14px] text-[#166534]">
@@ -304,7 +299,6 @@ export function ScoreEntry({
         </div>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2.5">
-        <SaveStatus />
         <button
           type="button"
           disabled={readOnly}

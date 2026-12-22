@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSaveTracker } from '@/editor/autosave'
+import { CATEGORIES_PER_ROUND } from '@/game/rounds'
 import { updateScreen } from '@/game/session-data'
 import type { ClipCommand } from '@/game/session-types'
 import type { SlidePayload } from '@/game/slide-types'
@@ -51,16 +52,36 @@ function invalidCell(): HTMLInputElement | null {
   return document.querySelector<HTMLInputElement>('[data-entry] [aria-invalid="true"]')
 }
 
+function missingPoint(data: GameData, round: 1 | 2 | 3): HTMLInputElement | 'hidden' | null {
+  const first = (round - 1) * CATEGORIES_PER_ROUND + 1
+  const teams = [...data.teams].sort((a, b) => a.position - b.position)
+  for (const team of teams) {
+    for (let category = first; category < first + CATEGORIES_PER_ROUND; category += 1) {
+      const cell = document.querySelector<HTMLInputElement>(
+        `[data-entry] input[data-team="${team.id}"][data-category="${category}"]`,
+      )
+      if (cell) {
+        if (cell.value.trim() === '') return cell
+      } else if (data.points.get(team.id)?.get(category) === undefined) {
+        return 'hidden'
+      }
+    }
+  }
+  return null
+}
+
 export type RemoteSession = { current_slide: string; clip: ClipCommand }
 
 export function usePresenter({
   session,
   data,
   refresh,
+  onMissingPoints,
 }: {
   session: { id: string; current_slide: string; clip: ClipCommand }
   data: GameData
   refresh: () => Promise<RemoteSession | null>
+  onMissingPoints?: (round: 1 | 2 | 3) => void
 }) {
   const steps = useMemo(() => buildSteps(data), [data])
   const [key, setKey] = useState(() => steps[indexOfKey(steps, session.current_slide)]?.key ?? 'lobby')
@@ -77,7 +98,7 @@ export function usePresenter({
   const tracker = useSaveTracker()
   const gating = useRef(false)
   const lastWritten = useRef<{ key: string; json: string } | null>(null)
-  const latest = useRef({ data, steps, refresh, tracker })
+  const latest = useRef({ data, steps, refresh, tracker, onMissingPoints })
   const confirmed = useRef({
     clip: session.clip,
     audienceKey: steps[index]?.audience ?? 'lobby',
@@ -96,7 +117,7 @@ export function usePresenter({
   const sessionId = session.id
 
   useEffect(() => {
-    latest.current = { data, steps, refresh, tracker }
+    latest.current = { data, steps, refresh, tracker, onMissingPoints }
   })
 
   const shownAudience = steps[shownIndex]?.audience ?? 'lobby'
@@ -277,6 +298,17 @@ export function usePresenter({
         blocked.select()
         return
       }
+      const stopsForMissingPoints = () => {
+        if (from?.kind !== 'points') return false
+        const { steps, data, onMissingPoints } = latest.current
+        if (indexOfKey(steps, target) <= indexOfKey(steps, wanted.current)) return false
+        const missing = missingPoint(data, from.round)
+        if (missing === null) return false
+        if (missing === 'hidden') onMissingPoints?.(from.round)
+        else missing.focus()
+        return true
+      }
+      if (stopsForMissingPoints()) return
       if (latest.current.tracker.getState() === 'saved') {
         queue(target)
         return
@@ -294,6 +326,7 @@ export function usePresenter({
             typed.select()
             return
           }
+          if (stopsForMissingPoints()) return
           queue(target)
         } finally {
           gating.current = false

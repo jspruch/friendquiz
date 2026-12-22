@@ -26,6 +26,15 @@ test('does not animate when it is not asked to', () => {
   expect(screen.getByText('Runda 2 z 3').className).not.toContain('animate-in')
 })
 
+test('has the same fixed height for every kind of header, so nothing below it jumps', () => {
+  const view = render(<SlideHeader spec={bar('Runda 1')} />)
+  expect((view.container.firstElementChild as HTMLElement).className).toContain('h-[73px]')
+  view.rerender(
+    <SlideHeader spec={{ kind: 'question', categoryPosition: 1, categoryTitle: 'Geografia', number: 2 }} />,
+  )
+  expect((view.container.firstElementChild as HTMLElement).className).toContain('h-[73px]')
+})
+
 test('changes the colours of the progress dots smoothly', () => {
   const { container } = render(
     <SlideHeader

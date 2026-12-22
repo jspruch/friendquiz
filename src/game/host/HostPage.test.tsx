@@ -5,7 +5,13 @@ import type { EditorData } from '@/editor/editor-data'
 import type { Guesses, Points } from '@/game/scoring'
 import type { AudienceReport } from '@/game/session-types'
 import { HostPage } from './HostPage'
-import { gameData, sessionOf } from './test-data'
+import { completePoints, gameData, sessionOf } from './test-data'
+
+function allBut(teamId: string, category: number) {
+  const points = completePoints(['t1', 't2'], 0)
+  points.get(teamId)!.delete(category)
+  return points
+}
 
 const mocks = vi.hoisted(() => ({
   updateScreen: vi.fn(),
@@ -318,7 +324,7 @@ test('warns when the players screen may not receive changes', () => {
     report: { clipStatus: 'none', elapsed: 0, length: null, soundUnlocked: true, channelWorks: false },
   }
   setup('c1')
-  expect(screen.getByRole('status').textContent).toContain('Ekran graczy może nie odbierać zmian na żywo.')
+  expect(screen.getByText(/Ekran graczy może nie odbierać zmian na żywo\./)).toBeTruthy()
 })
 
 test('shows the number of connected screens', () => {
@@ -355,12 +361,41 @@ test('saves a typed point through the save callback after a short pause', async 
 })
 
 test('waits for the save and then moves on to the scoreboard and writes it', async () => {
-  const { onSaveScore } = setup('r1-points')
+  const { onSaveScore } = setup('r1-points', { scores: allBut('t1', 2) })
   fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '3' } })
   await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
   await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 2, 3))
   await waitFor(() => expect(lastChange().current_slide).toBe('r1-scores'))
   expect(lastChange().screen.kind).toBe('scoreboard')
+})
+
+test('does not move on from the points while a cell is empty and puts the cursor in it', async () => {
+  setup('r1-points', { scores: allBut('t2', 3) })
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  expect(document.activeElement).toBe(screen.getByLabelText('Wilki – Kategoria 3'))
+  act(() => (document.activeElement as HTMLElement).blur())
+  await userEvent.keyboard('{ArrowRight}')
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(screen.getByLabelText('Wilki – Kategoria 3'))
+  expect(screen.queryByText('uzupełnij')).toBeNull()
+  expect(screen.queryByText('Puste pole liczy się jako 0')).toBeNull()
+})
+
+test('goes back to the round of the step when its missing points are on another tab', async () => {
+  setup('r3-points', { scores: allBut('t1', 8) })
+  await userEvent.click(screen.getByRole('tab', { name: 'Runda 1' }))
+  expect(screen.getByLabelText('Lisy – Kategoria 1')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  expect(await screen.findByLabelText('Lisy – Kategoria 8')).toBeTruthy()
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('confirms saved points in the corner toast instead of next to the buttons', async () => {
+  setup('r1-points', { scores: allBut('t1', 2) })
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '4' } })
+  const toast = document.querySelector('[data-save-toast]') as HTMLElement
+  await waitFor(() => expect(toast.textContent).toBe('✓ Zapisano wszystkie zmiany'))
 })
 
 test('does not move on while a typed point is invalid', async () => {
@@ -378,7 +413,7 @@ const remoteOf = (slide: string, extra: object = {}) => ({
 })
 
 test('waits for a save that is held back when the next button is clicked', async () => {
-  const { onSaveScore } = setup('r3-points')
+  const { onSaveScore } = setup('r3-points', { scores: allBut('t1', 7) })
   let finish: () => void = () => {}
   onSaveScore.mockImplementation(() => new Promise<void>((done) => (finish = done)))
   fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
@@ -441,7 +476,7 @@ test('does not move on with the next button while a typed guess is invalid', asy
 })
 
 test('writes the scoreboard with the points the database has before it writes a step', async () => {
-  setup('r3-points')
+  setup('r3-points', { scores: completePoints(['t1', 't2'], 0) })
   mocks.refreshSession.mockResolvedValue(
     remoteOf('r3-points', { points: new Map([['t1', new Map([[7, 5]])]]) }),
   )

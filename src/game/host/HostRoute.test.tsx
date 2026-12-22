@@ -189,7 +189,7 @@ test('loads the points entered so far and shows them on the points step', async 
 
 test('saves a typed point and shows it on the next scoreboard without a reload', async () => {
   mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
-  databaseOf(new Map())
+  databaseOf(restOfRound3())
   renderApp()
   await userEvent.type(await screen.findByLabelText('Lisy – Kategoria 7'), '5')
   await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
@@ -199,6 +199,10 @@ test('saves a typed point and shows it on the next scoreboard without a reload',
   expect(written.current_slide).toBe('r3-scores')
   expect(written.screen.rows[0].total).toBe(5)
 })
+
+function restOfRound3() {
+  return new Map([['t1', new Map([[8, 0], [9, 0]])]])
+}
 
 function databaseOf(points: Map<string, Map<number, number>>) {
   mocks.loadScores.mockImplementation(async () => new Map([...points].map(([t, row]) => [t, new Map(row)])))
@@ -212,7 +216,7 @@ function databaseOf(points: Map<string, Map<number, number>>) {
 
 test('writes the scoreboard with the point typed just before the next button was clicked', async () => {
   mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
-  databaseOf(new Map())
+  databaseOf(restOfRound3())
   let finish: () => void = () => {}
   const stored = mocks.saveScore.getMockImplementation()!
   mocks.saveScore.mockImplementation(
@@ -247,6 +251,7 @@ test('stays on the points step when a typed point is invalid and the next button
 
 test('writes the scoreboard with the points another tab saved after this tab loaded', async () => {
   mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  mocks.loadScores.mockResolvedValue(new Map([['t1', new Map([[7, 0], [8, 0], [9, 0]])]]))
   renderApp()
   await screen.findByLabelText('Lisy – Kategoria 7')
   expect(mocks.loadScores).toHaveBeenCalledTimes(1)

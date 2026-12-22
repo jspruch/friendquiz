@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
+import { SaveToast } from '@/editor/SaveToast'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
 import { CATEGORIES_PER_ROUND, firstCategoryOf } from '@/game/rounds'
@@ -57,6 +58,7 @@ export function HostPage(props: Parameters<typeof HostPageContent>[0]) {
   return (
     <SaveTrackerProvider>
       <HostPageContent {...props} />
+      <SaveToast />
     </SaveTrackerProvider>
   )
 }
@@ -173,7 +175,12 @@ function HostPageContent({
   }
   const [entryRounds, setEntryRounds] = useState<Record<string, 1 | 2 | 3>>({})
 
-  const presenter = usePresenter({ session, data, refresh })
+  const presenter = usePresenter({
+    session,
+    data,
+    refresh,
+    onMissingPoints: (round) => setEntryRounds((all) => ({ ...all, [`r${round}-points`]: round })),
+  })
   const { screens, report } = useAudience(session.code)
   const { steps, index, shownIndex } = presenter
   const finished = presenter.finished

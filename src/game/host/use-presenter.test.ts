@@ -1,7 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
-import { gameData, sessionOf } from './test-data'
+import { completePoints, gameData, sessionOf } from './test-data'
 import { usePresenter } from './use-presenter'
 
 const mocks = vi.hoisted(() => ({
@@ -559,7 +559,7 @@ test('stops asking for the session after the game is finished', async () => {
   expect(refresh).not.toHaveBeenCalled()
 })
 
-function setupGated(current: string, data = gameData()) {
+function setupGated(current: string, data = gameData({ points: completePoints() })) {
   const session = sessionOf({ current_slide: current })
   return renderHook(
     ({ data: input }) => ({
@@ -675,6 +675,59 @@ test('moves on at once from a points step when nothing is being saved', async ()
   })
   expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-scores')
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+})
+
+function setupMissing(current: string, points: ReturnType<typeof completePoints>) {
+  const onMissingPoints = vi.fn()
+  const session = sessionOf({ current_slide: current })
+  const view = renderHook(
+    () =>
+      usePresenter({
+        session: { id: session.id, current_slide: session.current_slide, clip: session.clip },
+        data: gameData({ points }),
+        refresh,
+        onMissingPoints,
+      }),
+    { wrapper: SaveTrackerProvider },
+  )
+  return { ...view, onMissingPoints }
+}
+
+test('does not move on from a points step while a point of its round is missing', async () => {
+  const points = completePoints()
+  points.get('t2')!.delete(8)
+  const { result, onMissingPoints } = setupMissing('r3-points', points)
+  act(() => {
+    void result.current.next()
+  })
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(result.current.steps[result.current.index].key).toBe('r3-points')
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(onMissingPoints).toHaveBeenCalledWith(3)
+  act(() => {
+    void result.current.goTo('final')
+  })
+  expect(result.current.steps[result.current.index].key).toBe('r3-points')
+})
+
+test('lets the presenter go back from a points step with points missing', async () => {
+  const points = completePoints()
+  points.get('t1')!.delete(1)
+  const { result } = setupMissing('r1-points', points)
+  act(() => {
+    void result.current.prev()
+  })
+  expect(result.current.steps[result.current.index].key).toBe('r1-answers')
+})
+
+test('only counts the points of the step’s own round', async () => {
+  const points = completePoints()
+  points.get('t1')!.delete(9)
+  const { result } = setupMissing('r1-points', points)
+  act(() => {
+    void result.current.next()
+  })
+  expect(result.current.steps[result.current.index].key).toBe('r1-scores')
 })
 
 test('does not hold back a move from a step that has no entry', async () => {

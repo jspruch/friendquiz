@@ -5,6 +5,7 @@ import { categoryColor } from './slide-utils'
 
 const swapIn = 'animate-in fade-in slide-in-from-bottom-2 duration-350 ease-out motion-reduce:animate-none'
 const colorChange = 'transition-colors duration-350 ease-in-out motion-reduce:transition-none'
+const HEIGHT = 'h-[73px]'
 
 function useChanges(value: string | number): number {
   const [seen, setSeen] = useState({ value, changes: 0 })
@@ -47,7 +48,7 @@ function dotColor(index: number, number: number) {
 function Bar({ spec, animated }: { spec: Extract<HeaderSpec, { kind: 'bar' }>; animated: boolean }) {
   return (
     <div
-      className={`flex flex-none items-center justify-between gap-6 border-b px-[48px] py-[24px] ${colorChange}`}
+      className={`flex flex-none items-center justify-between gap-6 border-b px-[48px] ${HEIGHT} ${colorChange}`}
       style={{ borderBottomColor: spec.bordered ? '#312E81' : 'transparent' }}
     >
       <SwapText
@@ -84,7 +85,9 @@ function QuestionBar({
 }) {
   const titleChanges = useChanges(spec.categoryTitle)
   return (
-    <div className="flex flex-none items-center justify-between gap-[16px] border-b border-b-[#312E81] px-[48px] py-[24px]">
+    <div
+      className={`flex flex-none items-center justify-between gap-[16px] border-b border-b-[#312E81] px-[48px] ${HEIGHT}`}
+    >
       <div className="flex min-w-0 flex-1 items-center gap-[16px]">
         <span
           className={`flex-none rounded-full px-[14px] py-[6px] text-[16px] font-bold ${colorChange}`}

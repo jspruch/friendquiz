@@ -60,6 +60,11 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
 
   async function enterPoints(round: number) {
     const names = CATEGORY_NAMES.slice((round - 1) * 3, round * 3)
+    if (round === 1) {
+      await host.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }).click()
+      await expect(host.getByLabel(`Alfa – ${names[0]}`, { exact: true })).toBeFocused()
+      await expect(host.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toBeVisible()
+    }
     for (const [team, values] of Object.entries(POINTS[round - 1])) {
       for (let index = 0; index < values.length; index++) {
         await host.getByLabel(`${team} – ${names[index]}`, { exact: true }).fill(String(values[index]))

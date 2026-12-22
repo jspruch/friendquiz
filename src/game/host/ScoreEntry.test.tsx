@@ -67,13 +67,6 @@ test('shows the heading, the explanation and the column headers', () => {
   }
 })
 
-test('puts the empty-field hint under the cell on phones', () => {
-  setup()
-  const hint = screen.getByText('uzupełnij')
-  expect(hint.className).toContain('max-sm:basis-full')
-  expect(hint.parentElement?.className).toContain('max-sm:flex-wrap')
-})
-
 test('lets category headers wrap and narrows the columns on phones', () => {
   setup()
   const header = screen.getByRole('columnheader', { name: '1. Tradycje świąteczne' })
@@ -92,13 +85,22 @@ test('shows the saved points and the round total', () => {
   expect(within(row).getAllByText('/5')).toHaveLength(3)
 })
 
-test('marks an empty cell and lists it in the missing-fields bar', () => {
+test('marks an empty cell by its border and lists it in the missing-fields bar', () => {
   setup()
-  expect(screen.getAllByText('uzupełnij')).toHaveLength(1)
-  expect(cell('Nocne Marki', 'Filmy świąteczne').value).toBe('')
+  const empty = cell('Nocne Marki', 'Filmy świąteczne')
+  expect(empty.value).toBe('')
+  expect(empty.className).toContain('border-[#F59E0B]')
+  expect(screen.queryByText('uzupełnij')).toBeNull()
   expect(screen.getByText('8 z 9', { exact: false })).toBeTruthy()
   expect(screen.getByText(/brakuje: Nocne Marki – Filmy świąteczne/)).toBeTruthy()
-  expect(screen.getByText('Puste pole liczy się jako 0')).toBeTruthy()
+  expect(screen.queryByText('Puste pole liczy się jako 0')).toBeNull()
+})
+
+test('names each cell by its team and category for the step gate', () => {
+  setup()
+  const input = cell('Nocne Marki', 'Filmy świąteczne')
+  expect(input.dataset.team).toBeTruthy()
+  expect(input.dataset.category).toBe('3')
 })
 
 test('lists only five missing fields and counts the rest', () => {

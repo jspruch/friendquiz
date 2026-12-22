@@ -24,6 +24,12 @@ export function question(overrides: Partial<Question>): Question {
   }
 }
 
+export function completePoints(teamIds = ['t1', 't2'], value = 3): GameData['points'] {
+  return new Map(
+    teamIds.map((id) => [id, new Map(Array.from({ length: 9 }, (_, index) => [index + 1, value]))]),
+  )
+}
+
 export function gameData(overrides: Partial<GameData> = {}): GameData {
   const categories = Array.from({ length: 9 }, (_, index) => ({
     id: `c${index + 1}`,
