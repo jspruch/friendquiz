@@ -77,7 +77,7 @@ function PointsCell({
 
   return (
     <div className="flex flex-col items-center gap-1">
-      <div className="inline-flex items-center gap-1.5">
+      <div className="inline-flex items-center gap-1.5 max-sm:flex-wrap max-sm:justify-center">
         <input
           type="text"
           inputMode="numeric"
@@ -102,7 +102,11 @@ function PointsCell({
           className={`box-border h-11 w-16 rounded-[10px] border-2 p-0 text-center text-[18px] font-bold text-[#1E1B4B] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 ${border}`}
         />
         <span className="text-[14px] text-[#4B5563]">/5</span>
-        {empty && <span className="text-[12px] text-[#92400E]">uzupełnij</span>}
+        {empty && (
+          <span className="text-[12px] text-[#92400E] max-sm:basis-full max-sm:text-center">
+            uzupełnij
+          </span>
+        )}
       </div>
       {invalid && (
         <span id={`${id}-error`} role="alert" className="text-[12px] text-destructive">
@@ -205,13 +209,13 @@ export function ScoreEntry({
         <table
           ref={table}
           data-entry=""
-          className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 overflow-clip rounded-[14px] border border-[#E0E7FF] bg-white"
+          className="w-full min-w-[760px] max-sm:min-w-[580px] table-fixed border-separate border-spacing-0 overflow-clip rounded-[14px] border border-[#E0E7FF] bg-white"
         >
           <thead>
             <tr>
               <th
                 scope="col"
-                className="sticky left-0 z-10 w-[28%] border-t-[5px] border-b border-t-[#E0E7FF] border-b-[#E0E7FF] px-4 py-3.5 max-xl:bg-white text-left text-[13px] font-bold text-[#4B5563] max-sm:w-[132px]"
+                className="sticky left-0 z-10 w-[28%] border-t-[5px] border-b border-t-[#E0E7FF] border-b-[#E0E7FF] px-4 py-3.5 max-xl:bg-white text-left text-[13px] font-bold text-[#4B5563] max-sm:w-[168px]"
               >
                 Drużyna
               </th>
@@ -220,14 +224,14 @@ export function ScoreEntry({
                   key={category.position}
                   scope="col"
                   style={{ borderTopColor: categoryColor(category.position) }}
-                  className="w-[18%] border-t-[5px] border-b border-b-[#E0E7FF] px-4 py-3.5 text-center text-[13px] font-bold text-[#1E1B4B]"
+                  className="w-[18%] border-t-[5px] border-b border-b-[#E0E7FF] px-4 py-3.5 text-center text-[13px] font-bold text-[#1E1B4B] max-sm:w-[108px] max-sm:px-2 max-sm:wrap-anywhere"
                 >
                   {category.position}. {category.name}
                 </th>
               ))}
               <th
                 scope="col"
-                className="w-[18%] border-t-[5px] border-b border-t-[#4F46E5] border-b-[#E0E7FF] bg-[#EEF2FF] px-4 py-3.5 text-center text-[13px] font-bold text-[#3730A3]"
+                className="w-[18%] border-t-[5px] border-b border-t-[#4F46E5] border-b-[#E0E7FF] bg-[#EEF2FF] px-4 py-3.5 text-center text-[13px] font-bold text-[#3730A3] max-sm:w-[88px] max-sm:px-2"
               >
                 Suma rundy
               </th>
@@ -256,7 +260,7 @@ export function ScoreEntry({
                   {categories.map((category, col) => (
                     <td
                       key={category.position}
-                      className="border-b border-[#E0E7FF] px-4 py-2.5 text-center align-top"
+                      className="border-b border-[#E0E7FF] px-4 py-2.5 text-center align-top max-sm:px-2"
                     >
                       <PointsCell
                         team={team}
@@ -273,7 +277,7 @@ export function ScoreEntry({
                       />
                     </td>
                   ))}
-                  <td className="border-b border-[#E0E7FF] bg-[#EEF2FF] px-4 py-2.5 text-center text-[20px] font-extrabold text-[#4F46E5]">
+                  <td className="border-b border-[#E0E7FF] bg-[#EEF2FF] px-4 py-2.5 text-center text-[20px] max-sm:px-2 font-extrabold text-[#4F46E5]">
                     {total}
                     <span className="text-[13px] font-medium text-[#4B5563]"> /{categories.length * 5}</span>
                   </td>

@@ -67,6 +67,22 @@ test('shows the heading, the explanation and the column headers', () => {
   }
 })
 
+test('puts the empty-field hint under the cell on phones', () => {
+  setup()
+  const hint = screen.getByText('uzupełnij')
+  expect(hint.className).toContain('max-sm:basis-full')
+  expect(hint.parentElement?.className).toContain('max-sm:flex-wrap')
+})
+
+test('lets category headers wrap and narrows the columns on phones', () => {
+  setup()
+  const header = screen.getByRole('columnheader', { name: '1. Tradycje świąteczne' })
+  expect(header.className).toContain('max-sm:wrap-anywhere')
+  expect(header.className).toContain('max-sm:w-[108px]')
+  expect(screen.getByRole('columnheader', { name: 'Drużyna' }).className).toContain('max-sm:w-[168px]')
+  expect(screen.getByRole('table').className).toContain('max-sm:min-w-[580px]')
+})
+
 test('shows the saved points and the round total', () => {
   setup()
   expect(cell('Quizowe Lisy', 'Tradycje świąteczne').value).toBe('5')

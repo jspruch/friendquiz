@@ -8,7 +8,7 @@ test('shows the brand, the intro panel and the page content', () => {
       <h1>Treść</h1>
     </AuthLayout>,
   )
-  expect(screen.getByText('Friendquiz')).toBeTruthy()
+  expect(screen.getAllByText('Friendquiz').length).toBeGreaterThan(0)
   expect(screen.getByText('Panel admina')).toBeTruthy()
   expect(screen.getByRole('heading', { level: 2, name: 'Tytuł' })).toBeTruthy()
   expect(screen.getByText('Dodatek')).toBeTruthy()
@@ -16,4 +16,19 @@ test('shows the brand, the intro panel and the page content', () => {
   expect(
     within(screen.getByRole('main')).getByRole('heading', { level: 1, name: 'Treść' }),
   ).toBeTruthy()
+})
+
+test('shows a small logo above the form that disappears when the panel sits beside it', () => {
+  render(
+    <AuthLayout eyebrow="Panel admina" title="Tytuł" extra={<p>Dodatek</p>} footer="Stopka">
+      <h1>Treść</h1>
+    </AuthLayout>,
+  )
+  const main = screen.getByRole('main')
+  const logo = within(main).getByText('Friendquiz')
+  const wrapper = logo.closest('[data-phone-logo]') as HTMLElement
+  expect(wrapper).toBeTruthy()
+  expect(wrapper.className).toContain('min-[960px]:hidden')
+  expect(main.firstElementChild).toBe(wrapper)
+  expect(wrapper.getAttribute('aria-hidden')).toBe('true')
 })

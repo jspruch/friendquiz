@@ -27,7 +27,10 @@ export function AuthLayout({
         </div>
         <p className="m-0 text-sm text-[#C7D2FE]">{footer}</p>
       </section>
-      <main className="box-border flex flex-[1_1_480px] items-center justify-center px-6 py-12">
+      <main className="box-border flex flex-[1_1_480px] items-center justify-center px-6 py-12 max-[959px]:flex-col max-[959px]:gap-8">
+        <div data-phone-logo="" aria-hidden="true" className="min-[960px]:hidden">
+          <Logo size="sm" />
+        </div>
         {children}
       </main>
     </div>
