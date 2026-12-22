@@ -20,6 +20,7 @@ import {
   suggestedDisplayName,
 } from '@/profile/profile'
 import { editorQuery } from '@/editor/editor-data'
+import { EditorSkeleton } from '@/quizzes/EditorSkeleton'
 import { QuizzesPageSkeleton } from '@/quizzes/QuizzesSkeleton'
 import {
   createGame,
@@ -99,7 +100,7 @@ export function QuizEditorRoute() {
     return <Navigate to="/quizzes" replace />
   }
   if (quizLookup.isError) return <LoadError onRetry={() => quizLookup.refetch()} />
-  return <Pending />
+  return <EditorSkeleton />
 }
 
 export function PlayRoute() {
@@ -303,8 +304,14 @@ function showsQuizList(pathname: string) {
   return pathname === '/' || pathname.replace(/\/$/, '') === '/quizzes'
 }
 
+function showsEditor(pathname: string) {
+  return /^\/quizzes\/[^/]+\/edit\/?$/.test(pathname)
+}
+
 export function PendingFor({ pathname }: { pathname: string }) {
-  return showsQuizList(pathname) ? <QuizzesPageSkeleton /> : <Pending />
+  if (showsQuizList(pathname)) return <QuizzesPageSkeleton />
+  if (showsEditor(pathname)) return <EditorSkeleton />
+  return <Pending />
 }
 
 export function RoutePending() {

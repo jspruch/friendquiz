@@ -385,9 +385,11 @@ test('does not leave the editor while the quiz is loading', async () => {
   mocks.lookup.mockImplementation(() => new Promise((resolve) => (release = resolve)))
   const { history } = renderApp(`/quizzes/${christmas.id}/edit`)
   await screen.findByRole('status')
+  expect(document.querySelector('[data-editor-skeleton]')).toBeTruthy()
   expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await act(async () => release({ data: christmas, error: null }))
   expect(await screen.findByDisplayValue(christmas.name)).toBeTruthy()
+  expect(document.querySelector('[data-editor-skeleton]')).toBeNull()
 })
 
 test('opens the editor of a new quiz even when the list cannot be refreshed', async () => {
