@@ -11,8 +11,9 @@ import { EndGameDialog } from './EndGameDialog'
 import { HostHeader } from './HostHeader'
 import { SlideList } from './SlideList'
 import { TeamNamesDialog } from './TeamNamesDialog'
+import { parseStepKey } from '@/game/step-key'
 import { payloadForKey } from './step-payload'
-import { usePresenter } from './use-presenter'
+import { usePresenter, type RemoteSession } from './use-presenter'
 
 type Dialog = 'teams' | 'end' | null
 
@@ -32,6 +33,7 @@ export function HostPage({
   session,
   editor,
   quizListLink,
+  refreshSession,
   onEnded,
   onTeamsRenamed,
 }: {
@@ -46,6 +48,7 @@ export function HostPage({
   }
   editor: EditorData
   quizListLink: ReactNode
+  refreshSession: () => Promise<RemoteSession | null>
   onEnded: () => void
   onTeamsRenamed: (changes: { id: string; name: string }[]) => void
 }) {
@@ -66,7 +69,7 @@ export function HostPage({
     [quizName, editor.categories, editor.questions, teams, session.show_teams],
   )
 
-  const presenter = usePresenter({ session, data })
+  const presenter = usePresenter({ session, data, refresh: refreshSession })
   const { screens, report } = useAudience(session.code)
   const { steps, index, shownIndex } = presenter
   const step = steps[index]
@@ -103,12 +106,12 @@ export function HostPage({
   }, [dialog, next, prev])
 
   function questionText(key: string | undefined): string | null {
-    const match = key ? /^c(\d)q(\d)$/.exec(key) : null
-    if (!match) return null
-    const category = editor.categories.find((item) => item.position === Number(match[1]))
+    const parsed = key ? parseStepKey(key) : null
+    if (parsed?.kind !== 'question') return null
+    const category = editor.categories.find((item) => item.position === parsed.category)
     return (
       editor.questions.find(
-        (item) => item.category_id === category?.id && item.position === Number(match[2]),
+        (item) => item.category_id === category?.id && item.position === parsed.question,
       )?.text ?? null
     )
   }
@@ -123,15 +126,14 @@ export function HostPage({
   }
 
   function where() {
-    const key = shownStep?.audience ?? ''
-    const category = /^c(\d)(?:q(\d))?$/.exec(key)
-    if (!category) return shownStep?.label ?? ''
+    const parsed = parseStepKey(shownStep?.audience ?? '')
+    if (parsed?.kind !== 'category' && parsed?.kind !== 'question') return shownStep?.label ?? ''
     const name =
-      editor.categories.find((item) => item.position === Number(category[1]))?.name.trim() ||
-      `Kategoria ${category[1]}`
-    return category[2]
-      ? `${name} · Pytanie ${category[2]} / ${TOTAL_QUESTIONS}`
-      : `Kategoria ${category[1]} / ${TOTAL_CATEGORIES}`
+      editor.categories.find((item) => item.position === parsed.category)?.name.trim() ||
+      `Kategoria ${parsed.category}`
+    return parsed.kind === 'question'
+      ? `${name} · Pytanie ${parsed.question} / ${TOTAL_QUESTIONS}`
+      : `Kategoria ${parsed.category} / ${TOTAL_CATEGORIES}`
   }
 
   function copyLink() {
@@ -168,7 +170,8 @@ export function HostPage({
 
   const previous = steps[index - 1]
   const following = steps[index + 1]
-  const pointsStep = /^r\d-points$|^tb\d-guesses$/.test(step?.key ?? '')
+  const pointsKind = parseStepKey(step?.key ?? '')?.kind
+  const pointsStep = pointsKind === 'points' || pointsKind === 'tiebreak-guesses'
   const navigation =
     'min-h-[72px] min-w-0 h-auto flex-col items-stretch justify-center gap-0.5 rounded-[14px] px-5 text-[18px] font-bold whitespace-normal'
 

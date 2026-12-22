@@ -1,18 +1,32 @@
 import { useEffect, useRef } from 'react'
 import { categoryColor } from '@/game/slides/slide-utils'
 import type { Step } from '@/game/sequence'
+import { parseStepKey } from '@/game/step-key'
 
 function categoryOf(key: string): number | null {
-  const match = /^c(\d)(?:q\d)?$/.exec(key)
-  return match ? Number(match[1]) : null
+  const parsed = parseStepKey(key)
+  if (parsed?.kind === 'category' || parsed?.kind === 'question') return parsed.category
+  return null
 }
 
 function dotColor(key: string): string {
-  const category = categoryOf(key)
-  if (category !== null) return categoryColor(category)
-  if (/^r\d-answers$|^tb/.test(key)) return '#FBBF24'
-  if (/^r\d-(points|scores)|^final/.test(key)) return '#15803D'
-  return '#C7D2FE'
+  const parsed = parseStepKey(key)
+  switch (parsed?.kind) {
+    case 'category':
+    case 'question':
+      return categoryColor(parsed.category)
+    case 'answers':
+    case 'tiebreak':
+    case 'tiebreak-guesses':
+    case 'tiebreak-answer':
+      return '#FBBF24'
+    case 'points':
+    case 'scores':
+    case 'final':
+      return '#15803D'
+    default:
+      return '#C7D2FE'
+  }
 }
 
 export function SlideList({
@@ -22,7 +36,7 @@ export function SlideList({
 }: {
   steps: Step[]
   index: number
-  onSelect: (index: number) => void
+  onSelect: (key: string) => void
 }) {
   const current = useRef<HTMLButtonElement>(null)
   const activeCategory = categoryOf(steps[index]?.key ?? '')
@@ -50,7 +64,7 @@ export function SlideList({
             ref={isCurrent ? current : undefined}
             type="button"
             aria-current={isCurrent ? 'step' : undefined}
-            onClick={() => onSelect(position)}
+            onClick={() => onSelect(step.key)}
             className={`flex min-h-10 items-center gap-2.5 rounded-lg border-0 pr-2.5 text-left text-[14px] ${
               isCurrent ? 'bg-primary' : 'bg-card hover:bg-secondary'
             } ${color} ${isQuestion ? 'pl-7 font-normal' : 'pl-2.5 font-semibold'}`}

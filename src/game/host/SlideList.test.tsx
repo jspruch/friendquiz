@@ -56,7 +56,7 @@ test('marks the current step', () => {
 test('goes to the step that was clicked', async () => {
   const { onSelect } = setup('c2q3')
   await userEvent.click(screen.getByRole('button', { name: /^Pytanie 5$/ }))
-  expect(onSelect).toHaveBeenCalledWith(at('c2q5'))
+  expect(onSelect).toHaveBeenCalledWith('c2q5')
 })
 
 test('scrolls the current step into view', () => {

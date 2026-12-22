@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   renameTeams: vi.fn(),
   audience: { screens: 1, report: null as AudienceReport | null },
   createSignedUrl: vi.fn(),
+  refreshSession: vi.fn(),
 }))
 
 vi.mock('@/game/session-data', () => ({
@@ -34,6 +35,7 @@ vi.mock('@/lib/supabase', () => ({
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.updateScreen.mockResolvedValue(undefined)
+  mocks.refreshSession.mockResolvedValue(null)
   mocks.finishGame.mockResolvedValue(undefined)
   mocks.renameTeams.mockResolvedValue(undefined)
   mocks.audience = { screens: 1, report: null }
@@ -59,6 +61,7 @@ function setup(
       session={sessionOf({ current_slide: current, blackout })}
       editor={editorOf(data)}
       quizListLink={<a href="/quizzes">Wróć do listy quizów</a>}
+      refreshSession={mocks.refreshSession}
       onEnded={onEnded}
       onTeamsRenamed={onTeamsRenamed}
     />,

@@ -8,6 +8,7 @@ import {
   tieBreakQuestionPayload,
 } from '@/game/payloads'
 import { buildSequence, type Step } from '@/game/sequence'
+import { parseStepKey } from '@/game/step-key'
 import type { ClipCommand, SessionTeam } from '@/game/session-types'
 import type { Clip, FinalRow, ScoreRow, SlidePayload, Team } from '@/game/slide-types'
 import { teamColor } from '@/game/teams/team-names'
@@ -34,7 +35,7 @@ function teamsOf(data: GameData): Team[] {
   }))
 }
 
-function tieBreakers(data: GameData): Question[] {
+export function tieBreakers(data: GameData): Question[] {
   return ordered(data.questions.filter((question) => question.category_id === null))
 }
 
@@ -83,95 +84,88 @@ export async function payloadForKey(
   sign: (path: string) => Promise<string>,
 ): Promise<SlidePayload | null> {
   const teams = teamsOf(data)
-  const round = (value: string) => Number(value) as 1 | 2 | 3
+  const parsed = parseStepKey(key)
+  if (!parsed) return null
 
-  if (key === 'lobby') {
-    return { kind: 'lobby', quizName: data.quizName, teams: data.showTeams ? teams : null }
-  }
+  switch (parsed.kind) {
+    case 'lobby':
+      return { kind: 'lobby', quizName: data.quizName, teams: data.showTeams ? teams : null }
 
-  let match = /^c(\d)$/.exec(key)
-  if (match) {
-    const category = data.categories.find((item) => item.position === Number(match![1]))
-    return category ? categoryPayload(data.quizName, category) : null
-  }
-
-  match = /^c(\d)q(\d)$/.exec(key)
-  if (match) {
-    const category = data.categories.find((item) => item.position === Number(match![1]))
-    const question = data.questions.find(
-      (item) => item.category_id === category?.id && item.position === Number(match![2]),
-    )
-    if (!category || !question) return null
-    return questionPayload(category, question, await mediaUrl(question, sign))
-  }
-
-  match = /^r([123])-answers$/.exec(key)
-  if (match) {
-    return answersPayload(data.quizName, round(match[1]), data.categories, data.questions)
-  }
-
-  match = /^r([123])-scores(?:-(\d+))?$/.exec(key)
-  if (match) {
-    const scoreRound = round(match[1])
-    const page = match[2] ? Number(match[2]) : 1
-    const rows: ScoreRow[] = teams.map((team) => ({
-      team,
-      place: 1,
-      change: null,
-      points: Array.from({ length: scoreRound * 3 }, () => 0),
-      total: 0,
-    }))
-    return {
-      kind: 'scoreboard',
-      quizName: data.quizName,
-      round: scoreRound,
-      rows: pageOf(rows, page),
-      page,
-      pages: pageCount(rows.length),
-      total: rows.length,
+    case 'category': {
+      const category = data.categories.find((item) => item.position === parsed.category)
+      return category ? categoryPayload(data.quizName, category) : null
     }
-  }
 
-  match = /^tb(\d)$/.exec(key)
-  if (match) {
-    const question = tieBreakers(data)[Number(match[1]) - 1]
-    if (!question) return null
-    return tieBreakQuestionPayload(
-      data.quizName,
-      question,
-      await mediaUrl(question, sign),
-      teams,
-    )
-  }
-
-  match = /^tb(\d)-answer$/.exec(key)
-  if (match) {
-    const question = tieBreakers(data)[Number(match[1]) - 1]
-    if (!question || question.answer_number === null) return null
-    return {
-      kind: 'tiebreak-answer',
-      quizName: data.quizName,
-      text: question.text,
-      answer: question.answer_number,
-      guesses: [],
+    case 'question': {
+      const category = data.categories.find((item) => item.position === parsed.category)
+      const question = data.questions.find(
+        (item) => item.category_id === category?.id && item.position === parsed.question,
+      )
+      if (!category || !question) return null
+      return questionPayload(category, question, await mediaUrl(question, sign))
     }
-  }
 
-  match = /^final(?:-(\d+))?$/.exec(key)
-  if (match) {
-    const rows = finalRows(data)
-    const page = match[1] ? Number(match[1]) : 1
-    return {
-      kind: 'final',
-      quizName: data.quizName,
-      rows: finalPageOf(rows, page),
-      page,
-      pages: finalPageCount(rows),
-      total: rows.length,
+    case 'answers':
+      return answersPayload(data.quizName, parsed.round, data.categories, data.questions)
+
+    case 'scores': {
+      const rows: ScoreRow[] = teams.map((team) => ({
+        team,
+        place: 1,
+        change: null,
+        points: Array.from({ length: parsed.round * 3 }, () => 0),
+        total: 0,
+      }))
+      return {
+        kind: 'scoreboard',
+        quizName: data.quizName,
+        round: parsed.round,
+        rows: pageOf(rows, parsed.page),
+        page: parsed.page,
+        pages: pageCount(rows.length),
+        total: rows.length,
+      }
     }
-  }
 
-  return null
+    case 'tiebreak': {
+      const question = tieBreakers(data)[parsed.number - 1]
+      if (!question) return null
+      return tieBreakQuestionPayload(
+        data.quizName,
+        question,
+        await mediaUrl(question, sign),
+        teams,
+      )
+    }
+
+    case 'tiebreak-answer': {
+      const question = tieBreakers(data)[parsed.number - 1]
+      if (!question || question.answer_number === null) return null
+      return {
+        kind: 'tiebreak-answer',
+        quizName: data.quizName,
+        text: question.text,
+        answer: question.answer_number,
+        guesses: [],
+      }
+    }
+
+    case 'final': {
+      const rows = finalRows(data)
+      return {
+        kind: 'final',
+        quizName: data.quizName,
+        rows: finalPageOf(rows, parsed.page),
+        page: parsed.page,
+        pages: finalPageCount(rows),
+        total: rows.length,
+      }
+    }
+
+    case 'points':
+    case 'tiebreak-guesses':
+      return null
+  }
 }
 
 export function clipOfPayload(payload: SlidePayload): Clip | null {

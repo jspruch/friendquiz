@@ -17,7 +17,10 @@ beforeEach(() => {
   vi.resetAllMocks()
   mocks.updateScreen.mockResolvedValue(undefined)
   mocks.createSignedUrl.mockResolvedValue({ data: { signedUrl: 'https://signed/x' }, error: null })
+  refresh.mockResolvedValue(null)
 })
+
+const refresh = vi.fn()
 
 function setup(current = 'lobby', data = gameData(), session = sessionOf({ current_slide: current })) {
   return renderHook(
@@ -30,9 +33,30 @@ function setup(current = 'lobby', data = gameData(), session = sessionOf({ curre
           blackout: session.blackout,
         },
         data: input,
+        refresh,
       }),
     { initialProps: { data } },
   )
+}
+
+function manyTeams(count = 13) {
+  return gameData({
+    teams: Array.from({ length: count }, (_, index) => ({
+      id: `t${index + 1}`,
+      name: `Drużyna ${index + 1}`,
+      position: index + 1,
+    })),
+  })
+}
+
+function otherTab(key: string) {
+  refresh.mockResolvedValue({ current_slide: key, clip: { playing: false, restarts: 0, volume: 80 } })
+}
+
+async function checkNow() {
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
 }
 
 function deferred() {
@@ -150,8 +174,7 @@ test('stops at the ends of the sequence', () => {
 
 test('goes to any step from the list', async () => {
   const { result } = setup('lobby')
-  const target = result.current.steps.findIndex((step) => step.key === 'c5q2')
-  act(() => result.current.goTo(target))
+  act(() => result.current.goTo('c5q2'))
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
   expect(lastChange().current_slide).toBe('c5q2')
 })
@@ -321,4 +344,148 @@ test('finds the clip of the slide on the screen', async () => {
   })
   const { result } = setup('c1q1', data)
   await waitFor(() => expect(result.current.screenClip?.videoId).toBe('dQw4w9WgXcQ'))
+})
+
+test('stays on its step when steps before it appear', () => {
+  const { result, rerender } = setup('r3-scores')
+  const before = result.current.index
+  rerender({ data: manyTeams() })
+  expect(result.current.steps[result.current.index].key).toBe('r3-scores')
+  expect(result.current.index).toBeGreaterThan(before)
+})
+
+test('goes to the step after its own when steps before it appear', async () => {
+  const { result, rerender } = setup('r3-scores')
+  rerender({ data: manyTeams() })
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+  expect(lastChange().current_slide).toBe('r3-scores-2')
+})
+
+test('goes to the step before its own when steps appear after it', async () => {
+  const { result, rerender } = setup('tb1')
+  rerender({ data: manyTeams() })
+  act(() => result.current.prev())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+  expect(lastChange().current_slide).toBe('r3-scores-2')
+})
+
+test('writes a waiting step by its key when the steps shift before it is written', async () => {
+  const first = deferred()
+  mocks.updateScreen.mockReturnValueOnce(first.promise)
+  const { result, rerender } = setup('lobby')
+  act(() => result.current.goTo('c1'))
+  act(() => result.current.goTo('r3-scores'))
+  rerender({ data: manyTeams() })
+  first.resolve()
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(lastChange().current_slide).toBe('r3-scores')
+})
+
+test('writes a failed step by its key when the steps shift before the retry', async () => {
+  mocks.updateScreen.mockRejectedValueOnce(new Error('boom'))
+  const { result, rerender } = setup('lobby')
+  act(() => result.current.goTo('r3-scores'))
+  await waitFor(() => expect(result.current.error).toBe(true))
+  rerender({ data: manyTeams() })
+  act(() => result.current.retry())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(lastChange().current_slide).toBe('r3-scores')
+})
+
+test('follows the step another tab moved to without writing', async () => {
+  const { result } = setup('c1')
+  otherTab('c3q2')
+  await checkNow()
+  await waitFor(() => expect(result.current.steps[result.current.index].key).toBe('c3q2'))
+  expect(result.current.shownIndex).toBe(result.current.index)
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('steps on from the place another tab moved to', async () => {
+  const { result } = setup('c1')
+  otherTab('c5')
+  await checkNow()
+  await waitFor(() => expect(result.current.steps[result.current.index].key).toBe('c5'))
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+  expect(lastChange().current_slide).toBe('c5q1')
+})
+
+test('takes the clip command of the other tab along with its step', async () => {
+  const { result } = setup('c1q1')
+  refresh.mockResolvedValue({ current_slide: 'c1q2', clip: { playing: true, restarts: 3, volume: 40 } })
+  await checkNow()
+  await waitFor(() => expect(result.current.clip).toEqual({ playing: true, restarts: 3, volume: 40 }))
+})
+
+test('ignores an answer that was asked for before its own write finished', async () => {
+  const slow = deferred()
+  const { result } = setup('c1')
+  refresh.mockReturnValueOnce(
+    slow.promise.then(() => ({ current_slide: 'c1', clip: { playing: false, restarts: 0, volume: 80 } })),
+  )
+  await checkNow()
+  act(() => result.current.next())
+  await waitFor(() => expect(result.current.shownIndex).toBe(2))
+  slow.resolve()
+  await act(async () => {
+    await slow.promise
+  })
+  expect(result.current.steps[result.current.index].key).toBe('c1q1')
+  expect(result.current.shownIndex).toBe(result.current.index)
+})
+
+test('does not move while a step is waiting to be written', async () => {
+  const first = deferred()
+  mocks.updateScreen.mockReturnValueOnce(first.promise)
+  const { result } = setup('c1')
+  act(() => result.current.next())
+  otherTab('c5')
+  await checkNow()
+  expect(result.current.steps[result.current.index].key).toBe('c1q1')
+  first.resolve()
+  await waitFor(() => expect(result.current.shownIndex).toBe(2))
+})
+
+test('asks for the session every 10 seconds', async () => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
+  try {
+    setup('c1')
+    expect(refresh).not.toHaveBeenCalled()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000)
+    })
+    expect(refresh).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000)
+    })
+    expect(refresh).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('keeps its step when asking for the session fails', async () => {
+  const { result } = setup('c1')
+  refresh.mockRejectedValue(new Error('offline'))
+  await checkNow()
+  expect(result.current.steps[result.current.index].key).toBe('c1')
+})
+
+test('stops asking for the session after the game is finished', async () => {
+  mocks.updateScreen.mockRejectedValueOnce({ code: '55000', message: 'frozen' })
+  const { result } = setup('lobby')
+  act(() => result.current.next())
+  await waitFor(() => expect(result.current.finished).toBe(true))
+  refresh.mockClear()
+  await checkNow()
+  expect(refresh).not.toHaveBeenCalled()
+})
+
+test('shows the number of a tie-breaker by its place in the order', () => {
+  const data = gameData()
+  data.questions.find((item) => item.id === 'tb1')!.position = 4
+  const { result } = setup('tb1', data)
+  expect(result.current.answer).toBe('20')
 })

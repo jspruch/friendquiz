@@ -1,0 +1,35 @@
+export type StepKey =
+  | { kind: 'lobby' }
+  | { kind: 'category'; category: number }
+  | { kind: 'question'; category: number; question: number }
+  | { kind: 'answers'; round: 1 | 2 | 3 }
+  | { kind: 'points'; round: 1 | 2 | 3 }
+  | { kind: 'scores'; round: 1 | 2 | 3; page: number }
+  | { kind: 'tiebreak'; number: number }
+  | { kind: 'tiebreak-guesses'; number: number }
+  | { kind: 'tiebreak-answer'; number: number }
+  | { kind: 'final'; page: number }
+
+const PATTERNS: [RegExp, (match: RegExpExecArray) => StepKey][] = [
+  [/^lobby$/, () => ({ kind: 'lobby' })],
+  [/^c(\d)$/, (m) => ({ kind: 'category', category: Number(m[1]) })],
+  [/^c(\d)q(\d)$/, (m) => ({ kind: 'question', category: Number(m[1]), question: Number(m[2]) })],
+  [/^r([123])-answers$/, (m) => ({ kind: 'answers', round: Number(m[1]) as 1 | 2 | 3 })],
+  [/^r([123])-points$/, (m) => ({ kind: 'points', round: Number(m[1]) as 1 | 2 | 3 })],
+  [
+    /^r([123])-scores(?:-(\d+))?$/,
+    (m) => ({ kind: 'scores', round: Number(m[1]) as 1 | 2 | 3, page: m[2] ? Number(m[2]) : 1 }),
+  ],
+  [/^tb(\d)$/, (m) => ({ kind: 'tiebreak', number: Number(m[1]) })],
+  [/^tb(\d)-guesses$/, (m) => ({ kind: 'tiebreak-guesses', number: Number(m[1]) })],
+  [/^tb(\d)-answer$/, (m) => ({ kind: 'tiebreak-answer', number: Number(m[1]) })],
+  [/^final(?:-(\d+))?$/, (m) => ({ kind: 'final', page: m[1] ? Number(m[1]) : 1 })],
+]
+
+export function parseStepKey(key: string): StepKey | null {
+  for (const [pattern, build] of PATTERNS) {
+    const match = pattern.exec(key)
+    if (match) return build(match)
+  }
+  return null
+}

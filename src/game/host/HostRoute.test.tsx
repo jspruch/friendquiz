@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session as AuthSession } from '@supabase/supabase-js'
 import { createMemoryHistory } from '@tanstack/react-router'
@@ -137,6 +137,20 @@ test('goes on from the slide the game was left on', async () => {
   renderApp()
   const list = within(await screen.findByRole('complementary', { name: 'Slajdy' }))
   expect(list.getByRole('button', { name: /4 · Kategoria 4/ }).getAttribute('aria-current')).toBe('step')
+})
+
+test('moves to the slide another tab left the game on when the window gets focus', async () => {
+  renderApp()
+  const list = within(await screen.findByRole('complementary', { name: 'Slajdy' }))
+  expect(list.getByRole('button', { name: /Ekran startowy/ }).getAttribute('aria-current')).toBe('step')
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'c4' }))
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() =>
+    expect(list.getByRole('button', { name: /4 · Kategoria 4/ }).getAttribute('aria-current')).toBe('step'),
+  )
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
 })
 
 test('sends a game that does not exist to the quiz list', async () => {

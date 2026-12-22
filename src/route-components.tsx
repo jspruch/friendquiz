@@ -176,6 +176,7 @@ export function HostRoute() {
   const sessionLookup = useQuery({
     ...sessionQuery(sessionId),
     ...fresh,
+    refetchOnWindowFocus: false,
     enabled: userId !== '' && valid,
   })
   const quizId = sessionLookup.data?.quiz_id ?? ''
@@ -214,6 +215,12 @@ export function HostRoute() {
     )
   }
 
+  async function refreshSession() {
+    const result = await sessionLookup.refetch()
+    if (result.isError || !result.data) return null
+    return { current_slide: result.data.current_slide, clip: result.data.clip }
+  }
+
   async function ended() {
     queryClient.setQueryData(liveSessionQuery(session!.quiz_id).queryKey, null)
     queryClient.removeQueries({ queryKey: sessionQuery(sessionId).queryKey })
@@ -230,6 +237,7 @@ export function HostRoute() {
       session={session}
       editor={editor}
       quizListLink={<Link to="/quizzes">Wróć do listy quizów</Link>}
+      refreshSession={refreshSession}
       onTeamsRenamed={renamed}
       onEnded={() => void ended()}
     />
