@@ -4,12 +4,12 @@ import type { SlidePayload } from '../slide-types'
 import type { ClipControl } from './MediaFrames'
 import { SlideView } from './SlideView'
 
-export const SLIDE_MS = 500
+export const SLIDE_MS = 350
 
 type Shown = { id: number; key: string; payload: SlidePayload }
 type Stage = { current: Shown; leaving: Shown | null; forward: boolean }
 
-const motion = 'duration-500 ease-in-out motion-reduce:animate-none'
+const motion = 'duration-350 ease-in-out motion-reduce:animate-none'
 const enter = {
   forward: `animate-in slide-in-from-right ${motion}`,
   back: `animate-in slide-in-from-left ${motion}`,

@@ -87,6 +87,13 @@ test('updates the same slide in place without moving it', () => {
   expect(all[0].className).not.toContain('animate-in')
 })
 
+test('moves for 350 ms', () => {
+  expect(SLIDE_MS).toBe(350)
+  const view = render(<SlideStage payload={question(1)} clip={clip} />)
+  view.rerender(<SlideStage payload={question(2)} clip={clip} />)
+  for (const slide of slides(view.container)) expect(slide.className).toContain('duration-350')
+})
+
 test('turns the animation off when the device asks for less motion', () => {
   const view = render(<SlideStage payload={question(1)} clip={clip} />)
   view.rerender(<SlideStage payload={question(2)} clip={clip} />)
