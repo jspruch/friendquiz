@@ -25,7 +25,6 @@ function setup(overrides: Partial<Parameters<typeof GuessEntry>[0]> = {}) {
     onShow: vi.fn().mockResolvedValue(undefined),
   }
   const props = {
-    number: 1,
     question: makeQuestion({ text: 'Ile metrów ma Everest?', answer_number: 8849 }),
     teams,
     guesses: new Map([['t1', 8000]]),
@@ -44,7 +43,7 @@ const field = (team: string) => screen.getByLabelText(team) as HTMLInputElement
 
 test('shows the heading, the instruction, the question and the answer', () => {
   setup()
-  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka 1' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka' })).toBeTruthy()
   expect(
     screen.getByText('Wpisz liczby z kart drużyn. Puste pole oznacza brak odpowiedzi.'),
   ).toBeTruthy()

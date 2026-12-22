@@ -18,7 +18,7 @@ import { ScoreEntry } from './ScoreEntry'
 import { SlideList } from './SlideList'
 import { TeamNamesDialog } from './TeamNamesDialog'
 import { parseStepKey } from '@/game/step-key'
-import { payloadForKey, planOf, teamsOf } from './step-payload'
+import { payloadForKey, teamsOf, tieBreaker } from './step-payload'
 import { usePresenter, type RemoteSession } from './use-presenter'
 
 type Dialog = 'teams' | 'end' | null
@@ -307,22 +307,21 @@ function HostPageContent({
       )
     }
     if (current?.kind === 'tiebreak-guesses') {
-      const group = planOf(data).groups[current.number - 1]
-      if (!group) return null
+      const question = current.number === 1 ? tieBreaker(data) : null
+      if (!question) return null
       return (
         <GuessEntry
           key={step.key}
-          number={current.number}
-          question={group.question}
-          teams={group.teams}
+          question={question}
+          teams={entryTeams}
           guesses={new Map(
-            group.teams.flatMap((team) => {
-              const value = guessed.get(team.id)?.get(group.question.id)
+            entryTeams.flatMap((team) => {
+              const value = guessed.get(team.id)?.get(question.id)
               return value === undefined ? [] : [[team.id, value] as const]
             }),
           )}
           readOnly={finished}
-          onSave={(teamId, value) => saveGuess(teamId, group.question.id, value)}
+          onSave={(teamId, value) => saveGuess(teamId, question.id, value)}
           onBack={() => presenter.goTo(`tb${current.number}`)}
           onShow={async () => presenter.next()}
         />

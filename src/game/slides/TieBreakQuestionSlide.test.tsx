@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import type { Clip, Team } from '../slide-types'
+import type { Clip } from '../slide-types'
 import { TieBreakQuestionSlide } from './TieBreakQuestionSlide'
 
 const mounts = vi.hoisted(() => ({ count: 0 }))
@@ -17,21 +17,12 @@ vi.mock('./ClipStage', async () => {
   }
 })
 
-function teams(count: number): Team[] {
-  return Array.from({ length: count }, (_, index) => ({
-    id: `t${index}`,
-    name: `Drużyna ${index + 1}`,
-    color: index,
-  }))
-}
-
 function show(props: Partial<Parameters<typeof TieBreakQuestionSlide>[0]> = {}) {
   return render(
     <TieBreakQuestionSlide
       quizName="Świąteczny Quiz 2026"
       text="Ile kilometrów ma Wisła?"
       media={null}
-      teams={teams(2)}
       {...props}
     />,
   )
@@ -46,20 +37,14 @@ test('shows the tie-breaker badge, the header and the question', () => {
   expect(screen.getByText('Wpiszcie odpowiedź na odwrocie karty.')).toBeTruthy()
 })
 
-test('says which teams play', () => {
-  show({ teams: teams(3) })
-  expect(screen.getByText('Grają: Drużyna 1, Drużyna 2, Drużyna 3')).toBeTruthy()
+test('does not list the teams, because every team plays', () => {
+  show()
+  expect(screen.queryByText(/^Grają:/)).toBeNull()
 })
 
 test('is yellow like the tie-breaker design', () => {
   const { container } = show()
   expect((container.firstElementChild as HTMLElement).className).toContain('bg-[#FBBF24]')
-})
-
-test('shows every one of 30 teams that play', () => {
-  show({ teams: teams(30) })
-  const line = screen.getByText(/^Grają:/).textContent ?? ''
-  for (let index = 1; index <= 30; index++) expect(line).toContain(`Drużyna ${index}`)
 })
 
 test('shows a 500-character question in full', () => {
@@ -107,7 +92,6 @@ test('starts a new clip for the next tie-breaker with the same film', () => {
       quizName="Świąteczny Quiz 2026"
       text="Drugie pytanie?"
       media={{ type: 'youtube', clip: { ...clip, start: 50, end: 60 } }}
-      teams={teams(2)}
     />,
   )
   expect(mounts.count).toBe(2)

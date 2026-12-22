@@ -1,4 +1,4 @@
-import type { SlideMedia, Team } from '../slide-types'
+import type { SlideMedia } from '../slide-types'
 import { FitText } from './FitText'
 import { ImageFrame, VideoFrame, type ClipControl } from './MediaFrames'
 import { TieBreakFrame } from './TieBreakFrame'
@@ -7,14 +7,12 @@ export function TieBreakQuestionSlide({
   quizName,
   text,
   media,
-  teams,
   clip,
   still,
 }: {
   quizName: string
   text: string
   media: SlideMedia
-  teams: Team[]
   clip?: ClipControl
   still?: boolean
 }) {
@@ -47,15 +45,6 @@ export function TieBreakQuestionSlide({
         <p className="flex-none text-[24px] font-medium text-[#422006]">
           Wpiszcie odpowiedź na odwrocie karty.
         </p>
-        {teams.length > 0 && (
-          <FitText
-            as="p"
-            text={`Grają: ${teams.map((team) => team.name).join(', ')}`}
-            max={24}
-            min={12}
-            className="min-h-0 w-full font-semibold"
-          />
-        )}
       </div>
     </TieBreakFrame>
   )

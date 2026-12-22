@@ -8,7 +8,6 @@ import {
   questionPayload,
   tieBreakQuestionPayload,
 } from './payloads'
-import type { Team } from './slide-types'
 
 const category: Category = { id: 'cat-3', position: 3, name: 'Filmy świąteczne' }
 
@@ -33,11 +32,6 @@ function question(overrides: Partial<Question> = {}): Question {
     ...overrides,
   }
 }
-
-const teams: Team[] = [
-  { id: 't1', name: 'Lisy', color: 0 },
-  { id: 't2', name: 'Wilki', color: 1 },
-]
 
 describe('categoryPayload', () => {
   it('carries the quiz name, position and name', () => {
@@ -295,13 +289,12 @@ describe('tieBreakQuestionPayload', () => {
     image_name: 'sekretny-plik.png',
   })
 
-  it('builds the payload with the teams that play', () => {
-    expect(tieBreakQuestionPayload('Quiz', tieBreaker, null, teams)).toEqual({
+  it('builds the payload with the question only', () => {
+    expect(tieBreakQuestionPayload('Quiz', tieBreaker, null)).toEqual({
       kind: 'tiebreak-question',
       quizName: 'Quiz',
       text: 'Ile ma wysokości Mount Everest w metrach?',
       media: null,
-      teams,
     })
   })
 
@@ -310,10 +303,9 @@ describe('tieBreakQuestionPayload', () => {
       'Quiz',
       { ...tieBreaker, media_type: 'image' },
       'https://cdn.example/signed',
-      teams,
     )
     expect(image).toMatchObject({ media: { type: 'image', url: 'https://cdn.example/signed' } })
-    const none = tieBreakQuestionPayload('Quiz', tieBreaker, 'https://cdn.example/signed', teams)
+    const none = tieBreakQuestionPayload('Quiz', tieBreaker, 'https://cdn.example/signed')
     expect(none).toMatchObject({ media: null })
   })
 
@@ -324,7 +316,6 @@ describe('tieBreakQuestionPayload', () => {
           'Quiz',
           { ...tieBreaker, media_type, youtube_url: 'https://youtu.be/dQw4w9WgXcQ' },
           'https://cdn.example/signed',
-          teams,
         ),
       )
       expect(json).not.toContain('TAJNA-ODPOWIEDZ')

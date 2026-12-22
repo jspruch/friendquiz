@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { FinalRow } from '../slide-types'
+import type { FinalRow, Team } from '../slide-types'
 import { FitText } from './FitText'
 import { SlideTopBar } from './SlideTopBar'
 import { teamColor } from './slide-utils'
@@ -179,6 +179,7 @@ export function FinalSlide({
   page,
   total,
   tie = false,
+  consolation = [],
 }: {
   quizName: string
   rows: FinalRow[]
@@ -186,6 +187,7 @@ export function FinalSlide({
   pages: number
   total: number
   tie?: boolean
+  consolation?: Team[]
 }) {
   const header = <SlideTopBar quizName={quizName} right="Wyniki końcowe · maks. 45 pkt" />
 
@@ -212,11 +214,22 @@ export function FinalSlide({
 
   const podium = rows.filter((row) => row.place <= 3)
   const others = rows.filter((row) => row.place > 3)
-  const note = tie ? (
-    <p className="mt-[8px] text-[15px] text-[#C7D2FE]">
-      Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
-    </p>
-  ) : null
+  const note =
+    tie || consolation.length > 0 ? (
+      <>
+        {consolation.length > 0 && (
+          <p className="mt-[8px] text-[15px] wrap-anywhere text-white">
+            <span className="font-bold text-[#FBBF24]">Nagroda pocieszenia:</span>{' '}
+            {consolation.map((team) => team.name).join(', ')}
+          </p>
+        )}
+        {tie && (
+          <p className="mt-[8px] text-[15px] text-[#C7D2FE]">
+            Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
+          </p>
+        )}
+      </>
+    ) : null
   return (
     <div className="flex h-full w-full flex-col">
       {header}

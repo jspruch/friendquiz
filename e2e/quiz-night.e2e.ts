@@ -15,18 +15,24 @@ const QUIZ_NAME = 'Quiz Wigilijny'
 const ANSWER_MARK = 'Zorro'
 
 const POINTS = [
-  { Alfa: [4, 4, 2], Beta: [3, 3, 2], Gamma: [2, 2, 2] },
-  { Alfa: [3, 3, 2], Beta: [5, 4, 3], Gamma: [2, 2, 2] },
-  { Alfa: [5, 4, 2], Beta: [3, 3, 3], Gamma: [2, 2, 2] },
+  { Alfa: [4, 4, 2], Beta: [3, 3, 2], Gamma: [2, 2, 2], Delta: [1, 1, 1] },
+  { Alfa: [3, 3, 2], Beta: [5, 4, 3], Gamma: [2, 2, 2], Delta: [1, 1, 1] },
+  { Alfa: [5, 4, 2], Beta: [3, 3, 3], Gamma: [2, 2, 2], Delta: [1, 1, 1] },
 ]
 
 const SCOREBOARDS = [
-  ['1 Alfa 4 4 2 10', '2 Beta 3 3 2 8', '3 Gamma 2 2 2 6'],
-  ['1 Beta ▲ 1 3 3 2 5 4 3 20', '2 Alfa ▼ 1 4 4 2 3 3 2 18', '3 Gamma – 2 2 2 2 2 2 12'],
+  ['1 Alfa 4 4 2 10', '2 Beta 3 3 2 8', '3 Gamma 2 2 2 6', '4 Delta 1 1 1 3'],
+  [
+    '1 Beta ▲ 1 3 3 2 5 4 3 20',
+    '2 Alfa ▼ 1 4 4 2 3 3 2 18',
+    '3 Gamma – 2 2 2 2 2 2 12',
+    '4 Delta – 1 1 1 1 1 1 6',
+  ],
   [
     '1 Alfa ▲ 1 4 4 2 3 3 2 5 4 2 29',
     '1 Beta – 3 3 2 5 4 3 3 3 3 29',
     '3 Gamma – 2 2 2 2 2 2 2 2 2 18',
+    '4 Delta – 1 1 1 1 1 1 1 1 1 9',
   ],
 ]
 
@@ -62,7 +68,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await expect(host.getByText('Wszystkie pola uzupełnione')).toBeVisible()
     await host.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }).click()
     await expect.poll(tvRows).toEqual(SCOREBOARDS[round - 1])
-    expect(fake.db.scores).toHaveLength(round * 9)
+    expect(fake.db.scores).toHaveLength(round * Object.keys(POINTS[0]).length * 3)
   }
 
   await test.step('sign in and choose a name', async () => {
@@ -107,10 +113,10 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await expect(host.getByText('46/46 pytań')).toBeVisible()
   })
 
-  await test.step('enter three teams and open the screen for the players', async () => {
+  await test.step('enter four teams and open the screen for the players', async () => {
     await host.getByRole('link', { name: '▶ Graj' }).click()
     await expect(host.getByRole('heading', { name: 'Kto dziś gra?' })).toBeVisible()
-    for (const team of ['Alfa', 'Beta', 'Gamma']) {
+    for (const team of ['Alfa', 'Beta', 'Gamma', 'Delta']) {
       await host.getByLabel('Nowa drużyna').fill(team)
       await host.getByRole('button', { name: '+ Dodaj' }).click()
     }
@@ -191,26 +197,32 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await enterPoints(3)
   })
 
-  await test.step('settle the tie for first place with a tie-breaker', async () => {
+  await test.step('settle the tie for first place and the consolation prize with the tie-breaker', async () => {
     await next()
-    await tvShows('Grają: Alfa, Beta')
     await tvShows(TIE_BREAKER.text)
-    expect(await screenText(tv)).not.toContain('Gamma')
+    expect(await screenText(tv)).not.toContain('Grają')
     await tvKeepsAnswersSecret()
 
     await next()
     await host.getByLabel('Alfa', { exact: true }).fill('2000')
     await host.getByLabel('Beta', { exact: true }).fill('2600')
+    await host.getByLabel('Gamma', { exact: true }).fill('2490')
+    await host.getByLabel('Delta', { exact: true }).fill('2450')
     await host.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }).click()
-    await tvShows('Najbliżej')
-    expect(await screenText(tv)).toContain('Beta 2 600 różnica 101 Najbliżej')
-    expect(fake.db.guesses).toHaveLength(2)
+    await tvShows('Nagroda pocieszenia')
+    const answer = await screenText(tv)
+    expect(answer).toContain('Gamma 2 490 różnica 9 Delta')
+    expect(answer).toContain('Delta 2 450 różnica 49 Nagroda pocieszenia')
+    expect(answer).toContain('Beta 2 600 różnica 101 1. miejsce')
+    expect(answer).toContain('Alfa 2 000 różnica 499 2. miejsce')
+    expect(fake.db.guesses).toHaveLength(4)
   })
 
   await test.step('show the final results, end the game and keep the podium', async () => {
     await next()
     await tvShows('Zwycięzcy wieczoru')
     await expect.poll(() => screenText(tv)).toContain('Alfa 29 pkt 2 Beta 29 pkt 1 Gamma 18 pkt 3')
+    expect(await screenText(tv)).toContain('Nagroda pocieszenia: Delta')
 
     await host.getByRole('button', { name: 'Zakończ grę' }).first().click()
     await host.getByRole('alertdialog').getByRole('button', { name: 'Zakończ grę' }).click()
@@ -219,6 +231,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tv.reload()
     await tvShows('Zwycięzcy wieczoru')
     expect(await screenText(tv)).toContain('Alfa 29 pkt 2 Beta 29 pkt 1 Gamma 18 pkt 3')
+    expect(await screenText(tv)).toContain('Nagroda pocieszenia: Delta')
   })
 
   await test.step('nothing leaked and nothing left the test', async () => {

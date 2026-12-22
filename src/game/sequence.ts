@@ -1,4 +1,4 @@
-import { CATEGORIES_PER_ROUND, MAX_TIE_BREAKERS } from './rounds'
+import { CATEGORIES_PER_ROUND } from './rounds'
 
 export type Step = {
   key: string
@@ -55,10 +55,10 @@ export function buildSequence(input: SequenceInput): Step[] {
     }
   }
 
-  for (let number = 1; number <= Math.min(MAX_TIE_BREAKERS, input.tieBreakers); number += 1) {
-    player(`tb${number}`, `★ Dogrywka ${number}`)
-    adminOnly(`tb${number}-guesses`, `Odpowiedzi drużyn · dogrywka ${number}`)
-    player(`tb${number}-answer`, `Odpowiedź · dogrywka ${number}`)
+  for (let number = 1; number <= input.tieBreakers; number += 1) {
+    player(`tb${number}`, '★ Dogrywka')
+    adminOnly(`tb${number}-guesses`, 'Odpowiedzi drużyn · dogrywka')
+    player(`tb${number}-answer`, 'Odpowiedź · dogrywka')
   }
 
   for (let page = 1; page <= input.finalPages; page += 1) {

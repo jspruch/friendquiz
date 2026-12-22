@@ -548,7 +548,7 @@ test('goes back to the answers of the round', async () => {
   await waitFor(() => expect(lastChange().current_slide).toBe('r2-answers'))
 })
 
-test('shows the guess entry with only the tied teams on a tie-breaker guess step', () => {
+test('shows the guess entry with every team on the tie-breaker guess step', () => {
   const teams = [
     { id: 't1', name: 'Lisy', position: 1 },
     { id: 't2', name: 'Wilki', position: 2 },
@@ -573,10 +573,10 @@ test('shows the guess entry with only the tied teams on a tie-breaker guess step
       onTeamsRenamed={vi.fn()}
     />,
   )
-  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka 1' })).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka' })).toBeTruthy()
   expect(screen.getByLabelText('Lisy')).toBeTruthy()
   expect(screen.getByLabelText('Wilki')).toBeTruthy()
-  expect(screen.queryByLabelText('Sowy')).toBeNull()
+  expect(screen.getByLabelText('Sowy')).toBeTruthy()
 })
 
 test('saves a guess with the question it belongs to and moves on to the answer slide', async () => {
@@ -595,8 +595,8 @@ test('shows the real scoreboard on the screen', async () => {
 
 test('says that a tie could not be settled on the final results', async () => {
   const guesses: Guesses = new Map([
-    ['t1', new Map([['tb1', 10], ['tb2', 20], ['tb3', 30]])],
-    ['t2', new Map([['tb1', 10], ['tb2', 20], ['tb3', 30]])],
+    ['t1', new Map([['tb1', 5]])],
+    ['t2', new Map([['tb1', 15]])],
   ])
   setup('final', { scores: tiedScores, guesses })
   expect(await screen.findByText('Remis bez rozstrzygnięcia – drużyny dzielą miejsce.')).toBeTruthy()

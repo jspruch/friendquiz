@@ -62,7 +62,6 @@ export function SlideView({
           quizName={payload.quizName}
           text={payload.text}
           media={payload.media}
-          teams={payload.teams}
           clip={clip}
           still={still}
         />
@@ -85,6 +84,7 @@ export function SlideView({
           pages={payload.pages}
           total={payload.total}
           tie={payload.tie ?? false}
+          consolation={payload.consolation ?? []}
         />
       )
   }

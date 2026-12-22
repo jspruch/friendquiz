@@ -139,7 +139,14 @@ function scoreboard(label: string, count: number, round: 1 | 2 | 3, page: number
   }
 }
 
-function finalResults(label: string, count: number, page: number, ties: number[] = [], long: Longness = false): Sample {
+function finalResults(
+  label: string,
+  count: number,
+  page: number,
+  ties: number[] = [],
+  long: Longness = false,
+  prize: number[] = [],
+): Sample {
   const all = finalRows(count, ties, long)
   return {
     label,
@@ -151,26 +158,30 @@ function finalResults(label: string, count: number, page: number, ties: number[]
       pages: finalPageCount(all),
       total: count,
       tie: ties.some((place) => place <= 3),
+      consolation: page === 1 ? prize.map((index) => all[index].team) : [],
     },
   }
 }
 
-const guessRows = (answer: number, values: number[], closestDifference?: number): Guess[] => {
-  const guesses = values.map((value, index) => ({
+const guessRows = (
+  answer: number,
+  values: number[],
+  places: Record<number, number> = {},
+  prize: number[] = [],
+): Guess[] =>
+  values.map((value, index) => ({
     team: namedTeam(index),
     guess: value,
     difference: Math.abs(value - answer),
+    place: places[index] ?? null,
+    consolation: prize.includes(index),
   }))
-  const best = closestDifference ?? Math.min(...guesses.map((entry) => entry.difference))
-  return guesses.map((entry) => ({ ...entry, closest: entry.difference === best }))
-}
 
 const clip = (videoId: string) => ({
   type: 'youtube' as const,
   clip: { videoId, start: 20, end: 40, sound: true, autoplay: false, hideTitle: true },
 })
 
-const tieTeams = (count: number, long = false) => Array.from({ length: count }, (_, index) => namedTeam(index, long))
 
 const designTeam = (index: number): Team => ({ id: `d${index}`, name: designNames[index], color: index })
 const designNames = [
@@ -235,7 +246,6 @@ const designSamples: Sample[] = [
       quizName,
       text: '[Treść pytania bonusowego – może też mieć obraz lub wideo, tak jak zwykłe pytania]',
       media: null,
-      teams: [],
     },
   },
 ]
@@ -287,6 +297,9 @@ const extraSamples: Sample[] = [
   finalResults('Wyniki · 30 drużyn, nazwy 60 znaków (strona 2)', 30, 2, [], 'all'),
   finalResults('Wyniki · 30 drużyn, nazwy 60 znaków (strona 3)', 30, 3, [], 'all'),
   finalResults('Wyniki · 13 drużyn, remis na 4. miejscu', 13, 1, [4]),
+  finalResults('Wyniki · 7 drużyn, nagroda pocieszenia', 7, 1, [], false, [4]),
+  finalResults('Wyniki · 5 drużyn, remis i dwie nagrody pocieszenia', 5, 1, [1], false, [3, 4]),
+  finalResults('Wyniki · 13 drużyn, nazwy 60 znaków, remis i nagroda', 13, 1, [1], 'all', [5, 6]),
   {
     label: 'Dogrywka · pytanie',
     payload: {
@@ -294,16 +307,15 @@ const extraSamples: Sample[] = [
       quizName,
       text: 'Ile metrów wysokości ma Mount Everest?',
       media: null,
-      teams: tieTeams(3),
     },
   },
   {
-    label: 'Dogrywka · pytanie 500 znaków, 30 drużyn',
-    payload: { kind: 'tiebreak-question', quizName, text: words(500), media: null, teams: tieTeams(30, true) },
+    label: 'Dogrywka · pytanie 500 znaków',
+    payload: { kind: 'tiebreak-question', quizName, text: words(500), media: null },
   },
   {
     label: 'Dogrywka · pytanie, jedno słowo 100 znaków',
-    payload: { kind: 'tiebreak-question', quizName, text: wide, media: null, teams: tieTeams(2) },
+    payload: { kind: 'tiebreak-question', quizName, text: wide, media: null },
   },
   {
     label: 'Dogrywka · pytanie z obrazem',
@@ -312,7 +324,6 @@ const extraSamples: Sample[] = [
       quizName,
       text: 'Ile osób stoi na tym zdjęciu?',
       media: { type: 'image', url: imageUrl },
-      teams: tieTeams(4),
     },
   },
   {
@@ -322,7 +333,6 @@ const extraSamples: Sample[] = [
       quizName,
       text: 'Ile razy bohater skacze w tym fragmencie?',
       media: clip('aqz-KE-bpKQ'),
-      teams: tieTeams(3),
     },
   },
   {
@@ -332,27 +342,36 @@ const extraSamples: Sample[] = [
       quizName,
       text: 'Ile razy bohater skacze w tym fragmencie?',
       media: clip('xxxxxxxxxxx'),
-      teams: tieTeams(3),
     },
   },
   {
-    label: 'Dogrywka · odpowiedź',
+    label: 'Dogrywka · odpowiedź · remis o 1. miejsce',
     payload: {
       kind: 'tiebreak-answer',
       quizName,
       text: 'Ile metrów wysokości ma Mount Everest?',
       answer: 8849,
-      guesses: guessRows(8849, [8861, 8800, 9000]),
+      guesses: guessRows(8849, [8861, 8800, 9000], { 0: 1, 1: 2 }),
     },
   },
   {
-    label: 'Dogrywka · odpowiedź · remis o najbliższą',
+    label: 'Dogrywka · odpowiedź · remis bez rozstrzygnięcia i nagroda pocieszenia',
     payload: {
       kind: 'tiebreak-answer',
       quizName,
       text: 'Ile metrów wysokości ma Mount Everest?',
       answer: 8849,
-      guesses: guessRows(8849, [8850, 8848, 9000, 8700]),
+      guesses: guessRows(8849, [8850, 8848, 9000, 8700], { 0: 1, 1: 1 }, [3]),
+    },
+  },
+  {
+    label: 'Dogrywka · odpowiedź · 4. miejsce z nagrodą pocieszenia',
+    payload: {
+      kind: 'tiebreak-answer',
+      quizName,
+      text: 'Ile metrów wysokości ma Mount Everest?',
+      answer: 8849,
+      guesses: guessRows(8849, [8000, 8900, 8820, 8500, 7000], { 1: 3, 2: 4 }, [2]),
     },
   },
   {
@@ -365,6 +384,8 @@ const extraSamples: Sample[] = [
       guesses: guessRows(
         123456789012,
         Array.from({ length: 30 }, (_, index) => 123456789012 - 1000 * (index + 1) * (index % 2 ? 1 : -1)),
+        { 0: 1, 1: 2, 2: 3 },
+        [3],
       ),
     },
   },

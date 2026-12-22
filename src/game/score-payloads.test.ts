@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Question } from '@/editor/types'
 import { finalPayload, scoreboardPayload, tieBreakAnswerPayload } from './score-payloads'
-import { planTieBreaks, type Guesses, type Points } from './scoring'
+import { settleTieBreak, type Guesses, type Points } from './scoring'
 import type { Team } from './slide-types'
 
 function makeTeams(count: number): Team[] {
@@ -91,36 +91,50 @@ describe('scoreboardPayload', () => {
   })
 })
 
+function guessesOf(entries: Record<string, number>): Guesses {
+  return new Map(Object.entries(entries).map(([team, guess]) => [team, new Map([['q1', guess]])]))
+}
+
 describe('tieBreakAnswerPayload', () => {
-  it('carries the answer and the ranked guesses of the group', () => {
-    const teams = makeTeams(2)
-    const questions = [tieBreaker(1, 100)]
-    const guesses: Guesses = new Map([
-      ['t1', new Map([['q1', 80]])],
-      ['t2', new Map([['q1', 104]])],
-    ])
-    const plan = planTieBreaks(teams, pointsOf({ t1: { 1: 5 }, t2: { 1: 5 } }), questions, guesses)
-    const payload = tieBreakAnswerPayload('Quiz', plan.groups[0], guesses)
-    if (payload.kind !== 'tiebreak-answer') throw new Error('not an answer')
+  it('carries the answer and every team with its guess, place and prize', () => {
+    const teams = makeTeams(5)
+    const points = pointsOf({
+      t1: { 1: 5 },
+      t2: { 1: 5 },
+      t3: { 1: 4 },
+      t4: { 1: 3 },
+      t5: { 1: 2 },
+    })
+    const guesses = guessesOf({ t1: 80, t2: 104, t3: 100, t4: 50, t5: 97 })
+    const result = settleTieBreak(teams, points, tieBreaker(1, 100), guesses)
+    const payload = tieBreakAnswerPayload('Quiz', result, guesses)
+    if (payload?.kind !== 'tiebreak-answer') throw new Error('not an answer')
     expect(payload.answer).toBe(100)
     expect(payload.text).toBe('Dogrywka 1')
-    expect(payload.guesses.map((guess) => [guess.team.id, guess.difference, guess.closest])).toEqual([
-      ['t2', 4, true],
-      ['t1', 20, false],
+    expect(
+      payload.guesses.map((guess) => [guess.team.id, guess.difference, guess.place, guess.consolation]),
+    ).toEqual([
+      ['t3', 0, null, false],
+      ['t5', 3, null, true],
+      ['t2', 4, 1, false],
+      ['t1', 20, 2, false],
+      ['t4', 50, null, false],
     ])
+  })
+
+  it('has nothing to show while the tie-breaker has no answer', () => {
+    const result = settleTieBreak(makeTeams(2), new Map(), { ...tieBreaker(1, 100), answer_number: null }, new Map())
+    expect(tieBreakAnswerPayload('Quiz', result, new Map())).toBeNull()
   })
 })
 
 describe('finalPayload', () => {
-  it('lists the teams in the order the tie-breakers produced with their rounds', () => {
+  it('lists the teams in the order the tie-breaker produced with their rounds', () => {
     const teams = makeTeams(2)
     const points = pointsOf({ t1: { 1: 5, 4: 1, 7: 2 }, t2: { 1: 5, 4: 1, 7: 2 } })
-    const guesses: Guesses = new Map([
-      ['t1', new Map([['q1', 10]])],
-      ['t2', new Map([['q1', 99]])],
-    ])
-    const plan = planTieBreaks(teams, points, [tieBreaker(1, 100)], guesses)
-    const payload = finalSlide(finalPayload('Quiz', plan, 1))
+    const guesses = guessesOf({ t1: 10, t2: 99 })
+    const result = settleTieBreak(teams, points, tieBreaker(1, 100), guesses)
+    const payload = finalSlide(finalPayload('Quiz', result, 1))
     expect(payload.rows.map((row) => [row.team.id, row.place, row.rounds, row.total])).toEqual([
       ['t2', 1, [5, 1, 2], 8],
       ['t1', 2, [5, 1, 2], 8],
@@ -128,30 +142,44 @@ describe('finalPayload', () => {
   })
 
   it('marks the final results when a tie on the podium is left', () => {
-    const plan = planTieBreaks(
+    const result = settleTieBreak(
       makeTeams(2),
       pointsOf({ t1: { 1: 5 }, t2: { 1: 5 } }),
-      [tieBreaker(1, 100)],
+      tieBreaker(1, 100),
       new Map(),
     )
-    expect(finalSlide(finalPayload('Quiz', plan, 1)).tie).toBe(true)
+    expect(finalSlide(finalPayload('Quiz', result, 1)).tie).toBe(true)
   })
 
   it('does not mark the final results when no tie is left on the podium', () => {
-    const plan = planTieBreaks(
+    const result = settleTieBreak(
       makeTeams(3),
       pointsOf({ t1: { 1: 5 }, t2: { 1: 3 }, t3: { 1: 1 } }),
-      [tieBreaker(1, 100)],
+      tieBreaker(1, 100),
       new Map(),
     )
-    expect(finalSlide(finalPayload('Quiz', plan, 1)).tie).toBe(false)
+    expect(finalSlide(finalPayload('Quiz', result, 1)).tie).toBe(false)
+  })
+
+  it('names the consolation prize winners on the first page only', () => {
+    const result = settleTieBreak(
+      makeTeams(30),
+      pointsOf(Object.fromEntries(Array.from({ length: 30 }, (_, index) => [`t${index + 1}`, { 1: 30 - index }]))),
+      tieBreaker(1, 100),
+      guessesOf({ t20: 99, t25: 101, t5: 50 }),
+    )
+    expect(finalSlide(finalPayload('Quiz', result, 1)).consolation?.map((team) => team.id)).toEqual([
+      't20',
+      't25',
+    ])
+    expect(finalSlide(finalPayload('Quiz', result, 2)).consolation).toEqual([])
   })
 
   it('splits 30 teams into pages that together hold every team once', () => {
-    const plan = planTieBreaks(makeTeams(30), new Map(), [], new Map())
-    const first = finalSlide(finalPayload('Quiz', plan, 1))
+    const result = settleTieBreak(makeTeams(30), new Map(), null, new Map())
+    const first = finalSlide(finalPayload('Quiz', result, 1))
     const pages = Array.from({ length: first.pages }, (_, index) =>
-      finalSlide(finalPayload('Quiz', plan, index + 1)),
+      finalSlide(finalPayload('Quiz', result, index + 1)),
     )
     expect(first.total).toBe(30)
     expect(pages.flatMap((payload) => payload.rows.map((row) => row.team.id))).toHaveLength(30)

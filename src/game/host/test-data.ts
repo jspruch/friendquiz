@@ -44,16 +44,7 @@ export function gameData(overrides: Partial<GameData> = {}): GameData {
       )
     }
   }
-  for (let position = 1; position <= 3; position += 1) {
-    questions.push(
-      question({
-        id: `tb${position}`,
-        position,
-        text: `Dogrywka ${position}`,
-        answer_number: position * 10,
-      }),
-    )
-  }
+  questions.push(question({ id: 'tb1', position: 1, text: 'Dogrywka', answer_number: 10 }))
   return {
     quizName: 'Świąteczny Quiz 2026',
     categories,

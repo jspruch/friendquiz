@@ -26,7 +26,6 @@ const tieBreakWithClip: SlidePayload = {
   quizName: 'Quiz',
   text: 'Ile?',
   media: { type: 'youtube', clip },
-  teams: [],
 }
 
 describe('buildReport', () => {

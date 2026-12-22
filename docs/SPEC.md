@@ -32,7 +32,7 @@ The bonus question was replaced by tie-breakers and the app was renamed after th
 | Lobby | 9 kategorii · 45 pytań · 1 bonus | 9 kategorii · 45 pytań |
 | Lobby | Kategorie 7–9 + bonus | Kategorie 7–9 |
 | Bonus | PYTANIE BONUSOWE / Ostatnie pytanie | DOGRYWKA / Dogrywka |
-| Presenter | ★ Pytanie bonusowe, Odpowiedź bonusowa | ★ Dogrywka, Odpowiedź · dogrywka (only when there is a tie) |
+| Presenter | ★ Pytanie bonusowe, Odpowiedź bonusowa | ★ Dogrywka, Odpowiedź · dogrywka (in every game) |
 | FinalScores | Remis? Rozstrzyga pytanie bonusowe. | Remis? Rozstrzyga dogrywka. |
 
 Not designed yet: the tie-breaker editor (numeric answer), the admin's guess entry, the tie-breaker answer slide, and the scoreboard and final results with more than 6 teams.
@@ -64,13 +64,13 @@ React 19 + TypeScript (strict) + Vite, TanStack Router + TanStack Query, Tailwin
 - An unfinished quiz cannot be played. "Graj" and "Rozpocznij grę" are disabled, `/quizzes/:quizId/play` redirects to the editor, and creating a game session checks it again.
 - A quiz is finished ("Gotowy", 46/46) when all 9 categories have a name and all 46 questions have text and an answer. A question with media type image or YouTube also needs its image or a valid link *(proposed)*.
 
-### Tie-breakers
-- Used only when teams are tied. Each tie-breaker question has a number as its answer, usually a large one. The team whose guess is closest wins, whether it is above or below the answer.
-- The questions are written in the quiz editor beforehand. They can have media, like regular questions *(proposed)*.
-- The admin types in each tied team's guess and the app ranks the teams by distance from the answer *(proposed)*.
-- If teams are equally close, they get the next tie-breaker question. If all 3 are used up, they share the place *(proposed)*.
-- A tie is broken only when it affects a podium place (1–3), starting from the highest place. Ties further down, and ties on the scoreboards between rounds, share a place: 1, 2, 2, 4 *(proposed)*.
-- Tie-breakers add no points. They only decide the order, so the maximum stays 45.
+### Tie-breaker
+- One tie-breaker question per quiz, played in every game after the round 3 scoreboard, whatever the number of teams. Its answer is a number, usually a large one. Every team writes a guess; the admin types them all in.
+- The question is written in the quiz editor beforehand. It can have media, like regular questions.
+- Podium: teams tied on points for a place that touches the podium (1–3) are ordered by how close their guess is, above or below the answer: the closer team takes the higher place. One question settles every such tie. Equally close guesses share the place, and a team without a guess comes after the teams with one. Ties that start below the podium, and ties on the scoreboards between rounds, share a place: 1, 2, 2, 4.
+- Consolation prize („Nagroda pocieszenia”): among the teams outside the podium (place 4 and below after the tie-breaker), the team with the closest guess wins it. Podium teams' guesses don't count for it. Equally close teams share it. Nobody gets it when no team outside the podium has a guess, so there is none with 3 teams or fewer.
+- The answer slide lists every team's guess, closest first, with the place won next to the teams that were tied on the podium („1. miejsce”) and the consolation prize highlighted. The final results name the prize winners under the table.
+- The tie-breaker adds no points. It only decides the order, so the maximum stays 45.
 
 ### Slide sequence (generated, admin advances manually)
 ```
@@ -81,11 +81,10 @@ for round in 1..3:
     Question 1..5
   Answers recap (15 answers of the round)
   [admin-only: score entry]  →  Scoreboard
-while teams are tied for a podium place and tie-breakers are left:
-  Tie-breaker question  →  [admin-only: guess entry]  →  Tie-breaker answer
+Tie-breaker question  →  [admin-only: guess entry]  →  Tie-breaker answer
 Final results
 ```
-Without a tie this gives 62 audience slides. Tie-breaker slides are added once the round 3 scores are saved.
+This gives 64 audience slides (more when the scoreboards or final results need more pages).
 
 ## Data model (Postgres)
 ```

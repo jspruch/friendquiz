@@ -2,7 +2,7 @@ import type { Category } from '@/editor/editor-data'
 import type { Question } from '@/editor/types'
 import { youTubeId } from '@/editor/youtube'
 import { CATEGORIES_PER_ROUND, firstCategoryOf } from './rounds'
-import type { Clip, SlideMedia, SlidePayload, Team } from './slide-types'
+import type { Clip, SlideMedia, SlidePayload } from './slide-types'
 
 export function clipOf(question: Question): Clip | null {
   if (question.media_type !== 'youtube' || question.youtube_url === null) return null
@@ -80,13 +80,11 @@ export function tieBreakQuestionPayload(
   quizName: string,
   question: Question,
   mediaUrl: string | null,
-  teams: Team[],
 ): SlidePayload {
   return {
     kind: 'tiebreak-question',
     quizName,
     text: question.text,
     media: mediaOf(question, mediaUrl),
-    teams,
   }
 }

@@ -18,7 +18,6 @@ const tieBreakWithClip: SlidePayload = {
   quizName: 'Quiz A',
   text: 'Ile trwa film?',
   media: { type: 'youtube', clip: film },
-  teams: [],
 }
 
 beforeEach(() => {
@@ -123,10 +122,11 @@ test('shows the scoreboard for a scoreboard payload', () => {
 test('shows the tie-breaker question for a tie-breaker question payload', () => {
   render(
     <SlideView
-      payload={{ kind: 'tiebreak-question', quizName: 'Quiz A', text: 'Ile?', media: null, teams: [team] }}
+      payload={{ kind: 'tiebreak-question', quizName: 'Quiz A', text: 'Ile?', media: null }}
     />,
   )
-  expect(screen.getByText('Grają: Quizowe Lisy')).toBeTruthy()
+  expect(screen.getByText(/^DOGRYWKA$/)).toBeTruthy()
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ile?')
 })
 
 test('shows the tie-breaker answer for a tie-breaker answer payload', () => {
@@ -137,7 +137,7 @@ test('shows the tie-breaker answer for a tie-breaker answer payload', () => {
         quizName: 'Quiz A',
         text: 'Ile?',
         answer: 42,
-        guesses: [{ team, guess: 40, difference: 2, closest: true }],
+        guesses: [{ team, guess: 40, difference: 2, place: null, consolation: true }],
       }}
     />,
   )
@@ -158,4 +158,45 @@ test('shows the final results for a final payload', () => {
     />,
   )
   expect(screen.getByText('Wyniki końcowe · maks. 45 pkt')).toBeTruthy()
+})
+
+test('names the consolation prize winners under the final results', () => {
+  const others = [4, 5].map((place) => ({
+    team: { id: `o${place}`, name: `Drużyna ${place}`, color: place },
+    place,
+    rounds: [1, 1, 1] as [number, number, number],
+    total: 3,
+  }))
+  render(
+    <SlideView
+      payload={{
+        kind: 'final',
+        quizName: 'Quiz A',
+        rows: [{ team, place: 1, rounds: [1, 2, 3], total: 6 }, ...others],
+        page: 1,
+        pages: 1,
+        total: 3,
+        consolation: [others[1].team],
+      }}
+    />,
+  )
+  expect(screen.getByText('Nagroda pocieszenia:').parentElement?.textContent).toBe(
+    'Nagroda pocieszenia: Drużyna 5',
+  )
+})
+
+test('shows no consolation prize line for a final payload saved without one', () => {
+  render(
+    <SlideView
+      payload={{
+        kind: 'final',
+        quizName: 'Quiz A',
+        rows: [{ team, place: 1, rounds: [1, 2, 3], total: 6 }],
+        page: 1,
+        pages: 1,
+        total: 1,
+      }}
+    />,
+  )
+  expect(screen.queryByText(/Nagroda pocieszenia/)).toBeNull()
 })

@@ -20,7 +20,8 @@ export type Guess = {
   team: Team
   guess: number | null
   difference: number | null
-  closest: boolean
+  place: number | null
+  consolation: boolean
 }
 
 export type SlidePayload =
@@ -49,7 +50,7 @@ export type SlidePayload =
       pages: number
       total: number
     }
-  | { kind: 'tiebreak-question'; quizName: string; text: string; media: SlideMedia; teams: Team[] }
+  | { kind: 'tiebreak-question'; quizName: string; text: string; media: SlideMedia }
   | { kind: 'tiebreak-answer'; quizName: string; text: string; answer: number; guesses: Guess[] }
   | {
       kind: 'final'
@@ -59,4 +60,5 @@ export type SlidePayload =
       pages: number
       total: number
       tie?: boolean
+      consolation?: Team[]
     }

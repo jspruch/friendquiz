@@ -5,8 +5,7 @@ import {
   standings,
   type Guesses,
   type Points,
-  type TieBreakGroup,
-  type TieBreakPlan,
+  type TieBreakResult,
 } from './scoring'
 import type { FinalRow, ScoreRow, SlidePayload, Team } from './slide-types'
 
@@ -42,20 +41,22 @@ export function scoreboardPayload(
 
 export function tieBreakAnswerPayload(
   quizName: string,
-  group: TieBreakGroup,
+  result: TieBreakResult,
   guesses: Guesses,
-): SlidePayload {
+): SlidePayload | null {
+  const question = result.question
+  if (!question || question.answer_number === null) return null
   return {
     kind: 'tiebreak-answer',
     quizName,
-    text: group.question.text,
-    answer: group.question.answer_number ?? 0,
-    guesses: guessRows(group, guesses),
+    text: question.text,
+    answer: question.answer_number,
+    guesses: guessRows(result, guesses),
   }
 }
 
-export function finalPayload(quizName: string, plan: TieBreakPlan, page: number): SlidePayload {
-  const rows: FinalRow[] = plan.final.map((row) => ({
+export function finalPayload(quizName: string, result: TieBreakResult, page: number): SlidePayload {
+  const rows: FinalRow[] = result.final.map((row) => ({
     team: row.team,
     place: row.place,
     rounds: [row.rounds[0] ?? 0, row.rounds[1] ?? 0, row.rounds[2] ?? 0],
@@ -68,6 +69,7 @@ export function finalPayload(quizName: string, plan: TieBreakPlan, page: number)
     page,
     pages: finalPageCount(rows),
     total: rows.length,
-    tie: plan.unresolved,
+    tie: result.unresolved,
+    consolation: page === 1 ? result.consolation : [],
   }
 }

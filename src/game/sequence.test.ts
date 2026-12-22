@@ -146,12 +146,12 @@ describe('buildSequence', () => {
     ])
   })
 
-  it('labels tie-breaker steps', () => {
-    const steps = buildSequence(input({ tieBreakers: 3 }))
+  it('labels the tie-breaker steps without a number', () => {
+    const steps = buildSequence(input({ tieBreakers: 1 }))
     const label = (key: string) => steps.find((s) => s.key === key)?.label
-    expect(label('tb1')).toBe('★ Dogrywka 1')
-    expect(label('tb2-guesses')).toBe('Odpowiedzi drużyn · dogrywka 2')
-    expect(label('tb3-answer')).toBe('Odpowiedź · dogrywka 3')
+    expect(label('tb1')).toBe('★ Dogrywka')
+    expect(label('tb1-guesses')).toBe('Odpowiedzi drużyn · dogrywka')
+    expect(label('tb1-answer')).toBe('Odpowiedź · dogrywka')
   })
 
   it('shows admin-only steps the slide before them to the players', () => {
@@ -166,10 +166,9 @@ describe('buildSequence', () => {
     expect(audience('final')).toBe('final')
   })
 
-  it('treats more than 3 tie-breakers as 3', () => {
-    const three = buildSequence(input({ tieBreakers: 3 }))
-    expect(buildSequence(input({ tieBreakers: 5 }))).toEqual(three)
-    expect(buildSequence(input({ tieBreakers: 100 }))).toEqual(three)
+  it('adds the tie-breaker steps once for one tie-breaker question', () => {
+    const keys = buildSequence(input({ tieBreakers: 1 })).map((s) => s.key)
+    expect(keys.filter((key) => key.startsWith('tb'))).toEqual(['tb1', 'tb1-guesses', 'tb1-answer'])
   })
 
   it('keeps the keys and their order when tie-breakers are added later', () => {

@@ -102,7 +102,6 @@ function GuessField({
 }
 
 export function GuessEntry({
-  number,
   question,
   teams,
   guesses,
@@ -111,7 +110,6 @@ export function GuessEntry({
   onBack,
   onShow,
 }: {
-  number: number
   question: Question
   teams: Team[]
   guesses: Map<string, number>
@@ -126,7 +124,7 @@ export function GuessEntry({
   return (
     <div className="flex flex-col gap-5 leading-[normal]">
       <div>
-        <h1 className="m-0 text-[30px] font-extrabold">Odpowiedzi drużyn · dogrywka {number}</h1>
+        <h1 className="m-0 text-[30px] font-extrabold">Odpowiedzi drużyn · dogrywka</h1>
         <p className="mt-1.5 mb-0 text-[15px] text-[#4B5563]">
           Wpisz liczby z kart drużyn. Puste pole oznacza brak odpowiedzi.
         </p>

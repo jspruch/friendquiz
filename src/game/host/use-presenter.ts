@@ -11,9 +11,9 @@ import {
   clipOfPayload,
   indexOfKey,
   payloadForKey,
-  planOf,
   resetClip,
-  tieBreakers,
+  resultOf,
+  tieBreaker,
   type GameData,
 } from './step-payload'
 
@@ -452,13 +452,13 @@ export function usePresenter({
       )
     }
     if (parsed?.kind === 'tiebreak') {
-      const value = tieBreakers(data)[parsed.number - 1]?.answer_number
+      const value = parsed.number === 1 ? tieBreaker(data)?.answer_number : null
       return value === null || value === undefined ? null : formatNumber(value)
     }
     return null
   }, [steps, shownIndex, data])
 
-  const unresolved = useMemo(() => planOf(data).unresolved, [data])
+  const unresolved = useMemo(() => resultOf(data).unresolved, [data])
 
   return {
     steps,

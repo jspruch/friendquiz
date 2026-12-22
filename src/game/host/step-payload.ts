@@ -9,7 +9,7 @@ import {
 } from '@/game/payloads'
 import { finalPayload, scoreboardPayload, tieBreakAnswerPayload } from '@/game/score-payloads'
 import { LAST_ROUND_FIRST_CATEGORY } from '@/game/rounds'
-import { planTieBreaks, type Guesses, type Points, type TieBreakPlan } from '@/game/scoring'
+import { settleTieBreak, type Guesses, type Points, type TieBreakResult } from '@/game/scoring'
 import { buildSequence, type Step } from '@/game/sequence'
 import { parseStepKey } from '@/game/step-key'
 import type { ClipCommand, SessionTeam } from '@/game/session-types'
@@ -40,26 +40,25 @@ export function teamsOf(data: GameData): Team[] {
   }))
 }
 
-export function tieBreakers(data: GameData): Question[] {
-  return ordered(data.questions.filter((question) => question.category_id === null))
+export function tieBreaker(data: GameData): Question | null {
+  return ordered(data.questions.filter((question) => question.category_id === null))[0] ?? null
 }
 
-export function planOf(data: GameData): TieBreakPlan {
-  const plan = planTieBreaks(teamsOf(data), data.points, tieBreakers(data), data.guesses)
+export function resultOf(data: GameData): TieBreakResult {
+  const result = settleTieBreak(teamsOf(data), data.points, tieBreaker(data), data.guesses)
   const lastRoundEntered = [...data.points.values()].some((team) =>
     [...team.keys()].some((category) => category >= LAST_ROUND_FIRST_CATEGORY),
   )
-  return lastRoundEntered ? plan : { ...plan, steps: 0, groups: [], unresolved: false }
+  return lastRoundEntered ? result : { ...result, unresolved: false }
 }
 
 export function buildSteps(data: GameData): Step[] {
   const pages = pageCount(data.teams.length)
-  const plan = planOf(data)
   return buildSequence({
     categories: data.categories.map(({ position, name }) => ({ position, name })),
     scorePages: [pages, pages, pages],
-    finalPages: finalPageCount(plan.final),
-    tieBreakers: plan.steps,
+    finalPages: finalPageCount(resultOf(data).final),
+    tieBreakers: tieBreaker(data) ? 1 : 0,
   })
 }
 
@@ -122,24 +121,17 @@ export async function payloadForKey(
       return scoreboardPayload(data.quizName, parsed.round, teams, data.points, parsed.page)
 
     case 'tiebreak': {
-      const group = planOf(data).groups[parsed.number - 1]
-      if (!group) return null
-      return tieBreakQuestionPayload(
-        data.quizName,
-        group.question,
-        await mediaUrl(group.question, sign),
-        group.teams,
-      )
+      const question = parsed.number === 1 ? tieBreaker(data) : null
+      if (!question) return null
+      return tieBreakQuestionPayload(data.quizName, question, await mediaUrl(question, sign))
     }
 
-    case 'tiebreak-answer': {
-      const group = planOf(data).groups[parsed.number - 1]
-      if (!group || group.question.answer_number === null) return null
-      return tieBreakAnswerPayload(data.quizName, group, data.guesses)
-    }
+    case 'tiebreak-answer':
+      if (parsed.number !== 1) return null
+      return tieBreakAnswerPayload(data.quizName, resultOf(data), data.guesses)
 
     case 'final':
-      return finalPayload(data.quizName, planOf(data), parsed.page)
+      return finalPayload(data.quizName, resultOf(data), parsed.page)
 
     case 'points':
     case 'tiebreak-guesses':

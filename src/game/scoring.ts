@@ -1,5 +1,5 @@
 import type { Question } from '@/editor/types'
-import { CATEGORIES_PER_ROUND, MAX_TIE_BREAKERS } from './rounds'
+import { CATEGORIES_PER_ROUND } from './rounds'
 import type { Guess, Team } from './slide-types'
 
 export type Points = Map<string, Map<number, number>>
@@ -11,12 +11,12 @@ export type Standing = {
   total: number
   place: number
 }
-export type TieBreakGroup = { number: number; question: Question; teams: Team[]; place: number }
-export type TieBreakPlan = {
-  steps: number
-  groups: TieBreakGroup[]
+export type TieBreakResult = {
+  question: Question | null
   final: Standing[]
   unresolved: boolean
+  tied: Set<string>
+  consolation: Team[]
 }
 
 const PODIUM = 3
@@ -94,86 +94,68 @@ function podiumTie(rows: Standing[]): boolean {
   )
 }
 
-export function planTieBreaks(
-  teams: Team[],
-  points: Points,
-  tieBreakers: Question[],
-  guesses: Guesses,
-): TieBreakPlan {
-  let ranked = standings(teams, points, 3)
-  const groups: TieBreakGroup[] = []
-  const available = Math.min(MAX_TIE_BREAKERS, tieBreakers.length)
-
-  while (true) {
-    const start = ranked.findIndex(
-      (row, index) =>
-        row.place <= PODIUM && ranked.some((other, at) => at !== index && other.place === row.place),
-    )
-    if (start < 0) break
-    const place = ranked[start].place
-    let end = start
-    while (end < ranked.length && ranked[end].place === place) end += 1
-
-    if (groups.length >= available) break
-
-    const question = tieBreakers[groups.length]
-    const run = ranked.slice(start, end)
-    groups.push({
-      number: groups.length + 1,
-      question,
-      teams: run.map((row) => row.team),
-      place,
-    })
-
-    const distances = new Map(
-      run.map((row) => [row.team.id, distance(question, guesses.get(row.team.id)?.get(question.id))]),
-    )
-    const sorted = [...run].sort((a, b) =>
-      byDistance(distances.get(a.team.id) ?? Infinity, distances.get(b.team.id) ?? Infinity),
-    )
-    const settled = sorted.map((row) => {
-      const first = sorted.findIndex((other) =>
-        sameDistance(distances.get(other.team.id) ?? Infinity, distances.get(row.team.id) ?? Infinity),
-      )
-      return { ...row, place: place + first }
-    })
-    ranked = [...ranked.slice(0, start), ...settled, ...ranked.slice(end)]
-
-    const answered = run.some((row) => guesses.get(row.team.id)?.has(question.id))
-    if (!answered) break
-  }
-
-  return { steps: groups.length, groups, final: ranked, unresolved: podiumTie(ranked) }
+function guessOf(question: Question | null, guesses: Guesses, teamId: string): number | undefined {
+  return question ? guesses.get(teamId)?.get(question.id) : undefined
 }
 
-export function guessRows(group: TieBreakGroup, guesses: Guesses): Guess[] {
-  const answered: Guess[] = []
-  const silent: Guess[] = []
-  for (const team of group.teams) {
-    const guess = guesses.get(team.id)?.get(group.question.id)
-    if (guess === undefined) {
-      silent.push({ team, guess: null, difference: null, closest: false })
+export function settleTieBreak(
+  teams: Team[],
+  points: Points,
+  question: Question | null,
+  guesses: Guesses,
+): TieBreakResult {
+  const ranked = standings(teams, points, 3)
+  const distanceOf = (row: Standing) =>
+    question ? distance(question, guessOf(question, guesses, row.team.id)) : Infinity
+  const final: Standing[] = []
+  const tied = new Set<string>()
+
+  let start = 0
+  while (start < ranked.length) {
+    const place = ranked[start].place
+    let end = start + 1
+    while (end < ranked.length && ranked[end].place === place) end += 1
+    const run = ranked.slice(start, end)
+    if (run.length > 1 && place <= PODIUM) {
+      const sorted = [...run].sort((a, b) => byDistance(distanceOf(a), distanceOf(b)))
+      for (const row of sorted) {
+        tied.add(row.team.id)
+        const first = sorted.findIndex((other) => sameDistance(distanceOf(other), distanceOf(row)))
+        final.push({ ...row, place: place + first })
+      }
     } else {
-      const difference = distance(group.question, guess)
+      final.push(...run)
+    }
+    start = end
+  }
+
+  const outside = final.filter((row) => row.place > PODIUM && Number.isFinite(distanceOf(row)))
+  const best = Math.min(...outside.map(distanceOf))
+  const consolation = Number.isFinite(best)
+    ? outside.filter((row) => sameDistance(distanceOf(row), best)).map((row) => row.team)
+    : []
+
+  return { question, final, unresolved: podiumTie(final), tied, consolation }
+}
+
+export function guessRows(result: TieBreakResult, guesses: Guesses): Guess[] {
+  const winners = new Set(result.consolation.map((team) => team.id))
+  const answered: { row: Guess; distance: number }[] = []
+  const silent: Guess[] = []
+  for (const standing of result.final) {
+    const place = result.tied.has(standing.team.id) ? standing.place : null
+    const consolation = winners.has(standing.team.id)
+    const guess = guessOf(result.question, guesses, standing.team.id)
+    const gap = result.question && guess !== undefined ? distance(result.question, guess) : Infinity
+    if (guess === undefined || !Number.isFinite(gap)) {
+      silent.push({ team: standing.team, guess: guess ?? null, difference: null, place, consolation })
+    } else {
       answered.push({
-        team,
-        guess,
-        difference: Number.isFinite(difference) ? difference : null,
-        closest: false,
+        row: { team: standing.team, guess, difference: round6(gap), place, consolation },
+        distance: gap,
       })
     }
   }
-  answered.sort((a, b) => byDistance(a.difference ?? Infinity, b.difference ?? Infinity))
-  const best = answered.length > 0 ? answered[0].difference : null
-  return [
-    ...answered.map((row) => ({
-      ...row,
-      difference: row.difference === null ? null : round6(row.difference),
-      closest:
-        best !== null &&
-        row.difference !== null &&
-        sameDistance(row.difference, best),
-    })),
-    ...silent,
-  ]
+  answered.sort((a, b) => byDistance(a.distance, b.distance))
+  return [...answered.map((entry) => entry.row), ...silent]
 }

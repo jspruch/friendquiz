@@ -30,7 +30,7 @@ test('lists the steps that are not questions', () => {
   expect(screen.getByRole('button', { name: /Ekran startowy/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /Odpowiedzi · kategorie 1–3/ })).toBeTruthy()
   expect(screen.getByRole('button', { name: /Wyniki końcowe/ })).toBeTruthy()
-  expect(screen.getByRole('button', { name: /★ Dogrywka 1/ })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /★ Dogrywka/ })).toBeTruthy()
 })
 
 test('shows the questions of the current category only', () => {

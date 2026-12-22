@@ -395,24 +395,21 @@ const equallyClose = new Map([
   ['t2', new Map([['tb1', 15]])],
 ])
 
-test('shows the number of a tie-breaker answer to the presenter', () => {
-  const { result } = setup('tb2', tiedData({ guesses: equallyClose }))
-  expect(result.current.answer).toBe('20')
+test('shows the number of the tie-breaker answer to the presenter', () => {
+  const { result } = setup('tb1', tiedData())
+  expect(result.current.answer).toBe('10')
 })
 
-test('reports a tie that the tie-breakers could not settle', () => {
-  const unsettled = new Map([
-    ['t1', new Map([['tb1', 5], ['tb2', 15], ['tb3', 25]])],
-    ['t2', new Map([['tb1', 15], ['tb2', 25], ['tb3', 35]])],
-  ])
-  expect(setup('lobby', tiedData({ guesses: unsettled })).result.current.unresolved).toBe(true)
+test('reports a tie that the tie-breaker could not settle', () => {
+  expect(setup('lobby', tiedData({ guesses: equallyClose })).result.current.unresolved).toBe(true)
   expect(setup('lobby').result.current.unresolved).toBe(false)
 })
 
 test('goes back to the closest earlier step and writes it when the current step disappears', async () => {
   const { result, rerender } = setup('tb1-guesses', tiedData())
   expect(result.current.steps[result.current.index].key).toBe('tb1-guesses')
-  rerender({ data: gameData() })
+  const data = tiedData()
+  rerender({ data: { ...data, questions: data.questions.filter((item) => item.category_id !== null) } })
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
   expect(lastChange().current_slide).toBe('r3-scores')
   expect(result.current.steps[result.current.index].key).toBe('r3-scores')
@@ -601,13 +598,6 @@ test('stops asking for the session after the game is finished', async () => {
   refresh.mockClear()
   await checkNow()
   expect(refresh).not.toHaveBeenCalled()
-})
-
-test('shows the number of a tie-breaker by its place in the order', () => {
-  const data = tiedData()
-  data.questions.find((item) => item.id === 'tb1')!.position = 4
-  const { result } = setup('tb1', data)
-  expect(result.current.answer).toBe('20')
 })
 
 function setupGated(current: string, data = gameData()) {
