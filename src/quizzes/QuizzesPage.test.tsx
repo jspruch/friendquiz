@@ -252,6 +252,15 @@ test('changes the order by name and finished first', async () => {
   expect(names()[0]).toBe(movies.name)
 })
 
+test('draws the sort arrow inside the field instead of the browser one', async () => {
+  renderApp()
+  await screen.findByText(EMPTY)
+  const select = screen.getByLabelText('Sortuj według')
+  expect(select.className).toContain('appearance-none')
+  expect(select.className).toContain('pr-10')
+  expect(select.parentElement?.querySelector('[data-sort-chevron]')).toBeTruthy()
+})
+
 test('creates a quiz and opens its editor', async () => {
   const { history } = renderApp()
   await screen.findByText(EMPTY)

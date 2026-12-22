@@ -8,7 +8,7 @@ const buttonShape =
 
 function QuizCardSkeleton() {
   return (
-    <div className="flex min-w-0 flex-col gap-3.5 rounded-b-[14px] border border-t-[5px] border-border bg-card p-5">
+    <div className="flex min-w-0 flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5">
       <Skeleton className="h-6 w-14 rounded-full" />
       <div className="flex flex-col gap-1">
         <Skeleton className="h-7 w-3/4" />

@@ -3,21 +3,6 @@ import { Button } from '@/components/ui/button'
 
 const TOTAL_QUESTIONS = 48
 
-const barColors = [
-  'border-t-team-1',
-  'border-t-team-2',
-  'border-t-team-3',
-  'border-t-team-5',
-  'border-t-team-4',
-  'border-t-team-6',
-]
-
-function barColor(id: string) {
-  let hash = 0
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  return barColors[hash % barColors.length]
-}
-
 export function QuizCard({
   id,
   name,
@@ -41,9 +26,7 @@ export function QuizCard({
   const hintId = `play-hint-${id}`
 
   return (
-    <article
-      className={`flex min-w-0 flex-col gap-3.5 rounded-b-[14px] border border-t-[5px] border-border bg-card p-5 ${barColor(id)}`}
-    >
+    <article className="flex min-w-0 flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5">
       <div className="flex items-start justify-between gap-2">
         <span
           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${

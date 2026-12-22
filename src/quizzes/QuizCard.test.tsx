@@ -80,12 +80,11 @@ test('names the delete button after the quiz and calls onDelete', async () => {
   expect(onDelete).toHaveBeenCalledTimes(1)
 })
 
-test('keeps the same top bar colour for the same id', () => {
-  const { container: first } = render(
+test('has no coloured top bar', () => {
+  const { container } = render(
     <QuizCard id="abc" name="A" editedLabel="x" completedQuestions={0} isFinished={false} openLink={null} onDelete={() => {}} />,
   )
-  const { container: second } = render(
-    <QuizCard id="abc" name="B" editedLabel="y" completedQuestions={9} isFinished={false} openLink={null} onDelete={() => {}} />,
-  )
-  expect(first.querySelector('article')?.className).toBe(second.querySelector('article')?.className)
+  const className = container.querySelector('article')?.className ?? ''
+  expect(className).not.toMatch(/border-t-/)
+  expect(className).toContain('rounded-[14px]')
 })
