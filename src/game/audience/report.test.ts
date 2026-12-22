@@ -45,6 +45,35 @@ describe('buildReport', () => {
     expect(built.clipStatus).toBe('loading')
   })
 
+  test('reports a clip the browser refused to start as blocked with the sound locked', () => {
+    const built = buildReport({
+      payload: withClip,
+      clip: { status: 'ready', elapsed: 0, length: 30 },
+      soundUnlocked: true,
+      channelWorks: true,
+      refused: true,
+    })
+    expect(built).toEqual({
+      clipStatus: 'blocked',
+      elapsed: 0,
+      length: 30,
+      soundUnlocked: false,
+      channelWorks: true,
+    })
+  })
+
+  test('ignores a refusal on a slide without a clip', () => {
+    const built = buildReport({
+      payload: withoutClip,
+      clip: null,
+      soundUnlocked: true,
+      channelWorks: true,
+      refused: true,
+    })
+    expect(built.clipStatus).toBe('none')
+    expect(built.soundUnlocked).toBe(true)
+  })
+
   test.each([
     ['a question', withClip],
     ['a tie-breaker', tieBreakWithClip],

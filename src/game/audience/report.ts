@@ -27,14 +27,25 @@ export function buildReport({
   clip,
   soundUnlocked,
   channelWorks,
+  refused = false,
 }: {
   payload: SlidePayload | null
   clip: ClipState | null
   soundUnlocked: boolean
   channelWorks: boolean
+  refused?: boolean
 }): AudienceReport {
   if (payload === null || !hasClip(payload)) {
     return { clipStatus: 'none', elapsed: 0, length: null, soundUnlocked, channelWorks }
+  }
+  if (refused) {
+    return {
+      clipStatus: 'blocked',
+      elapsed: clip?.elapsed ?? 0,
+      length: clip?.length ?? null,
+      soundUnlocked: false,
+      channelWorks,
+    }
   }
   if (!clip) {
     return { clipStatus: 'loading', elapsed: 0, length: null, soundUnlocked, channelWorks }

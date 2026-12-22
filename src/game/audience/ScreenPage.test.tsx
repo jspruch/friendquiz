@@ -369,6 +369,78 @@ describe('the report for the presenter', () => {
     expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', length: 30 })
   })
 
+  describe('a play command that does not start the clip', () => {
+    const playing = { playing: true, restarts: 1, volume: 80 }
+
+    async function readyClip() {
+      mocks.getScreen.mockResolvedValue(screenState(1, film))
+      await open()
+      await joinRemote()
+      fireEvent.click(screen.getByRole('button', { name: 'Kliknij, aby rozpocząć' }))
+      await act(async () => {})
+      const current = FakePlayer.instances.at(-1)!
+      await act(async () => current.events.onReady())
+      await act(async () => current.settle())
+      return current
+    }
+
+    test('is reported as blocked with the sound locked after 3 seconds', async () => {
+      await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await advance(2900)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', soundUnlocked: true })
+      await advance(200)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'blocked', soundUnlocked: false })
+    })
+
+    test('is not reported when the clip starts in time', async () => {
+      const current = await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await act(async () => current.settle())
+      await advance(5000)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'playing', soundUnlocked: true })
+    })
+
+    test('is not reported while the clip is only waiting for a command', async () => {
+      await readyClip()
+      await advance(10000)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', soundUnlocked: true })
+    })
+
+    test('is not reported during a blackout', async () => {
+      await readyClip()
+      await receive(screenState(2, film, { blackout: true, clip: playing }))
+      await advance(5000)
+      expect(reports().at(-1)?.clipStatus).toBe('ready')
+    })
+
+    test('stops being reported once the clip plays', async () => {
+      const current = await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await advance(3100)
+      await act(async () => current.settle())
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'playing', soundUnlocked: true })
+    })
+
+    test('stops being reported when the screen is clicked', async () => {
+      await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await advance(3100)
+      fireEvent.click(screen.getByTestId('screen-root'))
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', soundUnlocked: true })
+    })
+
+    test('is reported again when a new play command also does not start the clip', async () => {
+      await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await advance(3100)
+      fireEvent.click(screen.getByTestId('screen-root'))
+      await receive(screenState(3, film, { clip: { ...playing, restarts: 2 } }))
+      await advance(3100)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'blocked', soundUnlocked: false })
+    })
+  })
+
   test('reports that the channel does not work when it never joins', async () => {
     await open()
     await joinRemote()

@@ -10,6 +10,7 @@ import { useScreen } from './use-screen'
 
 const POINTER_HIDE_MS = 3000
 const ELAPSED_STEP = 0.5
+const PLAY_TIMEOUT_MS = 3000
 
 function usePointerHidden() {
   const [hidden, setHidden] = useState(false)
@@ -84,6 +85,23 @@ function LiveScreen({
     )
   }, [])
 
+  const blackoutNow = state?.blackout ?? false
+  const waitingToPlay =
+    state !== null &&
+    command.playing &&
+    !blackoutNow &&
+    (clipState?.status === 'loading' || clipState?.status === 'ready' || clipState === null)
+  const [refusal, setRefusal] = useState<string | null>(null)
+  const commandKey = `${state?.revision ?? 0}:${command.restarts}`
+
+  useEffect(() => {
+    if (!waitingToPlay) return
+    const timer = setTimeout(() => setRefusal(commandKey), PLAY_TIMEOUT_MS)
+    return () => clearTimeout(timer)
+  }, [waitingToPlay, commandKey])
+
+  const refused = waitingToPlay && refusal === commandKey
+
   const report = useMemo(
     () =>
       buildReport({
@@ -91,8 +109,9 @@ function LiveScreen({
         clip: clipState,
         soundUnlocked: started,
         channelWorks,
+        refused,
       }),
-    [state?.payload, clipState, started, channelWorks],
+    [state?.payload, clipState, started, channelWorks, refused],
   )
   useReportSender(code, report)
 
@@ -108,6 +127,7 @@ function LiveScreen({
     <div
       data-testid="screen-root"
       onMouseMove={pointer.moved}
+      onClick={() => setRefusal(null)}
       className={`fixed inset-0 overflow-hidden bg-black ${pointer.hidden ? 'cursor-none' : ''}`}
     >
       {state === null ? (
