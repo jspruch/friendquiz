@@ -67,7 +67,7 @@ export function SlideList({
             type="button"
             aria-current={isCurrent ? 'step' : undefined}
             onClick={() => onSelect(step.key)}
-            className={`flex min-h-10 items-center gap-2.5 rounded-[8px] border-0 pr-2.5 text-left text-[14px] ${
+            className={`flex min-h-10 items-center max-xl:min-h-11 gap-2.5 rounded-[8px] border-0 pr-2.5 text-left text-[14px] ${
               isCurrent ? 'bg-primary' : 'bg-card hover:bg-secondary'
             } ${color} ${isQuestion ? 'pl-7 font-normal' : 'pl-2.5 font-semibold'}`}
           >

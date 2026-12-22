@@ -158,7 +158,7 @@ export function OnboardingPage({
           <button
             type="button"
             onClick={switchAccount}
-            className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] text-sm font-semibold text-[#4338CA] hover:text-[#312E81]"
+            className="cursor-pointer border-0 bg-transparent p-0 font-[inherit] max-xl:inline-flex max-xl:min-h-11 max-xl:items-center text-sm font-semibold text-[#4338CA] hover:text-[#312E81]"
           >
             Zaloguj się innym kontem
           </button>

@@ -48,7 +48,7 @@ export function AppHeader({
           type="button"
           variant="outline"
           onClick={signOut}
-          className="h-auto min-h-10 flex-none rounded-[10px] border-input bg-transparent px-3 text-[13px] font-medium text-secondary-foreground"
+          className="h-auto min-h-10 flex-none max-xl:min-h-11 rounded-[10px] border-input bg-transparent px-3 text-[13px] font-medium text-secondary-foreground"
         >
           Wyloguj
         </Button>

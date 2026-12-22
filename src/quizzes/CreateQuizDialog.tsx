@@ -71,7 +71,7 @@ function CreateQuizForm({
           placeholder="np. Świąteczny Quiz 2026"
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? 'quiz-name-error' : undefined}
-          className="h-11 rounded-[10px] bg-card px-3.5 text-[15px] text-foreground md:text-[15px]"
+          className="h-11 rounded-[10px] bg-card px-3.5 text-base text-foreground md:text-base xl:text-[15px]"
         />
         {error && (
           <span id="quiz-name-error" role="alert" className="text-[13px] text-destructive">

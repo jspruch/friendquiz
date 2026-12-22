@@ -18,7 +18,7 @@ import {
 import { relativeTime } from '@/quizzes/relative-time'
 
 const fieldClass =
-  'h-11 rounded-[10px] border border-input bg-card text-[15px] text-foreground md:text-[15px]'
+  'h-11 rounded-[10px] border border-input bg-card text-base text-foreground md:text-base xl:text-[15px]'
 
 export function QuizzesPage({
   userId,

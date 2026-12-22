@@ -16,7 +16,7 @@ export function AuthLayout({
 }) {
   return (
     <div className="flex min-h-screen flex-wrap bg-background">
-      <section className="box-border flex min-h-[360px] flex-[1_1_480px] flex-col justify-between gap-10 bg-brand-dark p-14 text-white">
+      <section className="box-border flex min-h-[360px] flex-[1_1_480px] max-[959px]:order-2 flex-col justify-between gap-10 bg-brand-dark p-14 text-white">
         <Logo size="lg" />
         <div className="flex max-w-[520px] flex-col gap-5">
           <p className="m-0 text-base font-bold tracking-[0.14em] text-brand-yellow uppercase">

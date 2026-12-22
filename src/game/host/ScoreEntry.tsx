@@ -211,7 +211,7 @@ export function ScoreEntry({
             <tr>
               <th
                 scope="col"
-                className="w-[28%] border-t-[5px] border-b border-t-[#E0E7FF] border-b-[#E0E7FF] px-4 py-3.5 text-left text-[13px] font-bold text-[#4B5563]"
+                className="sticky left-0 z-10 w-[28%] border-t-[5px] border-b border-t-[#E0E7FF] border-b-[#E0E7FF] px-4 py-3.5 max-xl:bg-white text-left text-[13px] font-bold text-[#4B5563] max-sm:w-[132px]"
               >
                 Drużyna
               </th>
@@ -243,7 +243,7 @@ export function ScoreEntry({
                 <tr key={team.id} className="last:[&>*]:border-b-0">
                   <th
                     scope="row"
-                    className="border-b border-[#E0E7FF] px-4 py-2.5 text-left"
+                    className="sticky left-0 z-10 border-b border-[#E0E7FF] px-4 py-2.5 text-left max-xl:bg-white"
                   >
                     <div className="flex items-center gap-2.5">
                       <span

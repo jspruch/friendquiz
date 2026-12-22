@@ -72,7 +72,7 @@ export function ClipControls({
           max={100}
           value={command.volume}
           onChange={(event) => onVolume(Number(event.target.value))}
-          className="m-0.5 flex-1 accent-primary"
+          className="m-0.5 flex-1 accent-primary max-xl:h-11"
         />
       </label>
       {report && !report.soundUnlocked && (
