@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { SlideFrame } from '../slides/SlideFrame'
-import { SlideView } from '../slides/SlideView'
+import { SlideStage } from '../slides/SlideStage'
 import type { ClipState } from '../slides/ClipStage'
 import { useClipCommand } from './clip-command'
 import { buildReport } from './report'
@@ -140,10 +140,7 @@ function LiveScreen({
         </div>
       ) : (
         <SlideFrame>
-          <SlideView
-            payload={state.payload}
-            clip={{ command, onState: onClipState }}
-          />
+          <SlideStage payload={state.payload} clip={{ command, onState: onClipState }} />
         </SlideFrame>
       )}
       {!started && (
