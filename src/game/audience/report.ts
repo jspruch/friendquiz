@@ -28,12 +28,14 @@ export function buildReport({
   soundUnlocked,
   channelWorks,
   refused = false,
+  refusalHeard = false,
 }: {
   payload: SlidePayload | null
   clip: ClipState | null
   soundUnlocked: boolean
   channelWorks: boolean
   refused?: boolean
+  refusalHeard?: boolean
 }): AudienceReport {
   if (payload === null || !hasClip(payload)) {
     return { clipStatus: 'none', elapsed: 0, length: null, soundUnlocked, channelWorks }
@@ -43,7 +45,7 @@ export function buildReport({
       clipStatus: 'blocked',
       elapsed: clip?.elapsed ?? 0,
       length: clip?.length ?? null,
-      soundUnlocked: false,
+      soundUnlocked: refusalHeard,
       channelWorks,
     }
   }

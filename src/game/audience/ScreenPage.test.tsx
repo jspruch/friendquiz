@@ -437,12 +437,21 @@ describe('the report for the presenter', () => {
       expect(reports().at(-1)).toMatchObject({ clipStatus: 'playing', soundUnlocked: true })
     })
 
-    test('stops being reported when the screen is clicked', async () => {
+    test('stays blocked but no longer asks for a click once the screen is clicked', async () => {
       await readyClip()
       await receive(screenState(2, film, { clip: playing }))
       await advance(3100)
       fireEvent.click(screen.getByTestId('screen-root'))
-      expect(reports().at(-1)).toMatchObject({ clipStatus: 'ready', soundUnlocked: true })
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'blocked', soundUnlocked: true })
+    })
+
+    test('keeps saying blocked after the click so the presenter offers play, not pause', async () => {
+      await readyClip()
+      await receive(screenState(2, film, { clip: playing }))
+      await advance(3100)
+      fireEvent.click(screen.getByTestId('screen-root'))
+      await advance(10000)
+      expect(reports().at(-1)).toMatchObject({ clipStatus: 'blocked', soundUnlocked: true })
     })
 
     test('is reported again when a new play command also does not start the clip', async () => {

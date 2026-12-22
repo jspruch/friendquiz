@@ -101,6 +101,8 @@ function LiveScreen({
   }, [waitingToPlay, commandKey])
 
   const refused = waitingToPlay && refusal === commandKey
+  const [clicked, setClicked] = useState<string | null>(null)
+  const heardAfterRefusal = refused && clicked === commandKey
 
   const report = useMemo(
     () =>
@@ -110,8 +112,9 @@ function LiveScreen({
         soundUnlocked: started,
         channelWorks,
         refused,
+        refusalHeard: heardAfterRefusal,
       }),
-    [state?.payload, clipState, started, channelWorks, refused],
+    [state?.payload, clipState, started, channelWorks, refused, heardAfterRefusal],
   )
   useReportSender(code, report)
 
@@ -127,7 +130,7 @@ function LiveScreen({
     <div
       data-testid="screen-root"
       onMouseMove={pointer.moved}
-      onClick={() => setRefusal(null)}
+      onClick={() => setClicked(commandKey)}
       className={`fixed inset-0 overflow-hidden bg-black ${pointer.hidden ? 'cursor-none' : ''}`}
     >
       {state === null ? (

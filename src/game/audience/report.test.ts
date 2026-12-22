@@ -62,6 +62,18 @@ describe('buildReport', () => {
     })
   })
 
+  test('stops asking for a click after the screen was clicked but still reports blocked', () => {
+    const built = buildReport({
+      payload: withClip,
+      clip: { status: 'ready', elapsed: 0, length: 30 },
+      soundUnlocked: true,
+      channelWorks: true,
+      refused: true,
+      refusalHeard: true,
+    })
+    expect(built).toMatchObject({ clipStatus: 'blocked', soundUnlocked: true })
+  })
+
   test('ignores a refusal on a slide without a clip', () => {
     const built = buildReport({
       payload: withoutClip,
