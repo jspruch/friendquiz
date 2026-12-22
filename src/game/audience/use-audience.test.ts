@@ -77,6 +77,50 @@ describe('useAudience', () => {
     expect(result.current.report).toEqual({ ...report, elapsed: 4 })
   })
 
+  test('clears the report when the last screen leaves', () => {
+    const { result } = renderHook(() => useAudience('ABC234'))
+    act(() => remote().setPresence({ a: [{ role: 'screen' }] }))
+    act(() => remote().receive('report', { ...report, screen: 'a' }))
+    expect(result.current.report).toEqual(report)
+    act(() => remote().setPresence({}))
+    expect(result.current.screens).toBe(0)
+    expect(result.current.report).toBeNull()
+  })
+
+  test('shows the report of the screen that is left when the other one leaves', () => {
+    const { result } = renderHook(() => useAudience('ABC234'))
+    act(() => remote().setPresence({ a: [{ role: 'screen' }], b: [{ role: 'screen' }] }))
+    act(() => remote().receive('report', { ...report, screen: 'a', soundUnlocked: true }))
+    act(() => remote().receive('report', { ...report, screen: 'b', soundUnlocked: false }))
+    expect(result.current.report?.soundUnlocked).toBe(false)
+    act(() => remote().setPresence({ a: [{ role: 'screen' }] }))
+    expect(result.current.report?.soundUnlocked).toBe(true)
+  })
+
+  test('follows the screen that changed last and not the repeats of the other one', () => {
+    const { result } = renderHook(() => useAudience('ABC234'))
+    act(() => remote().setPresence({ a: [{ role: 'screen' }], b: [{ role: 'screen' }] }))
+    act(() => remote().receive('report', { ...report, screen: 'a', soundUnlocked: true }))
+    act(() => remote().receive('report', { ...report, screen: 'b', soundUnlocked: false }))
+    for (let round = 0; round < 3; round += 1) {
+      act(() => remote().receive('report', { ...report, screen: 'a', soundUnlocked: true, elapsed: round }))
+      expect(result.current.report?.soundUnlocked).toBe(false)
+      act(() => remote().receive('report', { ...report, screen: 'b', soundUnlocked: false, elapsed: round }))
+      expect(result.current.report?.soundUnlocked).toBe(false)
+    }
+  })
+
+  test('takes over from the other screen when this one changes', () => {
+    const { result } = renderHook(() => useAudience('ABC234'))
+    act(() => remote().setPresence({ a: [{ role: 'screen' }], b: [{ role: 'screen' }] }))
+    act(() => remote().receive('report', { ...report, screen: 'a', soundUnlocked: true }))
+    act(() => remote().receive('report', { ...report, screen: 'b', soundUnlocked: false }))
+    act(() => remote().receive('report', { ...report, screen: 'b', soundUnlocked: true }))
+    expect(result.current.report?.soundUnlocked).toBe(true)
+    act(() => remote().receive('report', { ...report, screen: 'a', clipStatus: 'ended' }))
+    expect(result.current.report?.clipStatus).toBe('ended')
+  })
+
   test.each([
     ['an unknown status', { ...report, clipStatus: 'x' }],
     ['a text instead of a time', { ...report, elapsed: 'now' }],
@@ -128,7 +172,14 @@ describe('useReportSender', () => {
   test('sends its report as soon as the channel is joined', async () => {
     mount()
     await act(async () => remote().status('SUBSCRIBED'))
-    expect(remote().sent).toEqual([{ event: 'report', payload: report }])
+    expect(remote().sent).toEqual([{ event: 'report', payload: { ...report, screen: expect.any(String) } }])
+  })
+
+  test('says which screen sent the report with the key it joined with', async () => {
+    mount()
+    await act(async () => remote().status('SUBSCRIBED'))
+    const config = remote().config as { presence: { key: string } }
+    expect(remote().sent[0].payload).toMatchObject({ screen: config.presence.key })
   })
 
   test('sends a report at once when its status changes', async () => {

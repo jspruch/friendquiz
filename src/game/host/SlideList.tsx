@@ -3,6 +3,8 @@ import { categoryColor } from '@/game/slides/slide-utils'
 import type { Step } from '@/game/sequence'
 import { parseStepKey } from '@/game/step-key'
 
+const CURRENT_DOT = '#FBBF24'
+
 function categoryOf(key: string): number | null {
   const parsed = parseStepKey(key)
   if (parsed?.kind === 'category' || parsed?.kind === 'question') return parsed.category
@@ -65,14 +67,14 @@ export function SlideList({
             type="button"
             aria-current={isCurrent ? 'step' : undefined}
             onClick={() => onSelect(step.key)}
-            className={`flex min-h-10 items-center gap-2.5 rounded-lg border-0 pr-2.5 text-left text-[14px] ${
+            className={`flex min-h-10 items-center gap-2.5 rounded-[8px] border-0 pr-2.5 text-left text-[14px] ${
               isCurrent ? 'bg-primary' : 'bg-card hover:bg-secondary'
             } ${color} ${isQuestion ? 'pl-7 font-normal' : 'pl-2.5 font-semibold'}`}
           >
             <span
               aria-hidden="true"
               className="size-2 flex-none rounded-full"
-              style={{ background: dotColor(step.key) }}
+              style={{ background: isCurrent ? CURRENT_DOT : dotColor(step.key) }}
             />
             {step.label}
           </button>

@@ -282,6 +282,61 @@ test('drops a clip command that was waiting when the slide changes', async () =>
   expect(result.current.clip.playing).toBe(false)
 })
 
+test('does not play the next clip when play is pressed while that slide is being written', async () => {
+  const first = deferred()
+  mocks.updateScreen.mockReturnValueOnce(first.promise)
+  const { result } = setup('c1')
+  act(() => result.current.next())
+  act(() => result.current.setPlaying(true))
+  first.resolve()
+  await waitFor(() => expect(result.current.shownIndex).toBe(2))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).toHaveBeenCalledTimes(1)
+  expect(result.current.clip.playing).toBe(false)
+})
+
+test('follows the clip of the new slide once it is written', async () => {
+  const data = gameData()
+  Object.assign(data.questions.find((item) => item.id === 'c1-1')!, {
+    media_type: 'youtube',
+    youtube_url: 'https://youtu.be/dQw4w9WgXcQ',
+    yt_autoplay: true,
+  })
+  const first = deferred()
+  mocks.updateScreen.mockReturnValueOnce(first.promise)
+  const { result } = setup('c1', data)
+  act(() => result.current.next())
+  act(() => result.current.setPlaying(false))
+  first.resolve()
+  await waitFor(() => expect(result.current.shownIndex).toBe(2))
+  expect(result.current.clip.playing).toBe(true)
+  expect(mocks.updateScreen).toHaveBeenCalledTimes(1)
+})
+
+test('still sends a clip command for the slide on the screen when the next write fails', async () => {
+  mocks.updateScreen.mockRejectedValueOnce(new Error('boom'))
+  const { result } = setup('c1')
+  act(() => result.current.next())
+  await waitFor(() => expect(result.current.error).toBe(true))
+  act(() => result.current.setPlaying(true))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(lastChange()).toEqual({ clip: { playing: true, restarts: 0, volume: 80 } })
+})
+
+test('counts every click on the blackout button even while a write is running', async () => {
+  const first = deferred()
+  mocks.updateScreen.mockReturnValueOnce(first.promise)
+  const { result } = setup('c1')
+  act(() => result.current.toggleBlackout())
+  act(() => result.current.toggleBlackout())
+  act(() => result.current.toggleBlackout())
+  expect(result.current.blackout).toBe(true)
+  first.resolve()
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(lastChange()).toEqual({ blackout: true })
+  expect(result.current.blackout).toBe(true)
+})
+
 test('puts the screen out and back on', async () => {
   const { result } = setup('c1')
   act(() => result.current.toggleBlackout())

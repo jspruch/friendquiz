@@ -356,7 +356,7 @@ describe('the report for the presenter', () => {
   test('reports no clip and no unlocked sound before the first click', async () => {
     await open()
     await joinRemote()
-    expect(reports().at(-1)).toEqual({
+    expect(reports().at(-1)).toMatchObject({
       clipStatus: 'none',
       elapsed: 0,
       length: null,

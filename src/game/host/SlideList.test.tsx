@@ -59,6 +59,22 @@ test('goes to the step that was clicked', async () => {
   expect(onSelect).toHaveBeenCalledWith('c2q5')
 })
 
+test('colours the dot of the current step yellow and the others by their kind', () => {
+  setup('c2q3')
+  const dot = (button: HTMLElement) => (button.querySelector('span') as HTMLElement).style.background
+  const current = screen.getAllByRole('button', { name: /^Pytanie 3$/ })[0]
+  expect(dot(current)).toBe('rgb(251, 191, 36)')
+  expect(dot(screen.getByRole('button', { name: /Ekran startowy/ }))).toBe('rgb(199, 210, 254)')
+  expect(dot(screen.getByRole('button', { name: /Wyniki końcowe/ }))).toBe('rgb(21, 128, 61)')
+})
+
+test('rounds the items to 8 pixels', () => {
+  setup('lobby')
+  const item = screen.getByRole('button', { name: /Ekran startowy/ })
+  expect(item.className).toContain('rounded-[8px]')
+  expect(item.className).not.toContain('rounded-lg')
+})
+
 test('scrolls the current step into view', () => {
   setup('c2q3')
   expect(Element.prototype.scrollIntoView).toHaveBeenCalled()

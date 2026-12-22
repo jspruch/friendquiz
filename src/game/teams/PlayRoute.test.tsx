@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Session as AuthSession } from '@supabase/supabase-js'
 import { createMemoryHistory } from '@tanstack/react-router'
@@ -220,6 +220,19 @@ test('shows the usual message when the game that blocked the start is already go
   mocks.live.mockResolvedValue(null)
   await userEvent.click(screen.getByRole('button', { name: '▶ Rozpocznij grę' }))
   expect(await screen.findByText('Nie udało się rozpocząć gry. Spróbuj ponownie.')).toBeTruthy()
+})
+
+test('keeps the teams page when a later refresh fails', async () => {
+  renderApp()
+  expect(await screen.findByLabelText('Nowa drużyna')).toBeTruthy()
+  mocks.live.mockRejectedValue(new Error('offline'))
+  await act(async () => {
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  })
+  await waitFor(() => expect(mocks.live).toHaveBeenCalledTimes(2))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(screen.getByLabelText('Nowa drużyna')).toBeTruthy()
+  expect(screen.queryByText('Nie udało się wczytać danych.')).toBeNull()
 })
 
 test('offers to go back to the game in progress', async () => {

@@ -76,7 +76,7 @@ export function usePresenter({
   })
   const pending = useRef<{
     slide: SlideJob | null
-    clip: ClipCommand | null
+    clip: { command: ClipCommand; forKey: string } | null
     blackout: boolean | null
   }>({ slide: null, clip: null, blackout: null })
   const failed = useRef<SlideJob | null>(null)
@@ -170,8 +170,9 @@ export function usePresenter({
             continue
           }
           if (jobs.clip !== null) {
-            const next = jobs.clip
+            const { command: next, forKey } = jobs.clip
             jobs.clip = null
+            if (forKey !== shown.current) continue
             try {
               await updateScreen(sessionId, { clip: next })
               confirmed.current.clip = next
@@ -263,7 +264,7 @@ export function usePresenter({
       command.current = nextCommand
       setClip(nextCommand)
       setCommandError(false)
-      pending.current.clip = nextCommand
+      pending.current.clip = { command: nextCommand, forKey: shown.current }
       void pump()
     },
     [pump],
@@ -278,7 +279,7 @@ export function usePresenter({
 
   const toggleBlackout = useCallback(() => {
     if (frozen.current) return
-    const target = pending.current.blackout ?? !blackoutRef.current
+    const target = !blackoutRef.current
     blackoutRef.current = target
     setBlackout(target)
     setCommandError(false)

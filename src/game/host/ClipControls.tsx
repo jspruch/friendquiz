@@ -23,6 +23,10 @@ export function ClipControls({
   onRestart: () => void
   onVolume: (volume: number) => void
 }) {
+  const status = report?.clipStatus ?? 'none'
+  const playing =
+    command.playing &&
+    (status === 'none' || status === 'playing' || status === 'loading' || status === 'ready')
   const elapsed = report?.elapsed ?? 0
   const length = report?.length ?? null
   const percent = length ? Math.min(100, Math.max(0, (elapsed / length) * 100)) : 0
@@ -35,11 +39,15 @@ export function ClipControls({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          aria-label={command.playing ? 'Wstrzymaj' : 'Odtwórz'}
-          onClick={() => onPlaying(!command.playing)}
+          aria-label={playing ? 'Wstrzymaj' : 'Odtwórz'}
+          onClick={() => {
+            if (playing) onPlaying(false)
+            else if (command.playing) onRestart()
+            else onPlaying(true)
+          }}
           className="size-11 flex-none rounded-[10px] border-0 bg-primary text-white"
         >
-          {command.playing ? '❚❚' : '▶'}
+          {playing ? '❚❚' : '▶'}
         </button>
         <button
           type="button"

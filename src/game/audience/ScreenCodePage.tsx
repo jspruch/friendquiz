@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { normalizeCode } from './use-screen'
+import { normalizeCode } from './screen-code'
 
 export function ScreenCodePage({ onSubmit }: { onSubmit: (code: string) => void }) {
   const [value, setValue] = useState('')

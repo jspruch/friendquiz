@@ -80,7 +80,7 @@ export function parseReport(value: unknown): AudienceReport | null {
   }
 }
 
-function sameKind(a: AudienceReport, b: AudienceReport): boolean {
+export function sameKind(a: AudienceReport, b: AudienceReport): boolean {
   return (
     a.clipStatus === b.clipStatus &&
     a.soundUnlocked === b.soundUnlocked &&

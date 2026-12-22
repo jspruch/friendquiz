@@ -22,11 +22,13 @@ const TOTAL_CATEGORIES = 9
 const COPIED_MS = 2000
 const MAX_SUBTITLE = 48
 
+const TEXT_INPUTS = ['text', 'search', 'email', 'url', 'tel', 'password', 'number']
+
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
-  return (
-    target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
-  )
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLInputElement) return TEXT_INPUTS.includes(target.type)
+  return target.tagName === 'TEXTAREA' || target.tagName === 'SELECT'
 }
 
 export function HostPage({

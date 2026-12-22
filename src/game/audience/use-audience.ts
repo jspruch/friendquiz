@@ -1,10 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import type { AudienceReport } from '../session-types'
-import { createReportThrottle, parseReport } from './report'
-import { normalizeCode } from './use-screen'
+import { createReportThrottle, parseReport, sameKind } from './report'
+import { normalizeCode } from './screen-code'
 
 const HEARTBEAT_MS = 5000
+const UNKNOWN = ''
+
+function senderOf(payload: unknown): string {
+  const sender = (payload as { screen?: unknown } | null)?.screen
+  return typeof sender === 'string' ? sender : UNKNOWN
+}
 
 export function useAudience(rawCode: string): {
   screens: number
@@ -16,14 +22,38 @@ export function useAudience(rawCode: string): {
 
   useEffect(() => {
     const channel = supabase.channel(`remote:${code}`, { config: { private: true } })
+    const reports = new Map<string, AudienceReport>()
+    let leader: string | null = null
     channel
       .on('presence', { event: 'sync' }, () => {
-        const members = Object.values(channel.presenceState()).flat() as { role?: unknown }[]
-        setScreens(members.filter((member) => member.role === 'screen').length)
+        const state = channel.presenceState()
+        const members = Object.values(state).flat() as { role?: unknown }[]
+        const count = members.filter((member) => member.role === 'screen').length
+        setScreens(count)
+        if (count === 0) {
+          reports.clear()
+          leader = null
+          setReport(null)
+          return
+        }
+        const present = new Set(Object.keys(state))
+        for (const sender of [...reports.keys()]) {
+          if (sender !== UNKNOWN && !present.has(sender)) reports.delete(sender)
+        }
+        if (leader !== null && !reports.has(leader)) {
+          leader = [...reports.keys()].at(-1) ?? null
+          setReport(leader === null ? null : (reports.get(leader) ?? null))
+        }
       })
       .on('broadcast', { event: 'report' }, ({ payload }) => {
         const next = parseReport(payload)
-        if (next) setReport(next)
+        if (!next) return
+        const sender = senderOf(payload)
+        const before = reports.get(sender)
+        reports.set(sender, next)
+        const changed = !before || !sameKind(before, next)
+        if (changed || leader === null || !reports.has(leader)) leader = sender
+        if (leader === sender) setReport(next)
       })
       .subscribe()
     return () => {
@@ -65,7 +95,11 @@ export function useReportSender(rawCode: string, report: AudienceReport) {
         stop()
         void channel.track({ role: 'screen' })
         const current = createReportThrottle((value) => {
-          void channel.send({ type: 'broadcast', event: 'report', payload: value })
+          void channel.send({
+            type: 'broadcast',
+            event: 'report',
+            payload: { ...value, screen: key },
+          })
         })
         throttle = current
         push.current = current.push

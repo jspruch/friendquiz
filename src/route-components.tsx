@@ -106,7 +106,10 @@ export function PlayRoute() {
   const quizLookup = useQuery({ ...editorQuery(quizId), ...fresh })
   const liveLookup = useQuery({ ...liveSessionQuery(quizId), ...fresh })
   if (auth.status !== 'signed-in') return null
-  if (quizLookup.isError || liveLookup.isError) {
+  if (
+    (quizLookup.isError && quizLookup.data === undefined) ||
+    (liveLookup.isError && liveLookup.data === undefined)
+  ) {
     return (
       <LoadError
         onRetry={() => Promise.all([quizLookup.refetch(), liveLookup.refetch()])}
@@ -187,7 +190,10 @@ export function HostRoute() {
   })
   if (auth.status !== 'signed-in') return null
   if (!valid) return <Navigate to="/quizzes" replace />
-  if (sessionLookup.isError || editorLookup.isError) {
+  if (
+    (sessionLookup.isError && sessionLookup.data === undefined) ||
+    (editorLookup.isError && editorLookup.data === undefined)
+  ) {
     return (
       <LoadError
         onRetry={() => Promise.all([sessionLookup.refetch(), editorLookup.refetch()])}

@@ -50,6 +50,49 @@ test('pauses a clip that is playing', async () => {
   expect(screen.queryByRole('button', { name: 'Odtwórz' })).toBeNull()
 })
 
+test('shows pause while the screen reports that the clip plays', () => {
+  setup({ command: { playing: true, restarts: 0, volume: 80 }, report })
+  expect(screen.getByRole('button', { name: 'Wstrzymaj' })).toBeTruthy()
+})
+
+test('shows pause while a clip that was asked to play is still starting', () => {
+  setup({
+    command: { playing: true, restarts: 0, volume: 80 },
+    report: { ...report, clipStatus: 'ready', elapsed: 0 },
+  })
+  expect(screen.getByRole('button', { name: 'Wstrzymaj' })).toBeTruthy()
+})
+
+test('shows play once the clip has ended and plays it again with one click', async () => {
+  const handlers = setup({
+    command: { playing: true, restarts: 0, volume: 80 },
+    report: { ...report, clipStatus: 'ended' },
+  })
+  await userEvent.click(screen.getByRole('button', { name: 'Odtwórz' }))
+  expect(handlers.onRestart).toHaveBeenCalledTimes(1)
+  expect(handlers.onPlaying).not.toHaveBeenCalled()
+})
+
+test.each(['blocked', 'failed', 'paused'] as const)(
+  'shows play for a clip the screen reports as %s even though it was asked to play',
+  async (clipStatus) => {
+    const handlers = setup({
+      command: { playing: true, restarts: 0, volume: 80 },
+      report: { ...report, clipStatus },
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Odtwórz' }))
+    expect(handlers.onRestart).toHaveBeenCalledTimes(1)
+  },
+)
+
+test('follows the command while the screen reports no clip', () => {
+  setup({
+    command: { playing: true, restarts: 0, volume: 80 },
+    report: { ...report, clipStatus: 'none' },
+  })
+  expect(screen.getByRole('button', { name: 'Wstrzymaj' })).toBeTruthy()
+})
+
 test('plays the clip from the start', async () => {
   const handlers = setup()
   await userEvent.click(screen.getByRole('button', { name: 'Od początku' }))

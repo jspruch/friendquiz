@@ -153,6 +153,25 @@ test('moves to the slide another tab left the game on when the window gets focus
   expect(mocks.updateScreen).not.toHaveBeenCalled()
 })
 
+test('keeps the presenter page when a later refresh of the game fails', async () => {
+  renderApp()
+  expect(await screen.findByRole('heading', { name: 'Teraz na ekranie' })).toBeTruthy()
+  mocks.loadSession.mockRejectedValue(new Error('offline'))
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() => expect(mocks.loadSession).toHaveBeenCalledTimes(2))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(screen.getByRole('heading', { name: 'Teraz na ekranie' })).toBeTruthy()
+  expect(screen.queryByText('Nie udało się wczytać danych.')).toBeNull()
+})
+
+test('shows the load error when the game cannot be loaded at all', async () => {
+  mocks.loadSession.mockRejectedValue(new Error('offline'))
+  renderApp()
+  expect(await screen.findByText('Nie udało się wczytać danych.')).toBeTruthy()
+})
+
 test('sends a game that does not exist to the quiz list', async () => {
   mocks.loadSession.mockResolvedValue(null)
   const { history } = renderApp()

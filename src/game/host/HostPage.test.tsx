@@ -167,6 +167,45 @@ test('ignores the arrow keys while typing in a field', async () => {
   expect(mocks.updateScreen).not.toHaveBeenCalled()
 })
 
+test.each(['text', 'search', 'number', 'email'])(
+  'ignores the arrow keys while typing in a %s field',
+  async (type) => {
+    setup('lobby')
+    const field = document.createElement('input')
+    field.type = type
+    document.body.append(field)
+    fireEvent.keyDown(field, { key: 'ArrowRight' })
+    field.remove()
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(mocks.updateScreen).not.toHaveBeenCalled()
+  },
+)
+
+test.each(['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp'])(
+  'steers the slides with %s after the volume slider was used',
+  async (key) => {
+    setup('c1q1')
+    const slider = document.createElement('input')
+    slider.type = 'range'
+    document.body.append(slider)
+    slider.focus()
+    const notPrevented = fireEvent.keyDown(slider, { key })
+    slider.remove()
+    expect(notPrevented).toBe(false)
+    await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+    expect(lastChange().current_slide).toBe(key === 'ArrowRight' || key === 'PageDown' ? 'c1q2' : 'c1')
+  },
+)
+
+test('steers the slides while a button has the focus', async () => {
+  setup('lobby')
+  const button = document.createElement('button')
+  document.body.append(button)
+  fireEvent.keyDown(button, { key: 'ArrowRight' })
+  button.remove()
+  await waitFor(() => expect(lastChange().current_slide).toBe('c1'))
+})
+
 test('ignores the arrow keys while a dialog is open', async () => {
   setup('lobby')
   await userEvent.click(screen.getByRole('button', { name: 'Zakończ grę' }))

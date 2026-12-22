@@ -2,16 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '@/lib/supabase'
 import { getScreen } from '../session-data'
 import type { ScreenState } from '../session-types'
+import { normalizeCode } from './screen-code'
 
 export type ScreenStatus = 'loading' | 'missing' | 'live' | 'offline'
 
 export const POLL_UNJOINED_MS = 3000
 export const POLL_JOINED_MS = 20000
 export const CHANNEL_GRACE_MS = 20000
-
-export function normalizeCode(code: string): string {
-  return code.replace(/\s+/g, '').toUpperCase()
-}
 
 function parseScreenState(value: unknown): ScreenState | null {
   if (typeof value !== 'object' || value === null) return null
