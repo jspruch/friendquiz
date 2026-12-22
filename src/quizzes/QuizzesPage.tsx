@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown } from 'lucide-react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { AppHeader } from '@/components/AppHeader'
+import { SelectChevron, selectWithChevron } from '@/components/SelectChevron'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { editorQuery } from '@/editor/editor-data'
@@ -178,17 +178,13 @@ export function QuizzesPage({
               <select
                 value={sort}
                 onChange={(event) => setSort(event.target.value as QuizSort)}
-                className={`${fieldClass} w-full appearance-none pr-10 pl-3.5`}
+                className={`${fieldClass} ${selectWithChevron} pl-3.5`}
               >
                 <option value="edited">Ostatnio edytowane</option>
                 <option value="name">Nazwa</option>
                 <option value="finished">Gotowe najpierw</option>
               </select>
-              <ChevronDown
-                aria-hidden="true"
-                data-sort-chevron=""
-                className="pointer-events-none absolute top-1/2 right-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-              />
+              <SelectChevron />
             </div>
           </label>
         </div>

@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from 'react'
 import { Link } from '@tanstack/react-router'
+import { SelectChevron, selectWithChevron } from '@/components/SelectChevron'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useSaveTracker } from '@/editor/autosave'
@@ -424,24 +425,27 @@ export function MobileEditor({
       <main className="flex flex-1 flex-col gap-3 p-4">
         <label className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
           Kategoria
-          <select
-            aria-label="Wybierz kategorię"
-            value={String(target)}
-            onChange={(event) =>
-              onSelect(event.target.value === 'tb' ? 'tb' : Number(event.target.value))
-            }
-            className={`h-11 w-full rounded-l-none rounded-r-[10px] border border-l-[6px] border-input bg-card px-3 text-base font-normal text-foreground ${barColor}`}
-          >
-            {categories.map((item) => (
-              <option key={item.position} value={item.position}>
-                {item.position} · {isBlank(item.name) ? `Kategoria ${item.position}` : item.name.trim()} (
-                {inCategory(item).filter((question) => question.is_complete).length}/5)
+          <div className="relative">
+            <select
+              aria-label="Wybierz kategorię"
+              value={String(target)}
+              onChange={(event) =>
+                onSelect(event.target.value === 'tb' ? 'tb' : Number(event.target.value))
+              }
+              className={`h-11 rounded-l-none rounded-r-[10px] border border-l-[6px] border-input bg-card pl-3 text-base font-normal text-foreground ${selectWithChevron} ${barColor}`}
+            >
+              {categories.map((item) => (
+                <option key={item.position} value={item.position}>
+                  {item.position} · {isBlank(item.name) ? `Kategoria ${item.position}` : item.name.trim()} (
+                  {inCategory(item).filter((question) => question.is_complete).length}/5)
+                </option>
+              ))}
+              <option value="tb">
+                ★ Dogrywka ({tieBreakers.filter((question) => question.is_complete).length}/3)
               </option>
-            ))}
-            <option value="tb">
-              ★ Dogrywka ({tieBreakers.filter((question) => question.is_complete).length}/3)
-            </option>
-          </select>
+            </select>
+            <SelectChevron />
+          </div>
         </label>
         {category ? (
           <MobileCategory

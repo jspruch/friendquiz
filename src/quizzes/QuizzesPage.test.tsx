@@ -258,7 +258,7 @@ test('draws the sort arrow inside the field instead of the browser one', async (
   const select = screen.getByLabelText('Sortuj według')
   expect(select.className).toContain('appearance-none')
   expect(select.className).toContain('pr-10')
-  expect(select.parentElement?.querySelector('[data-sort-chevron]')).toBeTruthy()
+  expect(select.parentElement?.querySelector('[data-select-chevron]')).toBeTruthy()
 })
 
 test('creates a quiz and opens its editor', async () => {

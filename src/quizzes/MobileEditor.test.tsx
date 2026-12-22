@@ -301,6 +301,14 @@ test('lists every category with its progress and the tie-breakers in the select'
   expect(select.value).toBe('2')
 })
 
+test('draws the category arrow inside the field instead of the browser one', async () => {
+  await openPhone()
+  const select = screen.getByLabelText('Wybierz kategorię')
+  expect(select.className).toContain('appearance-none')
+  expect(select.className).toContain('pr-10')
+  expect(select.parentElement?.querySelector('[data-select-chevron]')).toBeTruthy()
+})
+
 test('keeps the chosen category in the address', async () => {
   const { history } = await openPhone()
   await userEvent.selectOptions(screen.getByLabelText('Wybierz kategorię'), '3')
