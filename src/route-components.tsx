@@ -252,9 +252,18 @@ export function HostRoute() {
   }
 
   async function refreshSession() {
-    const result = await sessionLookup.refetch()
+    const [result, points, guessed] = await Promise.all([
+      sessionLookup.refetch(),
+      scoresLookup.refetch(),
+      guessesLookup.refetch(),
+    ])
     if (result.isError || !result.data) return null
-    return { current_slide: result.data.current_slide, clip: result.data.clip }
+    return {
+      current_slide: result.data.current_slide,
+      clip: result.data.clip,
+      points: points.isError ? undefined : points.data,
+      guesses: guessed.isError ? undefined : guessed.data,
+    }
   }
 
   async function ended() {

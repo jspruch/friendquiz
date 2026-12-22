@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
-import { SaveTrackerProvider } from '@/editor/autosave'
+import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
 import type { Guesses, Points } from '@/game/scoring'
@@ -28,6 +28,22 @@ const COPIED_MS = 2000
 const MAX_SUBTITLE = 48
 
 const TEXT_INPUTS = ['text', 'search', 'email', 'url', 'tel', 'password', 'number']
+
+function sameTable<K>(a: Map<string, Map<K, number>>, b: Map<string, Map<K, number>>): boolean {
+  const filled = (table: Map<string, Map<K, number>>) =>
+    [...table].filter(([, row]) => row.size > 0)
+  const left = filled(a)
+  const right = filled(b)
+  if (left.length !== right.length) return false
+  return left.every(([team, row]) => {
+    const other = b.get(team)
+    return (
+      other !== undefined &&
+      row.size === other.size &&
+      [...row].every(([key, value]) => other.get(key) === value)
+    )
+  })
+}
 
 function isTyping(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false
@@ -69,7 +85,7 @@ function HostPageContent({
   scores: Points
   guesses: Guesses
   quizListLink: ReactNode
-  refreshSession: () => Promise<RemoteSession | null>
+  refreshSession: () => Promise<(RemoteSession & { points?: Points; guesses?: Guesses }) | null>
   onSaveScore: (teamId: string, category: number, value: number | null) => Promise<void>
   onSaveGuess: (teamId: string, questionId: string, value: number | null) => Promise<void>
   onEnded: () => void
@@ -83,6 +99,12 @@ function HostPageContent({
 
   const [points, setPoints] = useState(scores)
   const [guessed, setGuessed] = useState(guesses)
+  const pointsRef = useRef(points)
+  const guessedRef = useRef(guessed)
+  useEffect(() => {
+    pointsRef.current = points
+    guessedRef.current = guessed
+  })
 
   const data = useMemo(
     () => ({
@@ -97,34 +119,57 @@ function HostPageContent({
     [quizName, editor.categories, editor.questions, teams, session.show_teams, points, guessed],
   )
 
+  const writes = useRef(0)
+  const tracker = useSaveTracker()
+  const trackerRef = useRef(tracker)
+  useEffect(() => {
+    trackerRef.current = tracker
+  })
+
+  async function refresh(): Promise<RemoteSession | null> {
+    const started = writes.current
+    const remote = await refreshSession()
+    if (!remote) return null
+    const settled = writes.current === started && trackerRef.current.getState() === 'saved'
+    if (settled && remote.points && !sameTable(remote.points, pointsRef.current)) {
+      const fresh = remote.points
+      flushSync(() => setPoints(fresh))
+    }
+    if (settled && remote.guesses && !sameTable(remote.guesses, guessedRef.current)) {
+      const fresh = remote.guesses
+      flushSync(() => setGuessed(fresh))
+    }
+    return { current_slide: remote.current_slide, clip: remote.clip }
+  }
+
   async function saveScore(teamId: string, category: number, value: number | null) {
+    writes.current += 1
     await onSaveScore(teamId, category, value)
-    flushSync(() =>
-      setPoints((old) => {
-        const next = new Map(old)
-        const team = new Map(next.get(teamId) ?? [])
-        if (value === null) team.delete(category)
-        else team.set(category, value)
-        return next.set(teamId, team)
-      }),
-    )
+    writes.current += 1
+    setPoints((old) => {
+      const next = new Map(old)
+      const team = new Map(next.get(teamId) ?? [])
+      if (value === null) team.delete(category)
+      else team.set(category, value)
+      return next.set(teamId, team)
+    })
   }
 
   async function saveGuess(teamId: string, questionId: string, value: number | null) {
+    writes.current += 1
     await onSaveGuess(teamId, questionId, value)
-    flushSync(() =>
-      setGuessed((old) => {
-        const next = new Map(old)
-        const team = new Map(next.get(teamId) ?? [])
-        if (value === null) team.delete(questionId)
-        else team.set(questionId, value)
-        return next.set(teamId, team)
-      }),
-    )
+    writes.current += 1
+    setGuessed((old) => {
+      const next = new Map(old)
+      const team = new Map(next.get(teamId) ?? [])
+      if (value === null) team.delete(questionId)
+      else team.set(questionId, value)
+      return next.set(teamId, team)
+    })
   }
   const [entryRounds, setEntryRounds] = useState<Record<string, 1 | 2 | 3>>({})
 
-  const presenter = usePresenter({ session, data, refresh: refreshSession })
+  const presenter = usePresenter({ session, data, refresh })
   const { screens, report } = useAudience(session.code)
   const { steps, index, shownIndex } = presenter
   const step = steps[index]

@@ -130,7 +130,7 @@ export function ScoreEntry({
 }) {
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
-  const { busy, failed, show } = useShow(onShow, table)
+  const { busy, failed, show } = useShow(onShow)
 
   const valueOf = (teamId: string, category: number) => {
     const key = cellKey(teamId, category)
@@ -198,6 +198,7 @@ export function ScoreEntry({
       <div className="overflow-x-auto">
         <table
           ref={table}
+          data-entry=""
           className="w-full min-w-[760px] table-fixed border-separate border-spacing-0 overflow-clip rounded-[14px] border border-[#E0E7FF] bg-white"
         >
           <thead>

@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
 import { gameData, sessionOf } from './test-data'
 import { usePresenter } from './use-presenter'
 
@@ -607,4 +608,180 @@ test('shows the number of a tie-breaker by its place in the order', () => {
   data.questions.find((item) => item.id === 'tb1')!.position = 4
   const { result } = setup('tb1', data)
   expect(result.current.answer).toBe('20')
+})
+
+function setupGated(current: string, data = gameData()) {
+  const session = sessionOf({ current_slide: current })
+  return renderHook(
+    ({ data: input }) => ({
+      presenter: usePresenter({
+        session: {
+          id: session.id,
+          current_slide: session.current_slide,
+          clip: session.clip,
+          blackout: session.blackout,
+        },
+        data: input,
+        refresh,
+      }),
+      tracker: useSaveTracker(),
+    }),
+    { initialProps: { data }, wrapper: SaveTrackerProvider },
+  )
+}
+
+type Gated = ReturnType<typeof setupGated>['result']
+
+function holdSave(result: Gated, save: () => Promise<void>) {
+  act(() => {
+    result.current.tracker.track<number | null>('score:t1:7', 5, {
+      baseline: null,
+      save,
+      equals: Object.is,
+      delayMs: 400,
+    })
+  })
+}
+
+const moves: [string, string, (result: Gated) => void][] = [
+  ['the next button', 'r3-scores', (result) => result.current.presenter.next()],
+  ['the previous button', 'r3-answers', (result) => result.current.presenter.prev()],
+  ['the slide list', 'c1', (result) => result.current.presenter.goTo('c1')],
+]
+
+test.each(moves)(
+  'waits for a running save before %s leaves the points step',
+  async (_name, target, move) => {
+    const { result } = setupGated('r3-points')
+    const saving = deferred()
+    holdSave(result, () => saving.promise)
+    act(() => {
+      move(result)
+    })
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(mocks.updateScreen).not.toHaveBeenCalled()
+    expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-points')
+    saving.resolve()
+    await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+    expect(lastChange().current_slide).toBe(target)
+  },
+)
+
+test.each(moves)(
+  'stays on the points step with the failed save when %s is used',
+  async (_name, _target, move) => {
+    const { result } = setupGated('r3-points')
+    holdSave(result, () => Promise.reject(new Error('offline')))
+    act(() => {
+      move(result)
+    })
+    await waitFor(() => expect(result.current.tracker.state).toBe('failed'))
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    expect(mocks.updateScreen).not.toHaveBeenCalled()
+    expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-points')
+  },
+)
+
+test.each(moves)(
+  'stays on the points step and focuses the invalid cell when %s is used',
+  async (_name, _target, move) => {
+    const { result } = setupGated('r3-points')
+    const entry = document.createElement('div')
+    entry.setAttribute('data-entry', '')
+    const cell = document.createElement('input')
+    cell.setAttribute('aria-invalid', 'true')
+    entry.append(cell)
+    document.body.append(entry)
+    try {
+      act(() => {
+      move(result)
+    })
+      await new Promise((resolve) => setTimeout(resolve, 30))
+      expect(document.activeElement).toBe(cell)
+      expect(mocks.updateScreen).not.toHaveBeenCalled()
+      expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-points')
+    } finally {
+      entry.remove()
+    }
+  },
+)
+
+test('waits for a running save before it leaves a tie-breaker guess step', async () => {
+  const { result } = setupGated('tb1-guesses', tiedData())
+  const saving = deferred()
+  holdSave(result, () => saving.promise)
+  act(() => {
+    void result.current.presenter.next()
+  })
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  saving.resolve()
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('tb1-answer')
+})
+
+test('moves on at once from a points step when nothing is being saved', async () => {
+  const { result } = setupGated('r3-points')
+  act(() => {
+    void result.current.presenter.next()
+  })
+  expect(result.current.presenter.steps[result.current.presenter.index].key).toBe('r3-scores')
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+})
+
+test('does not hold back a move from a step that has no entry', async () => {
+  const { result } = setupGated('c1')
+  holdSave(result, () => new Promise(() => {}))
+  act(() => {
+    void result.current.presenter.next()
+  })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+})
+
+function pointsOf(entries: [string, [number, number][]][]) {
+  return new Map(entries.map(([team, cells]) => [team, new Map(cells)]))
+}
+
+test('writes a scoreboard again when the points behind it change', async () => {
+  const { result, rerender } = setup('r1-scores')
+  await waitFor(() => expect(result.current.payload?.kind).toBe('scoreboard'))
+  rerender({ data: gameData({ points: pointsOf([['t1', [[1, 5]]]]) }) })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  const change = lastChange()
+  expect(change.current_slide).toBe('r1-scores')
+  expect(change.screen.rows[0].total).toBe(5)
+  expect('clip' in change).toBe(false)
+})
+
+test('does not write a scoreboard again when the change leaves it as it was', async () => {
+  const { result, rerender } = setup('r1-scores')
+  await waitFor(() => expect(result.current.payload?.kind).toBe('scoreboard'))
+  rerender({ data: gameData({ points: pointsOf([['t1', [[7, 5]]]]) }) })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('writes the tie-breaker answer again when a guess changes', async () => {
+  const guesses = (value: number) => new Map([['t1', new Map([['tb1', value]])]])
+  const { result, rerender } = setup('tb1-answer', tiedData({ guesses: guesses(5) }))
+  await waitFor(() => expect(result.current.payload?.kind).toBe('tiebreak-answer'))
+  rerender({ data: tiedData({ guesses: guesses(8) }) })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().screen.guesses[0].guess).toBe(8)
+})
+
+test('writes the final results again when the totals change', async () => {
+  const { result, rerender } = setup('final')
+  await waitFor(() => expect(result.current.payload?.kind).toBe('final'))
+  rerender({ data: gameData({ points: pointsOf([['t2', [[1, 4]]]]) }) })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().screen.rows[0].team.id).toBe('t2')
+})
+
+test('does not write a question slide again when the points change', async () => {
+  const { result, rerender } = setup('c1q1')
+  await waitFor(() => expect(result.current.payload?.kind).toBe('question'))
+  rerender({ data: gameData({ points: pointsOf([['t1', [[1, 5]]]]) }) })
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
 })

@@ -194,47 +194,21 @@ test('the back button calls onBack', () => {
   expect(onBack).toHaveBeenCalledTimes(1)
 })
 
-test('showing waits for the pending save and then calls onShow', async () => {
-  let finish!: () => void
-  const onSave = vi.fn().mockImplementation(
-    () => new Promise<void>((resolve) => { finish = resolve }),
-  )
-  const { onShow } = setup({ onSave })
-  fireEvent.change(cell('Nocne Marki', 'Filmy świąteczne'), { target: { value: '4' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(onSave).toHaveBeenCalledTimes(1)
-  expect(onShow).not.toHaveBeenCalled()
-  await act(async () => finish())
-  expect(onShow).toHaveBeenCalledTimes(1)
-})
-
-test('an invalid draft blocks showing and moves the focus to that cell', async () => {
-  const { onShow } = setup()
+test('an invalid draft marks the entry so the presenter can block leaving it', () => {
+  setup()
   fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '6' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(onShow).not.toHaveBeenCalled()
-  expect(document.activeElement).toBe(cell('Mądre Głowy', 'Sporty zimowe'))
+  expect(document.querySelector('[data-entry] [aria-invalid="true"]')).toBe(
+    cell('Mądre Głowy', 'Sporty zimowe'),
+  )
 })
 
-test('showing works again once the invalid draft is corrected', async () => {
+test('showing calls onShow once the invalid draft is corrected', async () => {
   const { onShow } = setup()
   fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '6' } })
   fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '4' } })
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(onShow).toHaveBeenCalledTimes(1)
-})
-
-test('a failed save keeps the entry open and shows the save badge', async () => {
-  const onSave = vi.fn().mockRejectedValue(new Error('x'))
-  const { onShow } = setup({ onSave })
-  fireEvent.change(cell('Nocne Marki', 'Filmy świąteczne'), { target: { value: '4' } })
-  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
-  await act(() => vi.advanceTimersByTimeAsync(0))
-  expect(onShow).not.toHaveBeenCalled()
-  expect(screen.getByText('Nie udało się zapisać. Spróbuj ponownie.')).toBeTruthy()
 })
 
 test('two quick clicks call onShow once', async () => {

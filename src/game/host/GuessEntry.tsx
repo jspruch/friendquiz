@@ -121,7 +121,7 @@ export function GuessEntry({
   onShow: () => Promise<void>
 }) {
   const list = useRef<HTMLUListElement>(null)
-  const { busy, failed, show } = useShow(onShow, list)
+  const { busy, failed, show } = useShow(onShow)
 
   return (
     <div className="flex flex-col gap-5 leading-[normal]">
@@ -141,6 +141,7 @@ export function GuessEntry({
       </div>
       <ul
         ref={list}
+        data-entry=""
         className="m-0 list-none overflow-hidden rounded-[14px] border border-[#E0E7FF] bg-white p-0"
       >
         {teams.map((team, row) => (

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { EditorData } from '@/editor/editor-data'
@@ -377,6 +377,123 @@ test('does not move on while a typed point is invalid', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
   expect(mocks.updateScreen).not.toHaveBeenCalled()
   expect(document.activeElement).toBe(screen.getByLabelText('Lisy – Kategoria 2'))
+})
+
+const remoteOf = (slide: string, extra: object = {}) => ({
+  current_slide: slide,
+  clip: { playing: false, restarts: 0, volume: 80 },
+  ...extra,
+})
+
+test('waits for a save that is held back when the next button is clicked', async () => {
+  const { onSaveScore } = setup('r3-points')
+  let finish: () => void = () => {}
+  onSaveScore.mockImplementation(() => new Promise<void>((done) => (finish = done)))
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 7, 5))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  finish()
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('r3-scores')
+  expect(lastChange().screen.rows[0].total).toBe(5)
+})
+
+test('stays on the points step with the failed save when the next button is clicked', async () => {
+  const { onSaveScore } = setup('r3-points')
+  onSaveScore.mockRejectedValue(new Error('offline'))
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalled())
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(screen.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toBeTruthy()
+  expect(screen.getByText(/Nie udało się zapisać/)).toBeTruthy()
+})
+
+test('does not move on with the next button while a typed point is invalid', async () => {
+  const { onSaveScore } = setup('r3-points')
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '6' } })
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(onSaveScore).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(screen.getByLabelText('Lisy – Kategoria 7'))
+})
+
+test('does not move on with the arrow keys while a typed point is invalid', async () => {
+  setup('r3-points')
+  const cell = screen.getByLabelText('Lisy – Kategoria 7')
+  fireEvent.change(cell, { target: { value: '6' } })
+  cell.blur()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(cell)
+})
+
+test('does not move on from the slide list while a typed point is invalid', async () => {
+  setup('r3-points')
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '6' } })
+  const list = within(screen.getByRole('complementary', { name: 'Slajdy' }))
+  await userEvent.click(list.getAllByRole('button', { name: /Tabela wyników/ })[0])
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('does not move on with the next button while a typed guess is invalid', async () => {
+  setup('tb1-guesses', { scores: tiedScores })
+  fireEvent.change(screen.getByLabelText('Lisy'), { target: { value: 'abc' } })
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(screen.getByLabelText('Lisy'))
+})
+
+test('writes the scoreboard with the points the database has before it writes a step', async () => {
+  setup('r3-points')
+  mocks.refreshSession.mockResolvedValue(
+    remoteOf('r3-points', { points: new Map([['t1', new Map([[7, 5]])]]) }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().screen.rows[0].total).toBe(5)
+  expect(lastChange().screen.rows[0].team.id).toBe('t1')
+})
+
+test('writes the tie-breaker answer with the guesses the database has before it writes a step', async () => {
+  setup('tb1-guesses', { scores: tiedScores })
+  mocks.refreshSession.mockResolvedValue(
+    remoteOf('tb1-guesses', { guesses: new Map([['t1', new Map([['tb1', 12]])]]) }),
+  )
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().screen.guesses[0].guess).toBe(12)
+})
+
+test('shows the points another tab entered when the window gets focus', async () => {
+  setup('r3-points')
+  mocks.refreshSession.mockResolvedValue(
+    remoteOf('r3-points', { points: new Map([['t1', new Map([[7, 4]])]]) }),
+  )
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() =>
+    expect((screen.getByLabelText('Lisy – Kategoria 7') as HTMLInputElement).value).toBe('4'),
+  )
+})
+
+test('writes the scoreboard on the screen again when another tab changed the points behind it', async () => {
+  setup('r1-scores')
+  await waitFor(() => expect(screen.getByTestId('slide').textContent).toBe('scoreboard'))
+  mocks.refreshSession.mockResolvedValue(
+    remoteOf('r1-scores', { points: new Map([['t2', new Map([[1, 5]])]]) }),
+  )
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('r1-scores')
+  expect(lastChange().screen.rows[0].team.id).toBe('t2')
 })
 
 test('switches the round of the entry without writing a slide', async () => {

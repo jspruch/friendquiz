@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSaveTracker } from '@/editor/autosave'
 import { updateScreen } from '@/game/session-data'
 import type { ClipCommand } from '@/game/session-types'
 import type { SlidePayload } from '@/game/slide-types'
@@ -44,6 +45,12 @@ function signForSixHours(path: string): Promise<string> {
 
 type SlideJob = { key: string; keepClip: boolean }
 
+const WATCHED = ['scores', 'tiebreak', 'tiebreak-answer', 'final']
+
+function invalidCell(): HTMLInputElement | null {
+  return document.querySelector<HTMLInputElement>('[data-entry] [aria-invalid="true"]')
+}
+
 export type RemoteSession = { current_slide: string; clip: ClipCommand }
 
 export function usePresenter({
@@ -68,7 +75,10 @@ export function usePresenter({
   const frozen = useRef(false)
   const [payload, setPayload] = useState<SlidePayload | null>(null)
 
-  const latest = useRef({ data, steps, refresh })
+  const tracker = useSaveTracker()
+  const gating = useRef(false)
+  const lastWritten = useRef<{ key: string; json: string } | null>(null)
+  const latest = useRef({ data, steps, refresh, tracker })
   const confirmed = useRef({
     clip: session.clip,
     blackout: session.blackout,
@@ -90,7 +100,7 @@ export function usePresenter({
   const sessionId = session.id
 
   useEffect(() => {
-    latest.current = { data, steps, refresh }
+    latest.current = { data, steps, refresh, tracker }
   })
 
   const shownAudience = steps[shownIndex]?.audience ?? 'lobby'
@@ -133,6 +143,7 @@ export function usePresenter({
       })
       confirmed.current.audienceKey = audience
       confirmed.current.slideKey = step.key
+      lastWritten.current = { key: step.key, json: JSON.stringify(screen) }
       if (reset) {
         confirmed.current.clip = reseted
         command.current = reseted
@@ -154,6 +165,7 @@ export function usePresenter({
     setError(false)
     confirmed.current.slideKey = remote.current_slide
     confirmed.current.audienceKey = step.audience ?? 'lobby'
+    lastWritten.current = null
     confirmed.current.clip = remote.clip
     command.current = remote.clip
     setClip(remote.clip)
@@ -244,7 +256,7 @@ export function usePresenter({
     return run
   }, [sessionId, writeSlide, freeze, movedElsewhere])
 
-  const goTo = useCallback(
+  const queue = useCallback(
     (target: string) => {
       if (frozen.current) return
       const all = latest.current.steps
@@ -268,11 +280,54 @@ export function usePresenter({
     [pump],
   )
 
+  const goTo = useCallback(
+    (target: string): void | Promise<void> => {
+      if (frozen.current) return
+      const from = parseStepKey(wanted.current)
+      const leavingEntry =
+        (from?.kind === 'points' || from?.kind === 'tiebreak-guesses') && target !== wanted.current
+      if (!leavingEntry) {
+        queue(target)
+        return
+      }
+      if (gating.current) return
+      const blocked = invalidCell()
+      if (blocked) {
+        blocked.focus()
+        blocked.select()
+        return
+      }
+      if (latest.current.tracker.getState() === 'saved') {
+        queue(target)
+        return
+      }
+      const origin = wanted.current
+      gating.current = true
+      return (async () => {
+        try {
+          const { tracker } = latest.current
+          await tracker.flushAll()
+          if (tracker.getState() === 'failed' || wanted.current !== origin) return
+          const typed = invalidCell()
+          if (typed) {
+            typed.focus()
+            typed.select()
+            return
+          }
+          queue(target)
+        } finally {
+          gating.current = false
+        }
+      })()
+    },
+    [queue],
+  )
+
   const move = useCallback(
     (offset: number) => {
       const all = latest.current.steps
       const target = all[indexOfKey(all, wanted.current) + offset]
-      if (target) goTo(target.key)
+      if (target) return goTo(target.key)
     },
     [goTo],
   )
@@ -283,8 +338,8 @@ export function usePresenter({
   useEffect(() => {
     if (frozen.current || steps.some((step) => step.key === wanted.current)) return
     const fallback = steps[indexOfKey(steps, wanted.current)]
-    if (fallback) goTo(fallback.key)
-  }, [steps, goTo])
+    if (fallback) queue(fallback.key)
+  }, [steps, queue])
 
   const retry = useCallback(() => {
     const job = failed.current
@@ -329,6 +384,35 @@ export function usePresenter({
     pending.current.slide = { key: shown.current, keepClip: true }
     return pump()
   }, [pump])
+
+  useEffect(() => {
+    let active = true
+    async function reconcile() {
+      if (runner.current) await runner.current
+      if (!active || frozen.current || pending.current.slide !== null) return
+      const { data: game, steps: all } = latest.current
+      const step = all[indexOfKey(all, shown.current)]
+      const audience = step?.audience ?? 'lobby'
+      const kind = parseStepKey(audience)?.kind
+      if (!kind || !WATCHED.includes(kind)) return
+      const screen = await payloadForKey(audience, game, signForSixHours).catch(() => null)
+      if (!active || !screen) return
+      const json = JSON.stringify(screen)
+      const last = lastWritten.current
+      if (!last || last.key !== step.key) {
+        lastWritten.current = { key: step.key, json }
+        return
+      }
+      if (last.json !== json && pending.current.slide === null) {
+        pending.current.slide = { key: shown.current, keepClip: true }
+        void pump()
+      }
+    }
+    void reconcile()
+    return () => {
+      active = false
+    }
+  }, [data, shownKey, pump])
 
   useEffect(() => {
     let active = true

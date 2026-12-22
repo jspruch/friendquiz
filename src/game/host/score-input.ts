@@ -1,5 +1,4 @@
-import { useRef, useState, type RefObject } from 'react'
-import { useSaveTracker } from '@/editor/autosave'
+import { useRef, useState } from 'react'
 
 export function parsePoints(input: string): number | null | 'invalid' {
   const trimmed = input.trim()
@@ -32,26 +31,17 @@ export function focusCell(root: HTMLElement | null, row: number, col: number) {
   input.select()
 }
 
-export function useShow(onShow: () => Promise<void>, root: RefObject<HTMLElement | null>) {
-  const tracker = useSaveTracker()
+export function useShow(onShow: () => Promise<void>) {
   const running = useRef(false)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
   async function show() {
     if (running.current) return
-    const invalid = root.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')
-    if (invalid) {
-      invalid.focus()
-      invalid.select()
-      return
-    }
     running.current = true
     setBusy(true)
     setFailed(false)
     try {
-      await tracker.flushAll()
-      if (tracker.getState() === 'failed') return
       await onShow()
     } catch {
       setFailed(true)

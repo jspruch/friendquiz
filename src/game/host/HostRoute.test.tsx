@@ -190,6 +190,7 @@ test('loads the points entered so far and shows them on the points step', async 
 
 test('saves a typed point and shows it on the next scoreboard without a reload', async () => {
   mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  databaseOf(new Map())
   renderApp()
   await userEvent.type(await screen.findByLabelText('Lisy – Kategoria 7'), '5')
   await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
@@ -198,7 +199,75 @@ test('saves a typed point and shows it on the next scoreboard without a reload',
   const written = mocks.updateScreen.mock.calls.at(-1)![1]
   expect(written.current_slide).toBe('r3-scores')
   expect(written.screen.rows[0].total).toBe(5)
+})
+
+function databaseOf(points: Map<string, Map<number, number>>) {
+  mocks.loadScores.mockImplementation(async () => new Map([...points].map(([t, row]) => [t, new Map(row)])))
+  mocks.saveScore.mockImplementation(async (teamId: string, category: number, value: number | null) => {
+    const row = points.get(teamId) ?? new Map<number, number>()
+    if (value === null) row.delete(category)
+    else row.set(category, value)
+    points.set(teamId, row)
+  })
+}
+
+test('writes the scoreboard with the point typed just before the next button was clicked', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  databaseOf(new Map())
+  let finish: () => void = () => {}
+  const stored = mocks.saveScore.getMockImplementation()!
+  mocks.saveScore.mockImplementation(
+    (teamId: string, category: number, value: number | null) =>
+      new Promise<void>((done) => {
+        finish = () => void stored(teamId, category, value).then(done)
+      }),
+  )
+  renderApp()
+  await userEvent.type(await screen.findByLabelText('Lisy – Kategoria 7'), '5')
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(mocks.saveScore).toHaveBeenCalledWith('t1', 7, 5))
+  await new Promise((resolve) => setTimeout(resolve, 30))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  finish()
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  const written = mocks.updateScreen.mock.calls[0][1]
+  expect(written.current_slide).toBe('r3-scores')
+  expect(written.screen.rows[0].total).toBe(5)
+})
+
+test('stays on the points step when a typed point is invalid and the next button is clicked', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  renderApp()
+  const cell = await screen.findByLabelText('Lisy – Kategoria 7')
+  await userEvent.type(cell, '6')
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(mocks.saveScore).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(cell)
+})
+
+test('writes the scoreboard with the points another tab saved after this tab loaded', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  renderApp()
+  await screen.findByLabelText('Lisy – Kategoria 7')
   expect(mocks.loadScores).toHaveBeenCalledTimes(1)
+  mocks.loadScores.mockResolvedValue(new Map([['t1', new Map([[7, 5]])]]))
+  await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(mocks.loadScores).toHaveBeenCalledTimes(2)
+  expect(mocks.loadGuesses).toHaveBeenCalledTimes(2)
+  expect(mocks.updateScreen.mock.calls[0][1].screen.rows[0].total).toBe(5)
+})
+
+test('shows the points another tab saved when the window gets focus', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  renderApp()
+  const cell = (await screen.findByLabelText('Lisy – Kategoria 7')) as HTMLInputElement
+  mocks.loadScores.mockResolvedValue(new Map([['t1', new Map([[7, 5]])]]))
+  await act(async () => {
+    window.dispatchEvent(new Event('focus'))
+  })
+  await waitFor(() => expect(cell.value).toBe('5'))
 })
 
 test('shows the load error when the points cannot be loaded', async () => {
