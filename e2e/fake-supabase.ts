@@ -133,9 +133,12 @@ function parseMultipartFile(body: Buffer, contentType: string): { data: Buffer; 
   return null
 }
 
+class UnsupportedFilter extends Error {}
+
 type Client = {
   ws: WebSocketRoute
   topics: Set<string>
+  privateTopics: Set<string>
   tracked: Map<string, Row>
   keys: Map<string, string>
   ref: string
@@ -226,8 +229,13 @@ export function createFake(origin: string) {
       const value = raw.slice(dot + 1)
       const actual =
         key === 'teams.session_id' ? db.teams.find((team) => team.id === row.team_id)?.session_id : row[key]
-      if (operator === 'eq' && String(actual) !== value) return false
-      if (operator === 'is' && value === 'null' && actual !== null && actual !== undefined) return false
+      if (operator === 'eq') {
+        if (String(actual) !== value) return false
+      } else if (operator === 'is' && value === 'null') {
+        if (actual !== null && actual !== undefined) return false
+      } else {
+        throw new UnsupportedFilter(`The fake does not implement the filter ${key}=${raw}`)
+      }
     }
     return true
   }
@@ -637,8 +645,14 @@ export function createFake(origin: string) {
     const who = subjectOf(headers.authorization)
     let reply: Reply
     if (request.method() === 'OPTIONS') reply = { status: 204 }
-    else if (url.pathname.startsWith('/rest/v1/')) reply = rest(request.method(), url, request.postDataBuffer(), headers, who)
-    else if (url.pathname.startsWith('/storage/v1/')) reply = storage(request.method(), url, request.postDataBuffer(), headers, who)
+    else if (url.pathname.startsWith('/rest/v1/')) {
+      try {
+        reply = rest(request.method(), url, request.postDataBuffer(), headers, who)
+      } catch (failure) {
+        if (!(failure instanceof UnsupportedFilter)) throw failure
+        reply = fail(400, 'PGRST100', failure.message)
+      }
+    } else if (url.pathname.startsWith('/storage/v1/')) reply = storage(request.method(), url, request.postDataBuffer(), headers, who)
     else if (url.pathname === '/auth/v1/user') {
       reply = who ? { status: 200, body: userObject() } : { status: 401, body: { message: 'not signed in' } }
     } else if (url.pathname === '/auth/v1/token') reply = { status: 200, body: sessionObject() }
@@ -672,6 +686,7 @@ export function createFake(origin: string) {
       status: session.status,
     }
     for (const client of members(topic)) {
+      if (!client.privateTopics.has(topic)) continue
       realtime.screenMessages++
       push(client, null, null, topic, 'broadcast', { type: 'broadcast', event: 'screen', payload, meta: {} })
     }
@@ -733,6 +748,7 @@ export function createFake(origin: string) {
         return
       }
       client.topics.add(topic)
+      if (payload?.config?.private) client.privateTopics.add(topic)
       realtime.joined.add(topic)
       client.keys.set(topic, payload?.config?.presence?.key || `anon-${client.ref}`)
       push(client, joinRef, ref, topic, 'phx_reply', { status: 'ok', response: { postgres_changes: [] } })
@@ -769,6 +785,7 @@ export function createFake(origin: string) {
   function leave(client: Client, topic: string) {
     const meta = client.tracked.get(topic)
     client.topics.delete(topic)
+    client.privateTopics.delete(topic)
     client.tracked.delete(topic)
     if (!meta) return
     const leaves = { [client.keys.get(topic)!]: { metas: [{ phx_ref: client.ref, ...meta }] } }
@@ -779,6 +796,7 @@ export function createFake(origin: string) {
     const client: Client = {
       ws,
       topics: new Set(),
+      privateTopics: new Set(),
       tracked: new Map(),
       keys: new Map(),
       ref: `r${++connections}`,

@@ -146,6 +146,14 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
       .toContain(64)
     await tvKeepsAnswersSecret()
 
+    await expect(tv.getByTestId('blackout')).toHaveCount(0)
+    await host.getByRole('button', { name: 'Wygaś ekran' }).click()
+    await expect(tv.getByTestId('blackout')).toBeVisible()
+    await expect(host.getByRole('button', { name: 'Pokaż ekran' })).toBeVisible()
+    await host.getByRole('button', { name: 'Pokaż ekran' }).click()
+    await expect(tv.getByTestId('blackout')).toHaveCount(0)
+    await tvShows(questionText(1, 2))
+
     await jumpTo('3 · Filmy świąteczne')
     await tvShows('Kategoria 3 z 9')
     await next()
@@ -162,6 +170,12 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tvShows(questionAnswer(3, 5))
     await expect(tv.getByText(questionAnswer(1, 2))).toBeVisible()
     await expect(tv.getByText(questionAnswer(4, 1))).toHaveCount(0)
+
+    await next()
+    await expect(host.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toBeVisible()
+    await host.getByRole('button', { name: /^← Poprzedni/ }).click()
+    await expect(host.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toHaveCount(0)
+    await tvShows(questionAnswer(3, 5))
   })
 
   await test.step('enter points for all three rounds', async () => {
@@ -217,4 +231,32 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     expect(revisions).toEqual([...revisions].sort((a, b) => a - b))
     expect(new Set(revisions).size).toBe(revisions.length)
   })
+})
+
+test('the phone editor keeps what was typed when the category is switched', async ({ host, fake }) => {
+  await host.setViewportSize({ width: 390, height: 844 })
+  await host.goto('/')
+  await host.getByRole('button', { name: 'Przejdź do moich quizów →' }).click()
+  await host.getByRole('button', { name: '+ Nowy quiz' }).click()
+  await host.getByLabel('Nazwa quizu').fill('Quiz z telefonu')
+  await host.getByRole('button', { name: 'Utwórz i otwórz edytor' }).click()
+  await expect(host.getByLabel('Wybierz kategorię')).toBeVisible()
+  const quizId = fake.quizByName('Quiz z telefonu')!.id
+
+  await host.getByLabel('Treść pytania').fill('Pytanie z telefonu')
+  await host.getByLabel('Poprawna odpowiedź').fill('Odpowiedź z telefonu')
+  await host.getByLabel('Wybierz kategorię').selectOption('2')
+  await expect(host.getByLabel('Wybierz kategorię')).toHaveValue('2')
+  await expect(host.getByLabel('Treść pytania')).toHaveValue('')
+  await host.getByLabel('Wybierz kategorię').selectOption('1')
+
+  const firstRow = host.getByRole('button', { name: 'Edytuj pytanie 1' })
+  await expect(firstRow).toContainText('Pytanie z telefonu')
+  await firstRow.click()
+  await expect(host.getByLabel('Treść pytania')).toHaveValue('Pytanie z telefonu')
+  await expect(host.getByLabel('Poprawna odpowiedź')).toHaveValue('Odpowiedź z telefonu')
+  await expect
+    .poll(() => fake.question(quizId, 1, 1).text)
+    .toBe('Pytanie z telefonu')
+  expect(fake.question(quizId, 1, 1).answer).toBe('Odpowiedź z telefonu')
 })
