@@ -1,16 +1,6 @@
 delete from public.questions where category_id is null and position > 1;
 
-do $$
-declare
-  old_check text;
-begin
-  select conname into strict old_check
-  from pg_constraint
-  where conrelid = 'public.questions'::regclass
-    and contype = 'c'
-    and pg_get_constraintdef(oid) like '%category_id IS NULL%';
-  execute format('alter table public.questions drop constraint %I', old_check);
-end $$;
+alter table public.questions drop constraint questions_check1;
 
 alter table public.questions add constraint questions_position_range check (
   (category_id is null and position = 1)
