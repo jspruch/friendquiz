@@ -615,13 +615,13 @@ test('opens the players window with the code', async () => {
   expect(screen.getByText('Kod ekranu: ABC234')).toBeTruthy()
 })
 
-test('copies the link to the players screen', async () => {
+test('copies the link to the players screen when the code is clicked', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
   setup()
-  await userEvent.click(screen.getByRole('button', { name: 'Kopiuj link' }))
+  await userEvent.click(screen.getByText('Kod ekranu: ABC234'))
   expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/screen/ABC234`)
-  expect(await screen.findByRole('button', { name: 'Skopiowano' })).toBeTruthy()
+  expect(await screen.findByText('Skopiowano link')).toBeTruthy()
 })
 
 test('ends the game after a confirmation', async () => {

@@ -53,19 +53,31 @@ test('says that no screen is connected', () => {
   expect(screen.getByText('○ Ekran graczy niepołączony')).toBeTruthy()
 })
 
-test('opens the players window, copies the link and opens the team names', async () => {
+test('opens the players window, copies the link from the code and opens the team names', async () => {
   const handlers = setup()
   await userEvent.click(screen.getByRole('button', { name: 'Otwórz okno dla graczy' }))
-  await userEvent.click(screen.getByRole('button', { name: 'Kopiuj link' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Kopiuj link do ekranu graczy, kod ABC234' }))
   await userEvent.click(screen.getByRole('button', { name: 'Drużyny' }))
   expect(handlers.onOpenScreen).toHaveBeenCalledTimes(1)
   expect(handlers.onCopyLink).toHaveBeenCalledTimes(1)
   expect(handlers.onTeams).toHaveBeenCalledTimes(1)
 })
 
-test('confirms the copied link', () => {
+test('has no separate copy button and opens the players window from an icon', () => {
+  setup()
+  expect(screen.queryByRole('button', { name: 'Kopiuj link' })).toBeNull()
+  const open = screen.getByRole('button', { name: 'Otwórz okno dla graczy' })
+  expect(open.textContent).toBe('')
+  expect(open.querySelector('svg.lucide-external-link')).toBeTruthy()
+})
+
+test('confirms the copied link with a check and a message for screen readers', () => {
   setup({ copied: true })
-  expect(screen.getByRole('button', { name: 'Skopiowano' })).toBeTruthy()
+  const code = screen.getByRole('button', { name: 'Kopiuj link do ekranu graczy, kod ABC234' })
+  expect(code.querySelector('svg.lucide-check')).toBeTruthy()
+  const message = document.querySelector('[data-copy-message]') as HTMLElement
+  expect(message.getAttribute('aria-live')).toBe('polite')
+  expect(message.textContent).toBe('Skopiowano link')
 })
 
 test('puts the screen out and offers to bring it back', async () => {

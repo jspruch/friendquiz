@@ -1,7 +1,10 @@
+import { Check, Copy, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
-const headerButton =
-  'h-auto min-h-11 rounded-[10px] border border-[#6366F1] bg-[#312E81] px-3.5 text-[14px] leading-[normal] font-normal text-white hover:bg-[#3730A3] hover:text-white'
+const headerFrame =
+  'rounded-[10px] border border-[#6366F1] bg-[#312E81] text-[14px] leading-[normal] font-normal text-white hover:bg-[#3730A3] hover:text-white'
+const headerButton = `h-auto min-h-11 px-3.5 ${headerFrame}`
+const iconButton = `size-11 p-0 ${headerFrame}`
 
 export function HostHeader({
   quizName,
@@ -49,12 +52,32 @@ export function HostHeader({
         <span className={`text-[13px] ${screens === 0 ? 'text-[#FCA5A5]' : 'text-[#86EFAC]'}`}>
           {connected}
         </span>
-        <span className="text-[13px] text-[#C7D2FE]">Kod ekranu: {code}</span>
-        <Button type="button" variant="outline" onClick={onCopyLink} className={headerButton}>
-          {copied ? 'Skopiowano' : 'Kopiuj link'}
-        </Button>
-        <Button type="button" variant="outline" onClick={onOpenScreen} className={headerButton}>
-          Otwórz okno dla graczy
+        <button
+          type="button"
+          onClick={onCopyLink}
+          title="Kopiuj link do ekranu graczy"
+          aria-label={`Kopiuj link do ekranu graczy, kod ${code}`}
+          className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-[10px] border-0 bg-transparent px-2 text-[13px] text-[#C7D2FE] hover:bg-[#312E81] hover:text-white"
+        >
+          <span>Kod ekranu: {code}</span>
+          {copied ? (
+            <Check aria-hidden="true" className="size-4 text-[#86EFAC]" />
+          ) : (
+            <Copy aria-hidden="true" className="size-4" />
+          )}
+        </button>
+        <span aria-live="polite" data-copy-message="" className="sr-only">
+          {copied ? 'Skopiowano link' : ''}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onOpenScreen}
+          aria-label="Otwórz okno dla graczy"
+          title="Otwórz okno dla graczy"
+          className={iconButton}
+        >
+          <ExternalLink aria-hidden="true" className="size-[18px]" />
         </Button>
         <Button type="button" variant="outline" onClick={onToggleBlackout} className={headerButton}>
           {blackout ? 'Pokaż ekran' : 'Wygaś ekran'}
