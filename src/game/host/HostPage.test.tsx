@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { EditorData } from '@/editor/editor-data'
@@ -325,6 +325,18 @@ test('warns when the players screen may not receive changes', () => {
   }
   setup('c1')
   expect(screen.getByText(/Ekran graczy może nie odbierać zmian na żywo\./)).toBeTruthy()
+})
+
+test('offers the one-minute countdown only on the tie-breaker question and starts it', async () => {
+  setup('c1q1')
+  expect(screen.queryByText(/Odliczanie na ekranie/)).toBeNull()
+  cleanup()
+  setup('tb1')
+  expect(screen.getByText('Odliczanie na ekranie · 1:00')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: '▶ Start' }))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(typeof lastChange().clip.timer).toBe('number')
+  expect(await screen.findByRole('button', { name: '↺ Od nowa' })).toBeTruthy()
 })
 
 test('shows the number of connected screens', () => {

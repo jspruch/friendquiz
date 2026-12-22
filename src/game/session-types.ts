@@ -1,6 +1,6 @@
 import type { SlidePayload } from './slide-types'
 
-export type ClipCommand = { playing: boolean; restarts: number; volume: number }
+export type ClipCommand = { playing: boolean; restarts: number; volume: number; timer?: number }
 export type ScreenState = {
   payload: SlidePayload
   clip: ClipCommand

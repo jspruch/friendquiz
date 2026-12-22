@@ -117,6 +117,18 @@ describe('the channel', () => {
     expect(view.result.current.state?.revision).toBe(2)
   })
 
+  test('keeps the start of the tie-breaker countdown and drops one that is not a number', async () => {
+    const view = await mount()
+    const clip = { playing: false, restarts: 0, volume: 80, timer: 1_766_433_600_000 }
+    await act(async () => screenChannel().receive('screen', screenState(2, { clip })))
+    expect(view.result.current.state?.clip).toEqual(clip)
+    const odd = { playing: false, restarts: 0, volume: 80, timer: 'soon' }
+    await act(async () =>
+      screenChannel().receive('screen', { ...screenState(3), clip: odd } as unknown as ScreenState),
+    )
+    expect(view.result.current.state?.clip).toEqual({ playing: false, restarts: 0, volume: 80 })
+  })
+
   test.each([
     ['a lower revision', 0],
     ['the same revision', 1],

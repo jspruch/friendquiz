@@ -23,7 +23,12 @@ function parseScreenState(value: unknown): ScreenState | null {
   if (raw.status !== 'live' && raw.status !== 'finished') return null
   return {
     payload: payload as ScreenState['payload'],
-    clip: { playing: clip.playing, restarts: clip.restarts, volume: clip.volume },
+    clip: {
+      playing: clip.playing,
+      restarts: clip.restarts,
+      volume: clip.volume,
+      ...(typeof clip.timer === 'number' && Number.isFinite(clip.timer) ? { timer: clip.timer } : {}),
+    },
     revision: raw.revision,
     status: raw.status,
   }

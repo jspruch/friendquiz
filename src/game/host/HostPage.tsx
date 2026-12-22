@@ -12,6 +12,7 @@ import type { SessionTeam } from '@/game/session-types'
 import { SlideFrame } from '@/game/slides/SlideFrame'
 import { SlideView } from '@/game/slides/SlideView'
 import { ClipControls } from './ClipControls'
+import { TimerControls } from './TimerControls'
 import { EndGameDialog } from './EndGameDialog'
 import { GuessEntry } from './GuessEntry'
 import { HostHeader } from './HostHeader'
@@ -380,7 +381,7 @@ function HostPageContent({
               Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
             </p>
           )}
-          {!entry && (presenter.answer !== null || presenter.screenClip) && (
+          {!entry && (presenter.answer !== null || presenter.screenClip || shownKind === 'tiebreak') && (
             <div className="flex flex-wrap gap-4">
               {presenter.answer !== null && (
                 <div className="box-border flex flex-[1_1_280px] flex-col gap-1.5 rounded-[14px] border border-[#86EFAC] bg-[#F0FDF4] p-4">
@@ -398,6 +399,12 @@ function HostPageContent({
                   onPlaying={presenter.setPlaying}
                   onRestart={presenter.restartClip}
                   onVolume={presenter.setVolume}
+                />
+              )}
+              {shownKind === 'tiebreak' && (
+                <TimerControls
+                  startedAt={presenter.clip.timer ?? null}
+                  onStart={presenter.startTimer}
                 />
               )}
             </div>

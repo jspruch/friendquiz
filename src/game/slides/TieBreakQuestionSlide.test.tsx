@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
 import type { Clip } from '../slide-types'
 import { TieBreakQuestionSlide } from './TieBreakQuestionSlide'
@@ -34,7 +34,38 @@ test('shows the tie-breaker badge, the header and the question', () => {
   expect(screen.getByText('Dogrywka')).toBeTruthy()
   expect(screen.getByText(/^DOGRYWKA$/)).toBeTruthy()
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Ile kilometrów ma Wisła?')
-  expect(screen.getByText('Wpiszcie odpowiedź na odwrocie karty.')).toBeTruthy()
+  expect(screen.queryByText('Wpiszcie odpowiedź na odwrocie karty.')).toBeNull()
+})
+
+test('shows no countdown until the presenter starts it, but keeps its place so nothing moves', () => {
+  const { container } = show({
+    clip: { command: { playing: false, restarts: 0, volume: 80 }, onState: () => {} },
+  })
+  expect(screen.queryByRole('timer')).toBeNull()
+  const place = container.querySelector('[aria-hidden="true"].invisible') as HTMLElement
+  expect(place.textContent).toBe('1:00')
+})
+
+test('counts the minute down on the screen from when the presenter started it', async () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime(new Date('2026-12-22T20:00:00Z'))
+  const startedAt = Date.now()
+  try {
+    show({ clip: { command: { playing: false, restarts: 0, volume: 80, timer: startedAt }, onState: () => {} } })
+    expect(screen.getByRole('timer').textContent).toContain('1:00')
+    await act(() => vi.advanceTimersByTimeAsync(18_000))
+    expect(screen.getByRole('timer').textContent).toContain('0:42')
+    await act(() => vi.advanceTimersByTimeAsync(42_000))
+    expect(screen.getByRole('timer').textContent).toContain('Czas minął!')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('continues a countdown that started before the screen loaded', () => {
+  const startedAt = Date.now() - 50_500
+  show({ clip: { command: { playing: false, restarts: 0, volume: 80, timer: startedAt }, onState: () => {} } })
+  expect(screen.getByRole('timer').textContent).toContain('0:10')
 })
 
 test('does not list the teams, because every team plays', () => {

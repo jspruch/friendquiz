@@ -1,3 +1,4 @@
+import { TIE_BREAK_SECONDS, formatCountdown, useSecondsLeft } from '../countdown'
 import type { SlideMedia } from '../slide-types'
 import { FitText } from './FitText'
 import { chromeOf } from './chrome'
@@ -47,10 +48,41 @@ export function TieBreakQuestionBody({ text, media, clip, still }: TieBreakQuest
             still={still}
           />
         )}
-        <p className="flex-none text-[24px] font-medium text-[#422006]">
-          Wpiszcie odpowiedź na odwrocie karty.
-        </p>
+        {clip && <Countdown startedAt={clip.command.timer ?? null} compact={media !== null} />}
       </div>
     </>
+  )
+}
+
+function Countdown({ startedAt, compact }: { startedAt: number | null; compact: boolean }) {
+  const left = useSecondsLeft(startedAt) ?? TIE_BREAK_SECONDS
+  if (startedAt === null) {
+    return (
+      <div aria-hidden="true" className="invisible flex flex-none flex-col items-center gap-[12px]">
+        <span className={`font-extrabold leading-none ${compact ? 'text-[56px]' : 'text-[88px]'}`}>
+          {formatCountdown(TIE_BREAK_SECONDS)}
+        </span>
+        <div className="h-[10px] w-[480px]" />
+      </div>
+    )
+  }
+  return (
+    <div
+      data-countdown=""
+      role="timer"
+      className="flex flex-none animate-in flex-col items-center gap-[12px] fade-in duration-350 motion-reduce:animate-none"
+    >
+      <span
+        className={`font-extrabold leading-none tabular-nums ${compact ? 'text-[56px]' : 'text-[88px]'}`}
+      >
+        {left === 0 ? 'Czas minął!' : formatCountdown(left)}
+      </span>
+      <div className="h-[10px] w-[480px] overflow-hidden rounded-full bg-[#1E1B4B]/15">
+        <div
+          className="h-full rounded-full bg-[#1E1B4B] transition-[width] duration-1000 ease-linear motion-reduce:transition-none"
+          style={{ width: `${(left / TIE_BREAK_SECONDS) * 100}%` }}
+        />
+      </div>
+    </div>
   )
 }

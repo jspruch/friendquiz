@@ -382,6 +382,7 @@ export function usePresenter({
     () => sendClip({ playing: true, restarts: command.current.restarts + 1 }),
     [sendClip],
   )
+  const startTimer = useCallback(() => sendClip({ timer: Date.now() }), [sendClip])
 
   const rewrite = useCallback(() => {
     pending.current.slide = { key: shown.current, keepClip: true }
@@ -484,6 +485,7 @@ export function usePresenter({
     setPlaying,
     setVolume,
     restartClip,
+    startTimer,
     rewrite,
   }
 }

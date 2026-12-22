@@ -198,6 +198,10 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await next()
     await tvShows(TIE_BREAKER.text)
     expect(await screenText(tv)).not.toContain('Grają')
+    expect(await screenText(tv)).not.toContain('Wpiszcie odpowiedź na odwrocie karty.')
+    await expect(tv.getByRole('timer')).toHaveCount(0)
+    await host.getByRole('button', { name: '▶ Start' }).click()
+    await expect(tv.getByRole('timer')).toContainText(/^(1:00|0:5\d)/)
     await tvKeepsAnswersSecret()
 
     await next()

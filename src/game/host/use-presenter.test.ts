@@ -249,6 +249,27 @@ test('plays, pauses, restarts and sets the volume of the clip', async () => {
   expect(lastChange().clip.playing).toBe(false)
 })
 
+test('starts the countdown, keeps it during the guess entry and clears it with the answer', async () => {
+  const { result } = setup('tb1', tiedData())
+  const before = Date.now()
+  act(() => result.current.startTimer())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  const timer = lastChange().clip.timer as number
+  expect(timer).toBeGreaterThanOrEqual(before)
+  expect(lastChange()).toEqual({ clip: { playing: false, restarts: 0, volume: 80, timer } })
+  expect(result.current.clip.timer).toBe(timer)
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(lastChange().current_slide).toBe('tb1-guesses')
+  expect('clip' in lastChange()).toBe(false)
+  act(() => {
+    void result.current.next()
+  })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(3))
+  expect(lastChange().current_slide).toBe('tb1-answer')
+  expect('timer' in lastChange().clip).toBe(false)
+})
+
 test('sends only the newest of quick volume changes', async () => {
   const first = deferred()
   mocks.updateScreen.mockReturnValueOnce(first.promise)
