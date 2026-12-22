@@ -59,7 +59,7 @@ function MediaSwitch({
             tabIndex={checked ? 0 : -1}
             onClick={() => setSelected(option.value)}
             onKeyDown={onKeyDown}
-            className={`min-h-10 cursor-pointer border-0 px-4 text-sm ${
+            className={`min-h-11 cursor-pointer md:min-h-10 border-0 px-4 text-sm ${
               checked
                 ? 'bg-primary font-semibold text-white'
                 : 'bg-card font-normal text-secondary-foreground'

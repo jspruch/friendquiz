@@ -1,31 +1,44 @@
 import { Button } from '@/components/ui/button'
 import { isBlank } from './blank'
+import { mediaTag } from './media-tag'
 import type { Question } from './types'
-
-const tags = {
-  text: 'bg-[#F1F5F9] text-[#334155]',
-  image: 'bg-[#E0E7FF] text-[#3730A3]',
-  youtube: 'bg-[#FEE2E2] text-[#991B1B]',
-}
 
 export function QuestionRow({
   number,
   text,
   mediaType,
   onEdit,
+  phone = false,
 }: {
   number: number
   text: string
   mediaType: Question['media_type']
   onEdit: () => void
+  phone?: boolean
 }) {
   const empty = isBlank(text)
-  const tag =
-    mediaType === 'image'
-      ? { label: 'Obraz', className: tags.image }
-      : mediaType === 'youtube'
-        ? { label: 'YouTube', className: tags.youtube }
-        : { label: empty ? '—' : 'Tylko tekst', className: tags.text }
+  const tag = mediaTag(mediaType, empty)
+
+  if (phone) {
+    return (
+      <button
+        type="button"
+        aria-label={`Edytuj pytanie ${number}`}
+        onClick={onEdit}
+        className="flex min-h-[52px] w-full cursor-pointer items-center gap-2.5 rounded-[12px] border border-border bg-card px-3.5 text-left text-foreground"
+      >
+        <span className="text-[13px] font-bold text-primary">P{number}</span>
+        <span
+          className={`min-w-0 flex-1 truncate text-sm ${empty ? 'text-muted-foreground' : 'text-[#374151]'}`}
+        >
+          {empty ? 'Puste – dodaj pytanie' : text}
+        </span>
+        <span aria-hidden="true" className="text-base text-muted-foreground">
+          ›
+        </span>
+      </button>
+    )
+  }
 
   return (
     <div className="flex flex-wrap items-center gap-3 rounded-[14px] border border-border bg-card px-5 py-3.5">

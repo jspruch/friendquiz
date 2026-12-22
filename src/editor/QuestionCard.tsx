@@ -1,13 +1,15 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { isBlank } from './blank'
 import { clearButtonId } from './clear-button-id'
 import { MediaSection } from './MediaSection'
+import { mediaTag } from './media-tag'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
 
 const moveButtonClass =
-  'size-10 flex-none rounded-[8px] border-border bg-card p-0 text-[13.333px] font-normal text-secondary-foreground'
+  'flex-none rounded-[8px] border-border bg-card p-0 text-[13.333px] font-normal text-secondary-foreground'
 
 export function QuestionCard({
   question,
@@ -19,6 +21,7 @@ export function QuestionCard({
   onClear,
   media,
   focusText = false,
+  phone = false,
 }: {
   question: Question
   number: number
@@ -29,6 +32,7 @@ export function QuestionCard({
   onClear: () => void
   media?: ReactNode
   focusText?: boolean
+  phone?: boolean
 }) {
   const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
     onChange({ text: value }),
@@ -37,18 +41,39 @@ export function QuestionCard({
     onChange({ answer: value }),
   )
 
+  const tag = mediaTag(question.media_type, isBlank(text.value))
+  const buttonSize = phone ? 'size-11' : 'size-10'
+  const labelClass = phone
+    ? 'flex flex-col gap-1 text-xs font-normal text-muted-foreground'
+    : 'flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground'
+
   return (
-    <section className="flex flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5 focus-within:border-primary focus-within:shadow-[0_0_0_1px_var(--primary)]">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="m-0 text-base font-bold">Pytanie {number}</h2>
-        <div className="flex gap-1">
+    <section
+      className={
+        phone
+          ? 'flex flex-col gap-2.5 rounded-[14px] border-2 border-primary bg-card p-3.5'
+          : 'flex flex-col gap-3.5 rounded-[14px] border border-border bg-card p-5 focus-within:border-primary focus-within:shadow-[0_0_0_1px_var(--primary)]'
+      }
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className={`m-0 font-bold ${phone ? 'text-[15px]' : 'text-base'}`}>
+          Pytanie {number}
+        </h2>
+        <div className="flex items-center gap-1">
+          {phone && (
+            <span
+              className={`mr-1 rounded-[999px] px-2 py-[3px] text-[11px] font-semibold ${tag.className}`}
+            >
+              {tag.label}
+            </span>
+          )}
           <Button
             type="button"
             variant="outline"
             aria-label="Przesuń w górę"
             disabled={!canMoveUp}
             onClick={() => onMove('up')}
-            className={moveButtonClass}
+            className={`${buttonSize} ${moveButtonClass}`}
           >
             ↑
           </Button>
@@ -58,7 +83,7 @@ export function QuestionCard({
             aria-label="Przesuń w dół"
             disabled={!canMoveDown}
             onClick={() => onMove('down')}
-            className={moveButtonClass}
+            className={`${buttonSize} ${moveButtonClass}`}
           >
             ↓
           </Button>
@@ -68,29 +93,29 @@ export function QuestionCard({
             id={clearButtonId(question.id)}
             aria-label="Wyczyść pytanie"
             onClick={onClear}
-            className="size-10 flex-none rounded-[8px] border-[#FECACA] bg-card p-0 text-[13.333px] font-normal text-[#B91C1C] hover:text-[#B91C1C]"
+            className={`${buttonSize} flex-none rounded-[8px] border-[#FECACA] bg-card p-0 text-[13.333px] font-normal text-[#B91C1C] hover:text-[#B91C1C]`}
           >
             ✕
           </Button>
         </div>
       </div>
-      <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
+      <label className={labelClass}>
         Treść pytania
         <textarea
           rows={2}
           maxLength={500}
           autoFocus={focusText}
           {...text}
-          className="resize-y rounded-[10px] leading-[19px] border border-input bg-card px-3.5 py-3 text-[15px] font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className={`resize-y rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
         />
       </label>
-      <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
+      <label className={labelClass}>
         Poprawna odpowiedź
         <Input
           type="text"
           maxLength={200}
           {...answer}
-          className="h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] px-3.5 text-[15px] font-normal text-foreground md:text-[15px]"
+          className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-[15px] ${phone ? 'px-3' : 'px-3.5'}`}
         />
       </label>
       <MediaSection question={question} onChange={onChange}>

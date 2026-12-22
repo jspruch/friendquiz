@@ -1,8 +1,7 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { SaveStatus } from '@/editor/SaveStatus'
 import { CategoryHeader } from '@/editor/CategoryHeader'
 import { CategoryNav } from '@/editor/CategoryNav'
@@ -12,7 +11,6 @@ import { QuestionCard } from '@/editor/QuestionCard'
 import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
-import { isBlank } from '@/editor/blank'
 import { clearButtonId } from '@/editor/clear-button-id'
 import {
   clearQuestion,
@@ -28,14 +26,13 @@ import {
 import { idleImage, type ImageStatus } from '@/editor/image-status'
 import { checkImage, ImageError, uploadImage } from '@/editor/images'
 import type { Question, QuestionPatch } from '@/editor/types'
-import { useAutosavedText } from '@/editor/useAutosavedText'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
+import { START_HINT } from '@/quizzes/editor-copy'
+import { MobileEditor, type MoveResult, type Target } from '@/quizzes/MobileEditor'
+import { QuizNameField } from '@/quizzes/QuizNameField'
+import { useWideScreen } from '@/quizzes/use-wide-screen'
 import { deleteQuiz, quizzesQuery } from '@/quizzes/quizzes'
 
-type Target = number | 'tb'
-type MoveResult = 'moved' | 'failed' | 'skipped'
-
-const START_HINT = 'Uzupełnij wszystkie pytania, aby zagrać.'
 const LEAVE_WARNING = 'Niektóre zmiany nie zostały zapisane. Wyjść mimo to?'
 
 const navLinkClass =
@@ -207,49 +204,6 @@ function TieBreakerView({
   )
 }
 
-function QuizNameField({
-  id,
-  name,
-  onSave,
-}: {
-  id: string
-  name: string
-  onSave: (name: string) => Promise<void>
-}) {
-  const errorId = useId()
-  const [refused, setRefused] = useState(false)
-  const field = useAutosavedText(`quiz:${id}:name`, name, async (value) => {
-    if (isBlank(value)) {
-      setRefused(true)
-      throw new Error('The quiz name is empty')
-    }
-    setRefused(false)
-    await onSave(value)
-  })
-  return (
-    <div className="flex flex-col gap-1">
-      <Input
-        type="text"
-        aria-label="Nazwa quizu"
-        maxLength={100}
-        {...field}
-        onChange={(event) => {
-          setRefused(false)
-          field.onChange(event)
-        }}
-        aria-invalid={refused ? true : undefined}
-        aria-describedby={refused ? errorId : undefined}
-        className="h-[42px] w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg"
-      />
-      {refused && (
-        <span id={errorId} role="alert" className="text-[13px] text-destructive">
-          Wpisz nazwę quizu.
-        </span>
-      )}
-    </div>
-  )
-}
-
 function EditorBody({
   userId,
   quizId,
@@ -262,6 +216,7 @@ function EditorBody({
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const tracker = useSaveTracker()
+  const wide = useWideScreen()
   const { data } = useQuery(editorQuery(quizId))
   const [deleting, setDeleting] = useState(false)
   const [clearing, setClearing] = useState<string | null>(null)
@@ -561,6 +516,54 @@ function EditorBody({
   const categoryQuestions = category ? inCategory(category) : []
   const finished = data.quiz.is_finished
 
+  const dialogs = (
+    <>
+      <ClearQuestionDialog
+        open={clearing !== null}
+        onCancel={() => setClearing(null)}
+        onConfirm={() => confirmClear(clearing ?? '')}
+        onCloseAutoFocus={restoreClearFocus}
+      />
+      <DeleteQuizDialog
+        quiz={deleting ? { id: quizId, name: data.quiz.name } : null}
+        onCancel={() => setDeleting(false)}
+        onDelete={removeQuiz}
+      />
+    </>
+  )
+
+  if (!wide) {
+    return (
+      <>
+        <MobileEditor
+          quizId={quizId}
+          data={data}
+          current={current}
+          onSelect={(next) =>
+            void navigate({
+              to: '/quizzes/$quizId/edit',
+              params: { quizId },
+              search: { c: next },
+            })
+          }
+          onSaveQuizName={saveQuizName}
+          onDelete={() => setDeleting(true)}
+          onCategoryNameChange={saveCategoryName}
+          onChange={saveQuestion}
+          images={images}
+          onUpload={dropImage}
+          onMove={move}
+          onClear={(id) => {
+            clearedId.current = id
+            setClearing(id)
+          }}
+          clearCounts={clearCounts}
+        />
+        {dialogs}
+      </>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-background">
       <h1 className="sr-only">Edytor quizu</h1>
@@ -657,17 +660,7 @@ function EditorBody({
           )}
         </main>
       </div>
-      <ClearQuestionDialog
-        open={clearing !== null}
-        onCancel={() => setClearing(null)}
-        onConfirm={() => confirmClear(clearing ?? '')}
-        onCloseAutoFocus={restoreClearFocus}
-      />
-      <DeleteQuizDialog
-        quiz={deleting ? { id: quizId, name: data.quiz.name } : null}
-        onCancel={() => setDeleting(false)}
-        onDelete={removeQuiz}
-      />
+      {dialogs}
     </div>
   )
 }

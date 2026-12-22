@@ -12,7 +12,7 @@ type Options = { sound: boolean; autoplay: boolean; hideTitle: boolean }
 type Drafts = { start: string; end: string }
 
 const timeInputClass =
-  'h-11 rounded-[10px] border-input bg-card px-3 text-[15px] text-foreground md:text-[15px] aria-invalid:border-destructive'
+  'h-11 rounded-[10px] border-input bg-card px-3 text-base text-foreground md:text-[15px] aria-invalid:border-destructive'
 
 function draftsOf(range: Range): Drafts {
   return {
@@ -59,11 +59,14 @@ function FieldError({ id, children }: { id: string; children: string }) {
 export function YouTubeEditor({
   question,
   onChange,
+  compact = false,
 }: {
   question: Question
   onChange: (patch: QuestionPatch) => Promise<void>
+  compact?: boolean
 }) {
   const id = question.id
+  const [expanded, setExpanded] = useState(false)
   const savedUrl = useAutosavedValue(
     `question:${id}:youtube_url`,
     question.youtube_url ?? '',
@@ -169,48 +172,77 @@ export function YouTubeEditor({
           loaded.duration > 0 ? ` · ${formatTime(loaded.duration)}` : ''
         }`
 
+  const urlField = (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`yt-url-${id}`} className="text-[13px] font-semibold text-muted-foreground">
+        Link do filmu na YouTube
+      </label>
+      <div className="flex gap-2">
+        <Input
+          id={`yt-url-${id}`}
+          type="url"
+          value={urlDraft}
+          aria-invalid={urlInvalid}
+          aria-describedby={`yt-url-status-${id}`}
+          onChange={(event) => {
+            setUrlDraft(event.target.value)
+            setUrlInvalid(false)
+          }}
+          onKeyDown={onUrlKeyDown}
+          className="h-[46px] min-w-0 flex-1 rounded-[10px] border-input bg-card px-3.5 text-base md:h-11 text-[#1E1B4B] md:text-sm"
+        />
+        <button
+          type="button"
+          onClick={load}
+          className="min-h-11 cursor-pointer rounded-[10px] border-0 bg-primary px-3.5 text-sm font-semibold text-white"
+        >
+          Wczytaj
+        </button>
+      </div>
+      <span id={`yt-url-status-${id}`}>
+        {urlInvalid ? (
+          <span role="alert" className="text-xs font-medium text-destructive">
+            To nie jest link do filmu na YouTube.
+          </span>
+        ) : (
+          loadedLine && (
+            <span className="break-words text-xs font-medium text-[#166534]">{loadedLine}</span>
+          )
+        )}
+      </span>
+    </div>
+  )
+
+  if (compact && !expanded) {
+    const chips = [
+      `Od ${formatTime(range.value.start ?? 0)}`,
+      range.value.end === null ? 'Do końca' : `Do ${formatTime(range.value.end)}`,
+      `Dźwięk: ${options.value.sound ? 'wł.' : 'wył.'}`,
+    ]
+    return (
+      <div className="flex flex-col gap-2.5">
+        {urlField}
+        <div className="flex flex-wrap gap-2">
+          {chips.map((chip) => (
+            <button
+              key={chip}
+              type="button"
+              onClick={() => setExpanded(true)}
+              className="min-h-11 cursor-pointer rounded-[8px] border-0 bg-secondary px-2.5 text-xs text-secondary-foreground"
+            >
+              {chip}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex flex-wrap gap-4">
         <div className="flex flex-[1_1_340px] flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor={`yt-url-${id}`} className="text-[13px] font-semibold text-muted-foreground">
-              Link do filmu na YouTube
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id={`yt-url-${id}`}
-                type="url"
-                value={urlDraft}
-                aria-invalid={urlInvalid}
-                aria-describedby={`yt-url-status-${id}`}
-                onChange={(event) => {
-                  setUrlDraft(event.target.value)
-                  setUrlInvalid(false)
-                }}
-                onKeyDown={onUrlKeyDown}
-                className="h-11 min-w-0 flex-1 rounded-[10px] border-input bg-card px-3.5 text-sm text-[#1E1B4B] md:text-sm"
-              />
-              <button
-                type="button"
-                onClick={load}
-                className="min-h-11 cursor-pointer rounded-[10px] border-0 bg-primary px-3.5 text-sm font-semibold text-white"
-              >
-                Wczytaj
-              </button>
-            </div>
-            <span id={`yt-url-status-${id}`}>
-              {urlInvalid ? (
-                <span role="alert" className="text-xs font-medium text-destructive">
-                  To nie jest link do filmu na YouTube.
-                </span>
-              ) : (
-                loadedLine && (
-                  <span className="break-words text-xs font-medium text-[#166534]">{loadedLine}</span>
-                )
-              )}
-            </span>
-          </div>
+          {urlField}
           <div className="flex flex-wrap gap-3">
             <div className="flex flex-[1_1_100px] flex-col gap-1.5">
               <label htmlFor={`yt-start-${id}`} className="text-[13px] font-semibold text-muted-foreground">
