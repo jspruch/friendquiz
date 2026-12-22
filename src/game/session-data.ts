@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
+import type { Guesses, Points } from './scoring'
 import type {
   ClipCommand,
   ScreenState,
@@ -119,6 +120,96 @@ export async function renameTeams(
     if (error) throw error
     if (!data || data.length === 0) throw new Error('A team was not renamed')
   }
+}
+
+export function scoresQuery(sessionId: string) {
+  return queryOptions({
+    queryKey: ['scores', sessionId],
+    queryFn: async (): Promise<Points> => {
+      const { data, error } = await supabase
+        .from('scores')
+        .select('team_id, category_position, points, teams!inner(session_id)')
+        .eq('teams.session_id', sessionId)
+      if (error) throw error
+      const points: Points = new Map()
+      for (const row of (data ?? []) as {
+        team_id: string
+        category_position: number
+        points: number
+      }[]) {
+        const team = points.get(row.team_id) ?? new Map<number, number>()
+        team.set(row.category_position, Number(row.points))
+        points.set(row.team_id, team)
+      }
+      return points
+    },
+  })
+}
+
+export function guessesQuery(sessionId: string) {
+  return queryOptions({
+    queryKey: ['guesses', sessionId],
+    queryFn: async (): Promise<Guesses> => {
+      const { data, error } = await supabase
+        .from('tiebreak_guesses')
+        .select('team_id, question_id, guess, teams!inner(session_id)')
+        .eq('teams.session_id', sessionId)
+      if (error) throw error
+      const guesses: Guesses = new Map()
+      for (const row of (data ?? []) as {
+        team_id: string
+        question_id: string
+        guess: number | string
+      }[]) {
+        const team = guesses.get(row.team_id) ?? new Map<string, number>()
+        team.set(row.question_id, Number(row.guess))
+        guesses.set(row.team_id, team)
+      }
+      return guesses
+    },
+  })
+}
+
+export async function saveScore(
+  teamId: string,
+  category: number,
+  value: number | null,
+): Promise<void> {
+  const { error } =
+    value === null
+      ? await supabase
+          .from('scores')
+          .delete()
+          .eq('team_id', teamId)
+          .eq('category_position', category)
+      : await supabase
+          .from('scores')
+          .upsert(
+            { team_id: teamId, category_position: category, points: value },
+            { onConflict: 'team_id,category_position' },
+          )
+  if (error) throw error
+}
+
+export async function saveGuess(
+  teamId: string,
+  questionId: string,
+  value: number | null,
+): Promise<void> {
+  const { error } =
+    value === null
+      ? await supabase
+          .from('tiebreak_guesses')
+          .delete()
+          .eq('team_id', teamId)
+          .eq('question_id', questionId)
+      : await supabase
+          .from('tiebreak_guesses')
+          .upsert(
+            { team_id: teamId, question_id: questionId, guess: value },
+            { onConflict: 'team_id,question_id' },
+          )
+  if (error) throw error
 }
 
 export async function getScreen(code: string): Promise<ScreenState | null> {

@@ -10,6 +10,7 @@ import {
   clipOfPayload,
   indexOfKey,
   payloadForKey,
+  planOf,
   resetClip,
   tieBreakers,
   type GameData,
@@ -142,6 +143,36 @@ export function usePresenter({
     [sessionId],
   )
 
+  const follow = useCallback((remote: RemoteSession) => {
+    const all = latest.current.steps
+    const step = all[indexOfKey(all, remote.current_slide)]
+    if (!step) return
+    wanted.current = step.key
+    shown.current = step.key
+    setKey(step.key)
+    setShownKey(step.key)
+    setError(false)
+    confirmed.current.slideKey = remote.current_slide
+    confirmed.current.audienceKey = step.audience ?? 'lobby'
+    confirmed.current.clip = remote.clip
+    command.current = remote.clip
+    setClip(remote.clip)
+  }, [])
+
+  const movedElsewhere = useCallback(async (): Promise<boolean> => {
+    let remote: RemoteSession | null
+    try {
+      remote = await latest.current.refresh()
+    } catch {
+      return false
+    }
+    if (!remote || frozen.current) return false
+    if (pending.current.slide !== null) return true
+    if (remote.current_slide === confirmed.current.slideKey) return false
+    follow(remote)
+    return true
+  }, [follow])
+
   const pump = useCallback((): Promise<void> => {
     if (runner.current) return runner.current
     if (frozen.current) return Promise.resolve()
@@ -152,6 +183,7 @@ export function usePresenter({
           if (jobs.slide !== null) {
             const job = jobs.slide
             jobs.slide = null
+            if (!job.keepClip && (await movedElsewhere())) continue
             slideWrites.current += 1
             try {
               const written = await writeSlide(job)
@@ -210,7 +242,7 @@ export function usePresenter({
     })()
     runner.current = run
     return run
-  }, [sessionId, writeSlide, freeze])
+  }, [sessionId, writeSlide, freeze, movedElsewhere])
 
   const goTo = useCallback(
     (target: string) => {
@@ -247,6 +279,12 @@ export function usePresenter({
 
   const next = useCallback(() => move(1), [move])
   const prev = useCallback(() => move(-1), [move])
+
+  useEffect(() => {
+    if (frozen.current || steps.some((step) => step.key === wanted.current)) return
+    const fallback = steps[indexOfKey(steps, wanted.current)]
+    if (fallback) goTo(fallback.key)
+  }, [steps, goTo])
 
   const retry = useCallback(() => {
     const job = failed.current
@@ -292,22 +330,6 @@ export function usePresenter({
     return pump()
   }, [pump])
 
-  const follow = useCallback((remote: RemoteSession) => {
-    const all = latest.current.steps
-    const step = all[indexOfKey(all, remote.current_slide)]
-    if (!step) return
-    wanted.current = step.key
-    shown.current = step.key
-    setKey(step.key)
-    setShownKey(step.key)
-    setError(false)
-    confirmed.current.slideKey = remote.current_slide
-    confirmed.current.audienceKey = step.audience ?? 'lobby'
-    confirmed.current.clip = remote.clip
-    command.current = remote.clip
-    setClip(remote.clip)
-  }, [])
-
   useEffect(() => {
     let active = true
     async function check() {
@@ -352,8 +374,11 @@ export function usePresenter({
     return null
   }, [steps, shownIndex, data])
 
+  const unresolved = useMemo(() => planOf(data).unresolved, [data])
+
   return {
     steps,
+    unresolved,
     key,
     index,
     shownKey,

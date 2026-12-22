@@ -128,6 +128,15 @@ test('showing waits for the pending save and then calls onShow', async () => {
   expect(onShow).toHaveBeenCalledTimes(1)
 })
 
+test('an invalid draft blocks showing and moves the focus to that field', async () => {
+  const { onShow } = setup()
+  fireEvent.change(field('Mądre Głowy'), { target: { value: 'abc' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onShow).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(field('Mądre Głowy'))
+})
+
 test('a failed save keeps the entry open and shows the save badge', async () => {
   const onSave = vi.fn().mockRejectedValue(new Error('x'))
   const { onShow } = setup({ onSave })

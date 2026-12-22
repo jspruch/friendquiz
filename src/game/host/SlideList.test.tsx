@@ -5,7 +5,14 @@ import { buildSteps } from './step-payload'
 import { gameData } from './test-data'
 import { SlideList } from './SlideList'
 
-const steps = buildSteps(gameData())
+const steps = buildSteps(
+  gameData({
+    points: new Map([
+      ['t1', new Map([[7, 5]])],
+      ['t2', new Map([[7, 5]])],
+    ]),
+  }),
+)
 const at = (key: string) => steps.findIndex((step) => step.key === key)
 
 beforeEach(() => {

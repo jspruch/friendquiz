@@ -23,7 +23,11 @@ import {
   createGame,
   finishGame,
   LiveGameExistsError,
+  guessesQuery,
   liveSessionQuery,
+  saveGuess,
+  saveScore,
+  scoresQuery,
   sessionQuery,
 } from '@/game/session-data'
 import { HostPage } from '@/game/host/HostPage'
@@ -188,15 +192,36 @@ export function HostRoute() {
     ...fresh,
     enabled: userId !== '' && quizId !== '',
   })
+  const scoresLookup = useQuery({
+    ...scoresQuery(sessionId),
+    ...fresh,
+    refetchOnWindowFocus: false,
+    enabled: userId !== '' && valid,
+  })
+  const guessesLookup = useQuery({
+    ...guessesQuery(sessionId),
+    ...fresh,
+    refetchOnWindowFocus: false,
+    enabled: userId !== '' && valid,
+  })
   if (auth.status !== 'signed-in') return null
   if (!valid) return <Navigate to="/quizzes" replace />
   if (
     (sessionLookup.isError && sessionLookup.data === undefined) ||
-    (editorLookup.isError && editorLookup.data === undefined)
+    (editorLookup.isError && editorLookup.data === undefined) ||
+    (scoresLookup.isError && scoresLookup.data === undefined) ||
+    (guessesLookup.isError && guessesLookup.data === undefined)
   ) {
     return (
       <LoadError
-        onRetry={() => Promise.all([sessionLookup.refetch(), editorLookup.refetch()])}
+        onRetry={() =>
+          Promise.all([
+            sessionLookup.refetch(),
+            editorLookup.refetch(),
+            scoresLookup.refetch(),
+            guessesLookup.refetch(),
+          ])
+        }
       />
     )
   }
@@ -206,6 +231,11 @@ export function HostRoute() {
   if (!editorLookup.isFetchedAfterMount) return <Pending />
   const editor = editorLookup.data
   if (!editor) return <Navigate to="/quizzes" replace />
+  if (!scoresLookup.isFetchedAfterMount || !guessesLookup.isFetchedAfterMount) return <Pending />
+  const scores = scoresLookup.data
+  const guesses = guessesLookup.data
+  if (!scores || !guesses) return <Pending />
+
 
   function renamed(changes: { id: string; name: string }[]) {
     queryClient.setQueryData(sessionQuery(sessionId).queryKey, (old: typeof session) =>
@@ -242,8 +272,12 @@ export function HostRoute() {
       key={sessionId}
       session={session}
       editor={editor}
+      scores={scores}
+      guesses={guesses}
       quizListLink={<Link to="/quizzes">Wróć do listy quizów</Link>}
       refreshSession={refreshSession}
+      onSaveScore={saveScore}
+      onSaveGuess={saveGuess}
       onTeamsRenamed={renamed}
       onEnded={() => void ended()}
     />

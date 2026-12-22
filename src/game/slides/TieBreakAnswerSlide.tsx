@@ -12,7 +12,9 @@ function columnsFor(count: number) {
 
 function GuessList({ guesses }: { guesses: Guess[] }) {
   const { ref, size } = useFit<HTMLUListElement>(26, 12)
-  const ordered = [...guesses].sort((a, b) => a.difference - b.difference)
+  const ordered = [...guesses].sort(
+    (a, b) => (a.difference ?? Infinity) - (b.difference ?? Infinity),
+  )
   return (
     <ul
       ref={ref}
@@ -32,10 +34,18 @@ function GuessList({ guesses }: { guesses: Guess[] }) {
             style={{ backgroundColor: teamColor(entry.team.color) }}
           />
           <span className="min-w-0 flex-1 font-bold">{entry.team.name}</span>
-          <span className="flex-none font-extrabold">{formatNumber(entry.guess)}</span>
-          <span className={`flex-none text-[0.75em] ${entry.closest ? 'text-[#C7D2FE]' : 'text-[#422006]'}`}>
-            różnica {formatNumber(entry.difference)}
-          </span>
+          {entry.guess === null || entry.difference === null ? (
+            <span className="flex-none text-[0.75em] text-[#422006]">brak odpowiedzi</span>
+          ) : (
+            <>
+              <span className="flex-none font-extrabold">{formatNumber(entry.guess)}</span>
+              <span
+                className={`flex-none text-[0.75em] ${entry.closest ? 'text-[#C7D2FE]' : 'text-[#422006]'}`}
+              >
+                różnica {formatNumber(entry.difference)}
+              </span>
+            </>
+          )}
           {entry.closest && (
             <span className="flex-none rounded-full bg-[#FBBF24] px-[0.6em] py-[0.1em] text-[0.7em] font-extrabold text-[#1E1B4B]">
               Najbliżej

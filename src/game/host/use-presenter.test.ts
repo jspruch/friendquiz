@@ -379,9 +379,73 @@ test('shows the answer of a question only to the presenter', () => {
   expect(result.current.answer).toBe('Sekret 2.3')
 })
 
+function tiedData(extra: Partial<ReturnType<typeof gameData>> = {}) {
+  return gameData({
+    points: new Map([
+      ['t1', new Map([[7, 5]])],
+      ['t2', new Map([[7, 5]])],
+    ]),
+    ...extra,
+  })
+}
+
+const equallyClose = new Map([
+  ['t1', new Map([['tb1', 5]])],
+  ['t2', new Map([['tb1', 15]])],
+])
+
 test('shows the number of a tie-breaker answer to the presenter', () => {
-  const { result } = setup('tb2')
+  const { result } = setup('tb2', tiedData({ guesses: equallyClose }))
   expect(result.current.answer).toBe('20')
+})
+
+test('reports a tie that the tie-breakers could not settle', () => {
+  const unsettled = new Map([
+    ['t1', new Map([['tb1', 5], ['tb2', 15], ['tb3', 25]])],
+    ['t2', new Map([['tb1', 15], ['tb2', 25], ['tb3', 35]])],
+  ])
+  expect(setup('lobby', tiedData({ guesses: unsettled })).result.current.unresolved).toBe(true)
+  expect(setup('lobby').result.current.unresolved).toBe(false)
+})
+
+test('goes back to the closest earlier step and writes it when the current step disappears', async () => {
+  const { result, rerender } = setup('tb1-guesses', tiedData())
+  expect(result.current.steps[result.current.index].key).toBe('tb1-guesses')
+  rerender({ data: gameData() })
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+  expect(lastChange().current_slide).toBe('r3-scores')
+  expect(result.current.steps[result.current.index].key).toBe('r3-scores')
+  await waitFor(() => expect(result.current.shownKey).toBe('r3-scores'))
+})
+
+test('keeps its step when a tie-breaker appears after it', () => {
+  const { result, rerender } = setup('c1q1')
+  rerender({ data: tiedData() })
+  expect(result.current.steps[result.current.index].key).toBe('c1q1')
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('asks the database before it writes a step and drops the write when another tab moved on', async () => {
+  const { result } = setup('lobby')
+  otherTab('c1q2')
+  act(() => result.current.next())
+  await waitFor(() => expect(result.current.shownKey).toBe('c1q2'))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('writes the step when the database still has the slide this tab wrote', async () => {
+  const { result } = setup('lobby')
+  refresh.mockResolvedValue({ current_slide: 'lobby', clip: { playing: false, restarts: 0, volume: 80 } })
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('c1')
+})
+
+test('writes the step when the database cannot be reached', async () => {
+  const { result } = setup('lobby')
+  refresh.mockRejectedValue(new Error('offline'))
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
 })
 
 test('has no answer on a category slide', () => {
@@ -418,8 +482,8 @@ test('goes to the step after its own when steps before it appear', async () => {
 })
 
 test('goes to the step before its own when steps appear after it', async () => {
-  const { result, rerender } = setup('tb1')
-  rerender({ data: manyTeams() })
+  const { result, rerender } = setup('tb1', tiedData())
+  rerender({ data: tiedData({ teams: manyTeams().teams }) })
   act(() => result.current.prev())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
   expect(lastChange().current_slide).toBe('r3-scores-2')
@@ -539,7 +603,7 @@ test('stops asking for the session after the game is finished', async () => {
 })
 
 test('shows the number of a tie-breaker by its place in the order', () => {
-  const data = gameData()
+  const data = tiedData()
   data.questions.find((item) => item.id === 'tb1')!.position = 4
   const { result } = setup('tb1', data)
   expect(result.current.answer).toBe('20')

@@ -121,7 +121,7 @@ export function GuessEntry({
   onShow: () => Promise<void>
 }) {
   const list = useRef<HTMLUListElement>(null)
-  const { busy, failed, show } = useShow(onShow)
+  const { busy, failed, show } = useShow(onShow, list)
 
   return (
     <div className="flex flex-col gap-5 leading-[normal]">

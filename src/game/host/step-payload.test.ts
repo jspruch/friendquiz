@@ -1,6 +1,7 @@
 import { expect, test, vi } from 'vitest'
 import type { Category } from '@/editor/editor-data'
 import type { Question } from '@/editor/types'
+import type { Guesses, Points } from '@/game/scoring'
 import {
   buildSteps,
   clipOfPayload,
@@ -67,18 +68,57 @@ function dataOf(overrides: Partial<GameData> = {}): GameData {
       { id: 't2', name: 'Wilki', position: 2 },
     ],
     showTeams: true,
+    points: new Map(),
+    guesses: new Map(),
     ...overrides,
   }
 }
 
 const sign = vi.fn(async (path: string) => `https://signed/${path}`)
 
-test('builds the whole sequence for a quiz with three tie-breakers', () => {
+function pointsOf(entries: Record<string, Record<number, number>>): Points {
+  return new Map(
+    Object.entries(entries).map(([team, values]) => [
+      team,
+      new Map(Object.entries(values).map(([category, value]) => [Number(category), value])),
+    ]),
+  )
+}
+
+function guessesOf(entries: Record<string, Record<string, number>>): Guesses {
+  return new Map(Object.entries(entries).map(([team, values]) => [team, new Map(Object.entries(values))]))
+}
+
+const tiedAtTheTop = pointsOf({ t1: { 1: 5, 7: 3 }, t2: { 1: 5, 7: 3 } })
+
+test('builds the sequence without tie-breakers before the last round has points', () => {
   const steps = buildSteps(dataOf())
   expect(steps[0].key).toBe('lobby')
   expect(steps.at(-1)?.key).toBe('final')
-  expect(steps.map((step) => step.key)).toContain('tb3-answer')
-  expect(steps.length).toBe(1 + 3 * (3 * 6 + 1 + 1 + 1) + 9 + 1)
+  expect(steps.map((step) => step.key)).not.toContain('tb1')
+  expect(steps.length).toBe(1 + 3 * (3 * 6 + 1 + 1 + 1) + 1)
+})
+
+test('adds a tie-breaker step set once the last round has points and the top is tied', () => {
+  const keys = buildSteps(dataOf({ points: tiedAtTheTop })).map((step) => step.key)
+  expect(keys.slice(-4)).toEqual(['tb1', 'tb1-guesses', 'tb1-answer', 'final'])
+})
+
+test('adds the next tie-breaker only when the first one leaves a tie', () => {
+  const settled = buildSteps(
+    dataOf({ points: tiedAtTheTop, guesses: guessesOf({ t1: { tb1: 10 }, t2: { tb1: 99 } }) }),
+  ).map((step) => step.key)
+  expect(settled).not.toContain('tb2')
+  const equallyClose = buildSteps(
+    dataOf({ points: tiedAtTheTop, guesses: guessesOf({ t1: { tb1: 5 }, t2: { tb1: 15 } }) }),
+  ).map((step) => step.key)
+  expect(equallyClose).toContain('tb2-answer')
+})
+
+test('has no tie-breaker steps for a tie below the podium', () => {
+  const teams = [1, 2, 3, 4, 5].map((index) => ({ id: `t${index}`, name: `D${index}`, position: index }))
+  const points = pointsOf({ t1: { 7: 5 }, t2: { 7: 4 }, t3: { 7: 3 }, t4: { 7: 1 }, t5: { 7: 1 } })
+  expect(buildSteps(dataOf({ teams, points })).map((step) => step.key)).not.toContain('tb1')
 })
 
 test('adds one scoreboard page per twelve teams and keeps one final page while everyone ties', () => {
@@ -157,7 +197,7 @@ test('builds the answers recap only for the three categories of the round', asyn
   expect(payload?.kind === 'answers' && payload.categories.map((c) => c.position)).toEqual([4, 5, 6])
 })
 
-test('shows every team with zero points on the scoreboard', async () => {
+test('shows every team with zero points on the scoreboard before anything is entered', async () => {
   const payload = await payloadForKey('r2-scores', dataOf(), sign)
   expect(payload).toEqual({
     kind: 'scoreboard',
@@ -167,10 +207,38 @@ test('shows every team with zero points on the scoreboard', async () => {
     pages: 1,
     total: 2,
     rows: [
-      { team: { id: 't1', name: 'Lisy', color: 0 }, place: 1, change: null, points: [0, 0, 0, 0, 0, 0], total: 0 },
-      { team: { id: 't2', name: 'Wilki', color: 1 }, place: 1, change: null, points: [0, 0, 0, 0, 0, 0], total: 0 },
+      { team: { id: 't1', name: 'Lisy', color: 0 }, place: 1, change: 0, points: [0, 0, 0, 0, 0, 0], total: 0 },
+      { team: { id: 't2', name: 'Wilki', color: 1 }, place: 1, change: 0, points: [0, 0, 0, 0, 0, 0], total: 0 },
     ],
   })
+})
+
+test('shows the entered points, places and changes on the scoreboard', async () => {
+  const points = pointsOf({ t1: { 1: 5, 4: 0 }, t2: { 1: 2, 4: 5 } })
+  const payload = await payloadForKey('r2-scores', dataOf({ points }), sign)
+  expect(payload?.kind === 'scoreboard' && payload.rows.map((row) => [row.team.id, row.place, row.change, row.total])).toEqual([
+    ['t2', 1, 1, 7],
+    ['t1', 2, -1, 5],
+  ])
+})
+
+test('does not use tie-breakers on a scoreboard between rounds', async () => {
+  const points = pointsOf({ t1: { 1: 5 }, t2: { 1: 5 } })
+  const payload = await payloadForKey('r1-scores', dataOf({ points }), sign)
+  expect(payload?.kind === 'scoreboard' && payload.rows.map((row) => row.place)).toEqual([1, 1])
+})
+
+test('follows points corrected for an earlier round on the later scoreboard and the final results', async () => {
+  const before = pointsOf({ t1: { 1: 5, 4: 1, 7: 1 }, t2: { 1: 2, 4: 1, 7: 1 } })
+  const after = pointsOf({ t1: { 1: 5, 4: 1, 7: 1 }, t2: { 1: 5, 4: 1, 7: 1 } })
+  const scoreboard = async (points: Points) => {
+    const payload = await payloadForKey('r3-scores', dataOf({ points }), sign)
+    return payload?.kind === 'scoreboard' ? payload.rows.map((row) => row.place) : []
+  }
+  expect(await scoreboard(before)).toEqual([1, 2])
+  expect(await scoreboard(after)).toEqual([1, 1])
+  const final = await payloadForKey('final', dataOf({ points: after }), sign)
+  expect(final?.kind === 'final' && final.rows.map((row) => row.total)).toEqual([7, 7])
 })
 
 test('builds the second scoreboard page with the teams that did not fit on the first', async () => {
@@ -184,20 +252,44 @@ test('builds the second scoreboard page with the teams that did not fit on the f
   expect(payload?.kind === 'scoreboard' && payload.rows.length).toBe(1)
 })
 
-test('builds the tie-breaker question with the teams and without the number', async () => {
-  const payload = await payloadForKey('tb2', dataOf(), sign)
-  expect(payload).toMatchObject({ kind: 'tiebreak-question', text: 'Dogrywka 2' })
-  expect(JSON.stringify(payload)).not.toContain('20')
+test('builds the tie-breaker question with only the tied teams and without the number', async () => {
+  const teams = [1, 2, 3].map((index) => ({ id: `t${index}`, name: `D${index}`, position: index }))
+  const points = pointsOf({ t1: { 7: 5 }, t2: { 7: 5 }, t3: { 7: 1 } })
+  const payload = await payloadForKey('tb1', dataOf({ teams, points }), sign)
+  expect(payload).toMatchObject({ kind: 'tiebreak-question', text: 'Dogrywka 1' })
+  expect(payload?.kind === 'tiebreak-question' && payload.teams.map((team) => team.id)).toEqual(['t1', 't2'])
+  expect(JSON.stringify(payload)).not.toContain('"answer')
 })
 
-test('builds the tie-breaker answer slide with no guesses yet', async () => {
-  expect(await payloadForKey('tb2-answer', dataOf(), sign)).toEqual({
-    kind: 'tiebreak-answer',
-    quizName: 'Quiz',
-    text: 'Dogrywka 2',
-    answer: 20,
-    guesses: [],
-  })
+test('has no tie-breaker question for a step that is no longer needed', async () => {
+  expect(await payloadForKey('tb1', dataOf(), sign)).toBeNull()
+  expect(await payloadForKey('tb1-answer', dataOf(), sign)).toBeNull()
+})
+
+test('builds the tie-breaker answer slide with the guesses ranked and silent teams last', async () => {
+  const teams = [1, 2, 3].map((index) => ({ id: `t${index}`, name: `D${index}`, position: index }))
+  const points = pointsOf({ t1: { 7: 5 }, t2: { 7: 5 }, t3: { 7: 5 } })
+  const guesses = guessesOf({ t3: { tb1: 12 }, t1: { tb1: 30 } })
+  const payload = await payloadForKey('tb1-answer', dataOf({ teams, points, guesses }), sign)
+  expect(payload).toMatchObject({ kind: 'tiebreak-answer', text: 'Dogrywka 1', answer: 10 })
+  expect(
+    payload?.kind === 'tiebreak-answer' &&
+      payload.guesses.map((row) => [row.team.id, row.guess, row.difference, row.closest]),
+  ).toEqual([
+    ['t3', 12, 2, true],
+    ['t1', 30, 20, false],
+    ['t2', null, null, false],
+  ])
+})
+
+test('builds the final results in the order the tie-breakers produced', async () => {
+  const points = pointsOf({ t1: { 7: 5 }, t2: { 7: 5 } })
+  const guesses = guessesOf({ t1: { tb1: 90 }, t2: { tb1: 11 } })
+  const payload = await payloadForKey('final', dataOf({ points, guesses }), sign)
+  expect(payload?.kind === 'final' && payload.rows.map((row) => [row.team.id, row.place])).toEqual([
+    ['t2', 1],
+    ['t1', 2],
+  ])
 })
 
 test('builds the final results with zero points', async () => {

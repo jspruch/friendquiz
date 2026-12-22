@@ -14,6 +14,10 @@ const mocks = vi.hoisted(() => ({
   updateScreen: vi.fn(),
   finishGame: vi.fn(),
   renameTeams: vi.fn(),
+  loadScores: vi.fn(),
+  loadGuesses: vi.fn(),
+  saveScore: vi.fn(),
+  saveGuess: vi.fn(),
 }))
 
 vi.mock('@/lib/supabase', () => ({
@@ -27,6 +31,12 @@ vi.mock('@/game/session-data', async () => {
       queryOptions({ queryKey: ['session', sessionId], queryFn: () => mocks.loadSession(sessionId) }),
     liveSessionQuery: (quizId: string) =>
       queryOptions({ queryKey: ['live-session', quizId], queryFn: async () => null }),
+    scoresQuery: (sessionId: string) =>
+      queryOptions({ queryKey: ['scores', sessionId], queryFn: () => mocks.loadScores(sessionId) }),
+    guessesQuery: (sessionId: string) =>
+      queryOptions({ queryKey: ['guesses', sessionId], queryFn: () => mocks.loadGuesses(sessionId) }),
+    saveScore: mocks.saveScore,
+    saveGuess: mocks.saveGuess,
     updateScreen: mocks.updateScreen,
     finishGame: mocks.finishGame,
     renameTeams: mocks.renameTeams,
@@ -67,6 +77,10 @@ beforeEach(() => {
   mocks.loadSession.mockResolvedValue(game())
   mocks.updateScreen.mockResolvedValue(undefined)
   mocks.finishGame.mockResolvedValue(undefined)
+  mocks.loadScores.mockResolvedValue(new Map())
+  mocks.loadGuesses.mockResolvedValue(new Map())
+  mocks.saveScore.mockResolvedValue(undefined)
+  mocks.saveGuess.mockResolvedValue(undefined)
   mocks.from.mockImplementation((table: string) => {
     if (table === 'quiz_overview') {
       return {
@@ -164,6 +178,33 @@ test('keeps the presenter page when a later refresh of the game fails', async ()
   await new Promise((resolve) => setTimeout(resolve, 30))
   expect(screen.getByRole('heading', { name: 'Teraz na ekranie' })).toBeTruthy()
   expect(screen.queryByText('Nie udało się wczytać danych.')).toBeNull()
+})
+
+test('loads the points entered so far and shows them on the points step', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r1-points' }))
+  mocks.loadScores.mockResolvedValue(new Map([['t1', new Map([[1, 4]])]]))
+  renderApp()
+  const cell = (await screen.findByLabelText('Lisy – Kategoria 1')) as HTMLInputElement
+  expect(cell.value).toBe('4')
+})
+
+test('saves a typed point and shows it on the next scoreboard without a reload', async () => {
+  mocks.loadSession.mockResolvedValue(game({ current_slide: 'r3-points' }))
+  renderApp()
+  await userEvent.type(await screen.findByLabelText('Lisy – Kategoria 7'), '5')
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  await waitFor(() => expect(mocks.saveScore).toHaveBeenCalledWith('t1', 7, 5))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
+  const written = mocks.updateScreen.mock.calls.at(-1)![1]
+  expect(written.current_slide).toBe('r3-scores')
+  expect(written.screen.rows[0].total).toBe(5)
+  expect(mocks.loadScores).toHaveBeenCalledTimes(1)
+})
+
+test('shows the load error when the points cannot be loaded', async () => {
+  mocks.loadScores.mockRejectedValue(new Error('offline'))
+  renderApp()
+  expect(await screen.findByText('Nie udało się wczytać danych.')).toBeTruthy()
 })
 
 test('shows the load error when the game cannot be loaded at all', async () => {

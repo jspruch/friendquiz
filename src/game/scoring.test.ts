@@ -206,6 +206,32 @@ describe('planTieBreaks', () => {
     expect(placesOf(plan)).toEqual(['t2:1', 't1:2'])
   })
 
+  it('counts a group as settled once one team has a guess and goes on to the next group', () => {
+    const plan = planTieBreaks(
+      makeTeams(4),
+      pointsOf({ t1: 9, t2: 9, t3: 7, t4: 7 }),
+      questions,
+      guessesOf({ t1: { q1: 100 } }),
+    )
+    expect(plan.groups.map((group) => [group.number, group.place])).toEqual([
+      [1, 1],
+      [2, 3],
+    ])
+    expect(placesOf(plan)).toEqual(['t1:1', 't2:2', 't3:3', 't4:3'])
+  })
+
+  it('keeps two teams without a guess tied behind a team with one', () => {
+    const plan = planTieBreaks(
+      makeTeams(3),
+      pointsOf({ t1: 5, t2: 5, t3: 5 }),
+      questions,
+      guessesOf({ t2: { q1: 50 } }),
+    )
+    expect(plan.groups.map((group) => group.number)).toEqual([1, 2])
+    expect(plan.groups[1].teams.map((team) => team.id)).toEqual(['t1', 't3'])
+    expect(placesOf(plan)).toEqual(['t2:1', 't1:2', 't3:2'])
+  })
+
   it('puts a team without a guess behind every team with one', () => {
     const plan = planTieBreaks(
       makeTeams(3),
@@ -395,8 +421,17 @@ describe('guessRows', () => {
     expect(rows.filter((row) => row.closest).map((row) => row.team.id)).toEqual(['t1', 't2'])
   })
 
-  it('leaves out teams without a guess', () => {
-    const rows = guessRows(group, guessesOf({ t1: { q1: 90 } }))
-    expect(rows.map((row) => row.team.id)).toEqual(['t1'])
+  it('lists teams without a guess last with no guess and no difference', () => {
+    const rows = guessRows(group, guessesOf({ t2: { q1: 90 } }))
+    expect(rows.map((row) => [row.team.id, row.guess, row.difference, row.closest])).toEqual([
+      ['t2', 90, 10, true],
+      ['t1', null, null, false],
+      ['t3', null, null, false],
+    ])
+  })
+
+  it('marks nobody closest when nobody guessed', () => {
+    const rows = guessRows(group, new Map())
+    expect(rows.map((row) => row.closest)).toEqual([false, false, false])
   })
 })

@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { EditorData } from '@/editor/editor-data'
+import type { Guesses, Points } from '@/game/scoring'
 import type { AudienceReport } from '@/game/session-types'
 import { HostPage } from './HostPage'
 import { gameData, sessionOf } from './test-data'
@@ -52,22 +53,43 @@ function editorOf(data = gameData()): EditorData {
 
 function setup(
   current = 'lobby',
-  { data = gameData(), blackout = false }: { data?: ReturnType<typeof gameData>; blackout?: boolean } = {},
+  {
+    data = gameData(),
+    blackout = false,
+    scores = new Map(),
+    guesses = new Map(),
+  }: {
+    data?: ReturnType<typeof gameData>
+    blackout?: boolean
+    scores?: Points
+    guesses?: Guesses
+  } = {},
 ) {
   const onEnded = vi.fn()
   const onTeamsRenamed = vi.fn()
+  const onSaveScore = vi.fn().mockResolvedValue(undefined)
+  const onSaveGuess = vi.fn().mockResolvedValue(undefined)
   const view = render(
     <HostPage
       session={sessionOf({ current_slide: current, blackout })}
       editor={editorOf(data)}
+      scores={scores}
+      guesses={guesses}
       quizListLink={<a href="/quizzes">Wróć do listy quizów</a>}
       refreshSession={mocks.refreshSession}
+      onSaveScore={onSaveScore}
+      onSaveGuess={onSaveGuess}
       onEnded={onEnded}
       onTeamsRenamed={onTeamsRenamed}
     />,
   )
-  return { onEnded, onTeamsRenamed, ...view }
+  return { onEnded, onTeamsRenamed, onSaveScore, onSaveGuess, ...view }
 }
+
+const tiedScores: Points = new Map([
+  ['t1', new Map([[7, 5]])],
+  ['t2', new Map([[7, 5]])],
+])
 
 const lastChange = () => mocks.updateScreen.mock.calls.at(-1)![1]
 
@@ -319,9 +341,115 @@ test('starts with the screen out when the game was left that way', () => {
   expect(screen.getByRole('button', { name: 'Pokaż ekran' })).toBeTruthy()
 })
 
-test('says that points come in the next version on the points step', () => {
+test('shows the points entry for the round on its points step instead of the slide', () => {
+  setup('r2-points')
+  expect(screen.getByText('Po rundzie 2 z 3')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Wpisz punkty drużyn' })).toBeTruthy()
+  expect(screen.queryByTestId('slide')).toBeNull()
+  expect(screen.getByLabelText('Lisy – Kategoria 4')).toBeTruthy()
+  expect(screen.getByLabelText('Wilki – Kategoria 6')).toBeTruthy()
+})
+
+test('shows the points already entered', () => {
+  setup('r1-points', { scores: new Map([['t1', new Map([[1, 4]])]]) })
+  expect((screen.getByLabelText('Lisy – Kategoria 1') as HTMLInputElement).value).toBe('4')
+  expect((screen.getByLabelText('Wilki – Kategoria 1') as HTMLInputElement).value).toBe('')
+})
+
+test('saves a typed point through the save callback after a short pause', async () => {
+  const { onSaveScore } = setup('r1-points')
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '3' } })
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 2, 3))
+})
+
+test('waits for the save and then moves on to the scoreboard and writes it', async () => {
+  const { onSaveScore } = setup('r1-points')
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '3' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 2, 3))
+  await waitFor(() => expect(lastChange().current_slide).toBe('r1-scores'))
+  expect(lastChange().screen.kind).toBe('scoreboard')
+})
+
+test('does not move on while a typed point is invalid', async () => {
   setup('r1-points')
-  expect(screen.getByText('Punkty wpiszesz tu w następnej wersji.')).toBeTruthy()
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '6' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(screen.getByLabelText('Lisy – Kategoria 2'))
+})
+
+test('switches the round of the entry without writing a slide', async () => {
+  setup('r3-points')
+  await userEvent.click(screen.getByRole('tab', { name: 'Runda 1' }))
+  expect(screen.getByText('Po rundzie 1 z 3')).toBeTruthy()
+  expect(screen.getByLabelText('Lisy – Kategoria 1')).toBeTruthy()
+  expect(mocks.updateScreen).not.toHaveBeenCalled()
+})
+
+test('goes back to the answers of the round', async () => {
+  setup('r2-points')
+  await userEvent.click(screen.getByRole('button', { name: '← Wróć do odpowiedzi' }))
+  await waitFor(() => expect(lastChange().current_slide).toBe('r2-answers'))
+})
+
+test('shows the guess entry with only the tied teams on a tie-breaker guess step', () => {
+  const teams = [
+    { id: 't1', name: 'Lisy', position: 1 },
+    { id: 't2', name: 'Wilki', position: 2 },
+    { id: 't3', name: 'Sowy', position: 3 },
+  ]
+  const scores: Points = new Map([
+    ['t1', new Map([[7, 5]])],
+    ['t2', new Map([[7, 5]])],
+    ['t3', new Map([[7, 1]])],
+  ])
+  render(
+    <HostPage
+      session={sessionOf({ current_slide: 'tb1-guesses', teams })}
+      editor={editorOf()}
+      scores={scores}
+      guesses={new Map()}
+      quizListLink={<a href="/quizzes">x</a>}
+      refreshSession={mocks.refreshSession}
+      onSaveScore={vi.fn()}
+      onSaveGuess={vi.fn()}
+      onEnded={vi.fn()}
+      onTeamsRenamed={vi.fn()}
+    />,
+  )
+  expect(screen.getByRole('heading', { name: 'Odpowiedzi drużyn · dogrywka 1' })).toBeTruthy()
+  expect(screen.getByLabelText('Lisy')).toBeTruthy()
+  expect(screen.getByLabelText('Wilki')).toBeTruthy()
+  expect(screen.queryByLabelText('Sowy')).toBeNull()
+})
+
+test('saves a guess with the question it belongs to and moves on to the answer slide', async () => {
+  const { onSaveGuess } = setup('tb1-guesses', { scores: tiedScores })
+  fireEvent.change(screen.getByLabelText('Lisy'), { target: { value: '12' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }))
+  await waitFor(() => expect(onSaveGuess).toHaveBeenCalledWith('t1', 'tb1', 12))
+  await waitFor(() => expect(lastChange().current_slide).toBe('tb1-answer'))
+  expect(lastChange().screen.kind).toBe('tiebreak-answer')
+})
+
+test('shows the real scoreboard on the screen', async () => {
+  setup('r1-scores', { scores: new Map([['t2', new Map([[1, 5]])]]) })
+  await waitFor(() => expect(screen.getByTestId('slide').textContent).toBe('scoreboard'))
+})
+
+test('says that a tie could not be settled on the final results', async () => {
+  const guesses: Guesses = new Map([
+    ['t1', new Map([['tb1', 10], ['tb2', 20], ['tb3', 30]])],
+    ['t2', new Map([['tb1', 10], ['tb2', 20], ['tb3', 30]])],
+  ])
+  setup('final', { scores: tiedScores, guesses })
+  expect(await screen.findByText('Remis bez rozstrzygnięcia – drużyny dzielą miejsce.')).toBeTruthy()
+})
+
+test('does not mention an unsettled tie when there is none', () => {
+  setup('final')
+  expect(screen.queryByText('Remis bez rozstrzygnięcia – drużyny dzielą miejsce.')).toBeNull()
 })
 
 test('opens the players window with the code', async () => {

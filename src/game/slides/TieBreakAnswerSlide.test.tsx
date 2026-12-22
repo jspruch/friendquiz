@@ -54,6 +54,20 @@ test('lists the teams from closest to furthest with guess and difference', () =>
   expect(rows[2]).toContain('różnica 151')
 })
 
+test('lists a team without an answer last with the text brak odpowiedzi and no difference', () => {
+  const silent: Guess = {
+    team: { id: 'tx', name: 'Cisi', color: 3 },
+    guess: null,
+    difference: null,
+    closest: false,
+  }
+  show({ guesses: [silent, guess(0, 8861, 12, true), guess(1, 8800, 49)] })
+  const rows = Array.from(document.querySelectorAll('li')).map((item) => item.textContent)
+  expect(rows[2]).toContain('Cisi')
+  expect(rows[2]).toContain('brak odpowiedzi')
+  expect(rows[2]).not.toContain('różnica')
+})
+
 test('marks only the closest team', () => {
   show()
   expect(screen.getAllByText('Najbliżej').length).toBe(1)

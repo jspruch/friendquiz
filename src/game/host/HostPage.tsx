@@ -1,18 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
+import { SaveTrackerProvider } from '@/editor/autosave'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
+import type { Guesses, Points } from '@/game/scoring'
 import { finishGame, renameTeams } from '@/game/session-data'
 import type { SessionTeam } from '@/game/session-types'
 import { SlideFrame } from '@/game/slides/SlideFrame'
 import { SlideView } from '@/game/slides/SlideView'
 import { ClipControls } from './ClipControls'
 import { EndGameDialog } from './EndGameDialog'
+import { GuessEntry } from './GuessEntry'
 import { HostHeader } from './HostHeader'
+import { ScoreEntry } from './ScoreEntry'
 import { SlideList } from './SlideList'
 import { TeamNamesDialog } from './TeamNamesDialog'
 import { parseStepKey } from '@/game/step-key'
-import { payloadForKey } from './step-payload'
+import { payloadForKey, planOf, teamsOf } from './step-payload'
 import { usePresenter, type RemoteSession } from './use-presenter'
 
 type Dialog = 'teams' | 'end' | null
@@ -31,11 +36,23 @@ function isTyping(target: EventTarget | null) {
   return target.tagName === 'TEXTAREA' || target.tagName === 'SELECT'
 }
 
-export function HostPage({
+export function HostPage(props: Parameters<typeof HostPageContent>[0]) {
+  return (
+    <SaveTrackerProvider>
+      <HostPageContent {...props} />
+    </SaveTrackerProvider>
+  )
+}
+
+function HostPageContent({
   session,
   editor,
+  scores,
+  guesses,
   quizListLink,
   refreshSession,
+  onSaveScore,
+  onSaveGuess,
   onEnded,
   onTeamsRenamed,
 }: {
@@ -49,8 +66,12 @@ export function HostPage({
     teams: SessionTeam[]
   }
   editor: EditorData
+  scores: Points
+  guesses: Guesses
   quizListLink: ReactNode
   refreshSession: () => Promise<RemoteSession | null>
+  onSaveScore: (teamId: string, category: number, value: number | null) => Promise<void>
+  onSaveGuess: (teamId: string, questionId: string, value: number | null) => Promise<void>
   onEnded: () => void
   onTeamsRenamed: (changes: { id: string; name: string }[]) => void
 }) {
@@ -60,6 +81,9 @@ export function HostPage({
   const copiedTimer = useRef<number | undefined>(undefined)
   const quizName = editor.quiz.name
 
+  const [points, setPoints] = useState(scores)
+  const [guessed, setGuessed] = useState(guesses)
+
   const data = useMemo(
     () => ({
       quizName,
@@ -67,9 +91,38 @@ export function HostPage({
       questions: editor.questions,
       teams,
       showTeams: session.show_teams,
+      points,
+      guesses: guessed,
     }),
-    [quizName, editor.categories, editor.questions, teams, session.show_teams],
+    [quizName, editor.categories, editor.questions, teams, session.show_teams, points, guessed],
   )
+
+  async function saveScore(teamId: string, category: number, value: number | null) {
+    await onSaveScore(teamId, category, value)
+    flushSync(() =>
+      setPoints((old) => {
+        const next = new Map(old)
+        const team = new Map(next.get(teamId) ?? [])
+        if (value === null) team.delete(category)
+        else team.set(category, value)
+        return next.set(teamId, team)
+      }),
+    )
+  }
+
+  async function saveGuess(teamId: string, questionId: string, value: number | null) {
+    await onSaveGuess(teamId, questionId, value)
+    flushSync(() =>
+      setGuessed((old) => {
+        const next = new Map(old)
+        const team = new Map(next.get(teamId) ?? [])
+        if (value === null) team.delete(questionId)
+        else team.set(questionId, value)
+        return next.set(teamId, team)
+      }),
+    )
+  }
+  const [entryRounds, setEntryRounds] = useState<Record<string, 1 | 2 | 3>>({})
 
   const presenter = usePresenter({ session, data, refresh: refreshSession })
   const { screens, report } = useAudience(session.code)
@@ -172,8 +225,57 @@ export function HostPage({
 
   const previous = steps[index - 1]
   const following = steps[index + 1]
-  const pointsKind = parseStepKey(step?.key ?? '')?.kind
-  const pointsStep = pointsKind === 'points' || pointsKind === 'tiebreak-guesses'
+  const current = parseStepKey(step?.key ?? '')
+  const shownKind = parseStepKey(shownStep?.audience ?? '')?.kind
+  const entryTeams = teamsOf(data)
+
+  function entryView() {
+    if (current?.kind === 'points') {
+      const round = entryRounds[step.key] ?? current.round
+      const first = (round - 1) * 3 + 1
+      const categories = editor.categories
+        .filter((item) => item.position >= first && item.position < first + 3)
+        .sort((a, b) => a.position - b.position)
+        .map(({ position, name }) => ({ position, name: name.trim() || `Kategoria ${position}` }))
+      return (
+        <ScoreEntry
+          key={`${step.key}:${round}`}
+          round={round}
+          teams={entryTeams}
+          categories={categories}
+          points={points}
+          onSave={saveScore}
+          onRoundChange={(target) => setEntryRounds((all) => ({ ...all, [step.key]: target }))}
+          onBack={() => presenter.goTo(`r${current.round}-answers`)}
+          onShow={async () => presenter.next()}
+        />
+      )
+    }
+    if (current?.kind === 'tiebreak-guesses') {
+      const group = planOf(data).groups[current.number - 1]
+      if (!group) return null
+      return (
+        <GuessEntry
+          key={step.key}
+          number={current.number}
+          question={group.question}
+          teams={group.teams}
+          guesses={new Map(
+            group.teams.flatMap((team) => {
+              const value = guessed.get(team.id)?.get(group.question.id)
+              return value === undefined ? [] : [[team.id, value] as const]
+            }),
+          )}
+          onSave={(teamId, value) => saveGuess(teamId, group.question.id, value)}
+          onBack={() => presenter.goTo(`tb${current.number}`)}
+          onShow={async () => presenter.next()}
+        />
+      )
+    }
+    return null
+  }
+
+  const entry = entryView()
   const navigation =
     'min-h-[72px] min-w-0 h-auto flex-col items-stretch justify-center gap-0.5 rounded-[14px] px-5 text-[18px] font-bold whitespace-normal'
 
@@ -195,25 +297,31 @@ export function HostPage({
       />
       <div className="mx-auto box-content flex max-w-[1400px] flex-wrap gap-6 p-6">
         <main className="flex min-w-0 flex-[999_1_600px] flex-col gap-4">
-          <div className="flex items-baseline justify-between gap-3">
-            <h1 className="m-0 text-[14px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
-              Teraz na ekranie
-            </h1>
-            <span className="text-[13px] text-muted-foreground">{where()}</span>
-          </div>
-          <div className="box-content aspect-video overflow-hidden rounded-[14px] border-[3px] border-[#FBBF24] bg-[#1E1B4B]">
-            {presenter.payload && (
-              <SlideFrame>
-                <SlideView payload={presenter.payload} still />
-              </SlideFrame>
-            )}
-          </div>
-          {pointsStep && (
-            <p className="m-0 rounded-[14px] border border-border bg-card p-4 text-[15px]">
-              Punkty wpiszesz tu w następnej wersji.
+          {entry ? (
+            entry
+          ) : (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <h1 className="m-0 text-[14px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
+                  Teraz na ekranie
+                </h1>
+                <span className="text-[13px] text-muted-foreground">{where()}</span>
+              </div>
+              <div className="box-content aspect-video overflow-hidden rounded-[14px] border-[3px] border-[#FBBF24] bg-[#1E1B4B]">
+                {presenter.payload && (
+                  <SlideFrame>
+                    <SlideView payload={presenter.payload} still />
+                  </SlideFrame>
+                )}
+              </div>
+            </>
+          )}
+          {shownKind === 'final' && presenter.unresolved && (
+            <p role="status" className="m-0 text-[14px] text-[#92400E]">
+              Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
             </p>
           )}
-          {(presenter.answer !== null || presenter.screenClip) && (
+          {!entry && (presenter.answer !== null || presenter.screenClip) && (
             <div className="flex flex-wrap gap-4">
               {presenter.answer !== null && (
                 <div className="box-border flex flex-[1_1_280px] flex-col gap-1.5 rounded-[14px] border border-[#86EFAC] bg-[#F0FDF4] p-4">

@@ -63,6 +63,8 @@ export function gameData(overrides: Partial<GameData> = {}): GameData {
       { id: 't2', name: 'Wilki', position: 2 },
     ],
     showTeams: true,
+    points: new Map(),
+    guesses: new Map(),
     ...overrides,
   }
 }

@@ -126,20 +126,36 @@ export function planTieBreaks(
     })
     ranked = [...ranked.slice(0, start), ...settled, ...ranked.slice(end)]
 
-    const complete = run.every((row) => guesses.get(row.team.id)?.has(question.id))
-    if (!complete) break
+    const answered = run.some((row) => guesses.get(row.team.id)?.has(question.id))
+    if (!answered) break
   }
 
   return { steps: groups.length, groups, final: ranked, unresolved }
 }
 
 export function guessRows(group: TieBreakGroup, guesses: Guesses): Guess[] {
-  const rows = group.teams.flatMap((team) => {
+  const answered: Guess[] = []
+  const silent: Guess[] = []
+  for (const team of group.teams) {
     const guess = guesses.get(team.id)?.get(group.question.id)
-    if (guess === undefined) return []
-    return [{ team, guess, difference: distance(group.question, guess), closest: false }]
-  })
-  rows.sort((a, b) => a.difference - b.difference)
-  const best = rows.length > 0 ? rows[0].difference : null
-  return rows.map((row) => ({ ...row, closest: row.difference === best }))
+    if (guess === undefined) {
+      silent.push({ team, guess: null, difference: null, closest: false })
+    } else {
+      const difference = distance(group.question, guess)
+      answered.push({
+        team,
+        guess,
+        difference: Number.isFinite(difference) ? difference : null,
+        closest: false,
+      })
+    }
+  }
+  answered.sort(
+    (a, b) => (a.difference ?? Infinity) - (b.difference ?? Infinity),
+  )
+  const best = answered.length > 0 ? answered[0].difference : null
+  return [
+    ...answered.map((row) => ({ ...row, closest: best !== null && row.difference === best })),
+    ...silent,
+  ]
 }

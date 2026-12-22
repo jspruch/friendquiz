@@ -130,7 +130,7 @@ export function ScoreEntry({
 }) {
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
-  const { busy, failed, show } = useShow(onShow)
+  const { busy, failed, show } = useShow(onShow, table)
 
   const valueOf = (teamId: string, category: number) => {
     const key = cellKey(teamId, category)

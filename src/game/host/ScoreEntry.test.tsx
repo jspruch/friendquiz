@@ -209,6 +209,24 @@ test('showing waits for the pending save and then calls onShow', async () => {
   expect(onShow).toHaveBeenCalledTimes(1)
 })
 
+test('an invalid draft blocks showing and moves the focus to that cell', async () => {
+  const { onShow } = setup()
+  fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '6' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onShow).not.toHaveBeenCalled()
+  expect(document.activeElement).toBe(cell('Mądre Głowy', 'Sporty zimowe'))
+})
+
+test('showing works again once the invalid draft is corrected', async () => {
+  const { onShow } = setup()
+  fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '6' } })
+  fireEvent.change(cell('Mądre Głowy', 'Sporty zimowe'), { target: { value: '4' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }))
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onShow).toHaveBeenCalledTimes(1)
+})
+
 test('a failed save keeps the entry open and shows the save badge', async () => {
   const onSave = vi.fn().mockRejectedValue(new Error('x'))
   const { onShow } = setup({ onSave })

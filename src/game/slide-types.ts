@@ -16,7 +16,12 @@ export type ScoreRow = {
   total: number
 }
 export type FinalRow = { team: Team; place: number; rounds: [number, number, number]; total: number }
-export type Guess = { team: Team; guess: number; difference: number; closest: boolean }
+export type Guess = {
+  team: Team
+  guess: number | null
+  difference: number | null
+  closest: boolean
+}
 
 export type SlidePayload =
   | { kind: 'lobby'; quizName: string; teams: Team[] | null }
