@@ -228,10 +228,11 @@ test('disables the retry button while the retry runs', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: QUIZZES })).toBeTruthy()
 })
 
-test('signs out from the header', async () => {
+test('signs out from the account menu in the header', async () => {
   renderApp('/quizzes', session, profile)
   await screen.findByRole('heading', { level: 1, name: QUIZZES })
-  await userEvent.click(screen.getByRole('button', { name: 'Wyloguj' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Menu konta' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Wyloguj' }))
   expect(mocks.auth.signOut).toHaveBeenCalledTimes(1)
 })
 

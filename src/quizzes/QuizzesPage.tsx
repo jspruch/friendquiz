@@ -134,7 +134,7 @@ export function QuizzesPage({
   return (
     <div className="min-h-screen bg-background">
       <AppHeader displayName={displayName} email={email} onSignOut={onSignOut} />
-      <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10">
+      <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10 max-md:p-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <h1

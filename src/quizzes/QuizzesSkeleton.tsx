@@ -48,24 +48,20 @@ export function QuizListSkeleton() {
 export function QuizzesPageSkeleton() {
   return (
     <div data-quizzes-skeleton="" className="min-h-screen bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-card px-8 py-3.5">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border bg-card px-8 py-3.5 max-md:px-4">
         <div className="flex items-center gap-3">
           <Logo size="sm" />
           <span className="rounded-full bg-border px-2.5 py-1 text-[13px] font-medium text-secondary-foreground">
             Panel admina
           </span>
         </div>
-        <div aria-hidden="true" className="flex items-center gap-2.5 text-sm">
-          <Skeleton className="h-5 w-44" />
+        <div aria-hidden="true" className="flex min-h-11 items-center gap-2.5 px-2 text-sm">
+          <Skeleton className="h-5 w-44 max-md:hidden" />
           <Skeleton className="size-8 flex-none rounded-full" />
-          <div
-            className={`${buttonShape} min-h-10 flex-none border border-transparent px-3 text-[13px] font-medium max-xl:min-h-11`}
-          >
-            Wyloguj
-          </div>
+          <Skeleton className="size-4 flex-none max-md:hidden" />
         </div>
       </header>
-      <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10">
+      <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10 max-md:p-4">
         <div aria-hidden="true" className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="m-0 text-[32px] font-extrabold">
