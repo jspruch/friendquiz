@@ -30,7 +30,6 @@ export function LoginPage() {
           <span className="h-2 w-12 bg-brand-yellow" />
         </div>
       }
-      footer="Gracze nie potrzebują konta – widzą tylko ekran gry."
     >
       <div className="flex w-full max-w-[400px] flex-col gap-6">
         <div>

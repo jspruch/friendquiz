@@ -18,6 +18,16 @@ test('shows the brand, the intro panel and the page content', () => {
   ).toBeTruthy()
 })
 
+test('leaves out the footer when there is none', () => {
+  const { container } = render(
+    <AuthLayout eyebrow="Panel admina" title="Tytuł" extra={<p>Dodatek</p>}>
+      <h1>Treść</h1>
+    </AuthLayout>,
+  )
+  const panel = container.querySelector('section') as HTMLElement
+  expect(panel.lastElementChild?.textContent).toBe('')
+})
+
 test('shows a small logo above the form that disappears when the panel sits beside it', () => {
   render(
     <AuthLayout eyebrow="Panel admina" title="Tytuł" extra={<p>Dodatek</p>} footer="Stopka">

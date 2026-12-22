@@ -11,7 +11,7 @@ export function AuthLayout({
   eyebrow: string
   title: string
   extra: ReactNode
-  footer: string
+  footer?: string
   children: ReactNode
 }) {
   return (
@@ -25,7 +25,7 @@ export function AuthLayout({
           <h2 className="m-0 text-[52px] leading-[1.1] font-extrabold max-sm:wrap-anywhere max-sm:hyphens-auto max-sm:[hyphenate-limit-chars:9]">{title}</h2>
           {extra}
         </div>
-        <p className="m-0 text-sm text-[#C7D2FE]">{footer}</p>
+        {footer ? <p className="m-0 text-sm text-[#C7D2FE]">{footer}</p> : <div />}
       </section>
       <main className="box-border flex flex-[1_1_480px] items-center justify-center px-6 py-12 max-[959px]:flex-col max-[959px]:gap-8">
         <div data-phone-logo="" aria-hidden="true" className="min-[960px]:hidden">

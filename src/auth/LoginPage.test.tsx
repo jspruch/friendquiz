@@ -26,6 +26,11 @@ test('lets the person pick a Google account', async () => {
   })
 })
 
+test('says nothing about players needing no account', () => {
+  render(<LoginPage />)
+  expect(screen.queryByText(/Gracze nie potrzebują konta/)).toBeNull()
+})
+
 test('keeps the button usable after leaving for Google', async () => {
   signInWithOAuth.mockResolvedValue({ error: null })
   render(<LoginPage />)
