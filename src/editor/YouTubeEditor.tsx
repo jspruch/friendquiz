@@ -12,7 +12,7 @@ type Options = { sound: boolean; autoplay: boolean; hideTitle: boolean }
 type Drafts = { start: string; end: string }
 
 const timeInputClass =
-  'h-11 rounded-[10px] border-input bg-card px-3 text-base text-foreground md:text-[15px] aria-invalid:border-destructive'
+  'h-11 rounded-[10px] border-input bg-card px-3 text-base text-foreground md:text-base xl:text-[15px] aria-invalid:border-destructive'
 
 function draftsOf(range: Range): Drafts {
   return {
@@ -189,7 +189,7 @@ export function YouTubeEditor({
             setUrlInvalid(false)
           }}
           onKeyDown={onUrlKeyDown}
-          className="h-[46px] min-w-0 flex-1 rounded-[10px] border-input bg-card px-3.5 text-base md:h-11 text-[#1E1B4B] md:text-sm"
+          className="h-[46px] min-w-0 flex-1 rounded-[10px] border-input bg-card px-3.5 text-base xl:h-11 text-[#1E1B4B] md:text-base xl:text-sm"
         />
         <button
           type="button"

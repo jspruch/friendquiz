@@ -103,7 +103,7 @@ export function ImageEditor({
             type="button"
             variant="outline"
             onClick={() => picker.current?.click()}
-            className="h-auto min-h-11 rounded-[10px] md:min-h-10 border-input bg-card px-3.5 text-[13px] font-medium text-secondary-foreground"
+            className="h-auto min-h-11 rounded-[10px] xl:min-h-10 border-input bg-card px-3.5 text-[13px] font-medium text-secondary-foreground"
           >
             Wybierz plik
           </Button>

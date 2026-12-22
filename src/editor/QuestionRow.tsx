@@ -56,7 +56,7 @@ export function QuestionRow({
         variant="outline"
         aria-label={`Edytuj pytanie ${number}`}
         onClick={onEdit}
-        className="h-auto min-h-10 rounded-[10px] border-input bg-card px-3.5 text-[13px] font-medium text-secondary-foreground"
+        className="h-auto min-h-11 xl:min-h-10 rounded-[10px] border-input bg-card px-3.5 text-[13px] font-medium text-secondary-foreground"
       >
         Edytuj
       </Button>

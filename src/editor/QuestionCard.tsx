@@ -42,7 +42,7 @@ export function QuestionCard({
   )
 
   const tag = mediaTag(question.media_type, isBlank(text.value))
-  const buttonSize = phone ? 'size-11' : 'size-10'
+  const buttonSize = phone ? 'size-11' : 'size-11 xl:size-10'
   const labelClass = phone
     ? 'flex flex-col gap-1 text-xs font-normal text-muted-foreground'
     : 'flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground'
@@ -106,7 +106,7 @@ export function QuestionCard({
           maxLength={500}
           autoFocus={focusText}
           {...text}
-          className={`resize-y rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
+          className={`resize-y rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 xl:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
         />
       </label>
       <label className={labelClass}>
@@ -115,7 +115,7 @@ export function QuestionCard({
           type="text"
           maxLength={200}
           {...answer}
-          className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-[15px] ${phone ? 'px-3' : 'px-3.5'}`}
+          className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-base xl:text-[15px] ${phone ? 'px-3': 'px-3.5'}`}
         />
       </label>
       <MediaSection question={question} onChange={onChange}>

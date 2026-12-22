@@ -4,7 +4,7 @@ import { isBlank } from '@/editor/blank'
 import { useAutosavedText } from '@/editor/useAutosavedText'
 
 const desktopClass =
-  'h-[42px] w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg'
+  'h-11 xl:h-[42px] w-[306px] max-w-[70vw] rounded-[10px] bg-card px-3 text-lg font-bold text-foreground md:text-lg'
 
 export function QuizNameField({
   id,
