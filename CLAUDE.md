@@ -69,7 +69,7 @@ Tests need no env vars or Supabase project.
 
 **Styling.** Tailwind 4 with shadcn/ui (radix, nova). Theme variables and the brand, category and team colours are in `src/index.css`. UI primitives are in `src/components/ui`; `AuthLayout` and `Logo` are shared. The `@` alias points to `src`.
 
-**Database.** Migrations are in `supabase/migrations`. They are run by hand in the Supabase SQL editor. A migration that has been run must not be edited: add a new one instead. `create_profiles`, `create_quizzes`, `quiz_editor` and `game_sessions` have been run; `20261222120000_one_tie_breaker.sql` has not been run yet.
+**Database.** Migrations are in `supabase/migrations`. They are run by hand in the Supabase SQL editor. A migration that has been run must not be edited: add a new one instead. `create_profiles`, `create_quizzes`, `quiz_editor`, `game_sessions` and `one_tie_breaker` have been run. Postgres named the unnamed table checks itself (`questions_check`, `questions_check1`), so look names up in the database before dropping one.
 
 **Game slides.** `src/game/` holds what the players see on a TV. `slide-types.ts` has the `SlidePayload` union (one variant per `kind`: `lobby`, `category`, `question`, `answers`, `scoreboard`, `tiebreak-question`, `tiebreak-answer`, `final`), `payloads.ts` builds payloads from editor data, `sequence.ts` builds the steps and `pages.ts` splits scoreboards (12 teams a page) and final results (podium and 10 others, then 12 a page). Payloads are plain JSON, so they can travel over Realtime. `scoreboard` and `final` payloads carry `total`, the number of all teams, because a page only holds its own rows.
 
