@@ -4,6 +4,7 @@ import { SaveTrackerProvider } from '@/editor/autosave'
 import { makeQuestion } from '@/editor/test-helpers'
 import type { Team } from '@/game/slide-types'
 import { GuessEntry } from './GuessEntry'
+import { ENTRY_SAVE_DELAY_MS } from './score-input'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -31,12 +32,12 @@ function setup(overrides: Partial<Parameters<typeof GuessEntry>[0]> = {}) {
     ...handlers,
     ...overrides,
   }
-  render(
+  const view = render(
     <SaveTrackerProvider>
       <GuessEntry {...props} />
     </SaveTrackerProvider>,
   )
-  return handlers
+  return { ...handlers, unmount: view.unmount }
 }
 
 const field = (team: string) => screen.getByLabelText(team) as HTMLInputElement
@@ -62,26 +63,59 @@ test('shows the saved guesses and leaves the others empty', () => {
   expect(field('Mądre Głowy').value).toBe('')
 })
 
-test('saves a typed guess once after 400 ms', async () => {
+test('saves a typed guess once, 3 seconds after the last change', async () => {
   const { onSave } = setup()
   fireEvent.change(field('Mądre Głowy'), { target: { value: '8' } })
   fireEvent.change(field('Mądre Głowy'), { target: { value: '8 900' } })
-  await act(() => vi.advanceTimersByTimeAsync(400))
+  await act(() => vi.advanceTimersByTimeAsync(ENTRY_SAVE_DELAY_MS - 1))
+  expect(onSave).not.toHaveBeenCalled()
+  await act(() => vi.advanceTimersByTimeAsync(1))
   expect(onSave).toHaveBeenCalledTimes(1)
+  expect(onSave).toHaveBeenCalledWith('t2', 8900)
+})
+
+test('saves the guesses of several teams together after the last change', async () => {
+  const { onSave } = setup()
+  fireEvent.change(field('Quizowe Lisy'), { target: { value: '7000' } })
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  fireEvent.change(field('Mądre Głowy'), { target: { value: '9000' } })
+  await act(() => vi.advanceTimersByTimeAsync(ENTRY_SAVE_DELAY_MS - 1))
+  expect(onSave).not.toHaveBeenCalled()
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(onSave.mock.calls).toEqual([
+    ['t1', 7000],
+    ['t2', 9000],
+  ])
+})
+
+test('does not save a guess just because the cursor leaves its field', async () => {
+  const { onSave } = setup()
+  const input = field('Mądre Głowy')
+  fireEvent.change(input, { target: { value: '8900' } })
+  fireEvent.blur(input)
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('saves a waiting guess at once when the entry closes', async () => {
+  const { onSave, unmount } = setup()
+  fireEvent.change(field('Mądre Głowy'), { target: { value: '8900' } })
+  unmount()
+  await act(() => vi.advanceTimersByTimeAsync(0))
   expect(onSave).toHaveBeenCalledWith('t2', 8900)
 })
 
 test('accepts a decimal comma', async () => {
   const { onSave } = setup()
   fireEvent.change(field('Mądre Głowy'), { target: { value: '3,14' } })
-  await act(() => vi.advanceTimersByTimeAsync(400))
+  await act(() => vi.advanceTimersByTimeAsync(ENTRY_SAVE_DELAY_MS))
   expect(onSave).toHaveBeenCalledWith('t2', 3.14)
 })
 
 test('clearing a guess saves null', async () => {
   const { onSave } = setup()
   fireEvent.change(field('Quizowe Lisy'), { target: { value: '' } })
-  await act(() => vi.advanceTimersByTimeAsync(400))
+  await act(() => vi.advanceTimersByTimeAsync(ENTRY_SAVE_DELAY_MS))
   expect(onSave).toHaveBeenCalledWith('t1', null)
 })
 

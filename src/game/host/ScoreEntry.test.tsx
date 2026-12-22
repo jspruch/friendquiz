@@ -3,7 +3,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { SaveTrackerProvider } from '@/editor/autosave'
 import type { Points } from '@/game/scoring'
 import type { Team } from '@/game/slide-types'
-import { POINTS_SAVE_DELAY_MS, ScoreEntry } from './ScoreEntry'
+import { ENTRY_SAVE_DELAY_MS as POINTS_SAVE_DELAY_MS } from './score-input'
+import { ScoreEntry } from './ScoreEntry'
 
 beforeEach(() => {
   vi.useFakeTimers()

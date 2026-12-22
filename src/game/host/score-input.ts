@@ -1,4 +1,21 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSaveTracker } from '@/editor/autosave'
+
+export const ENTRY_SAVE_DELAY_MS = 3000
+
+export function useBatchedSave(): () => void {
+  const tracker = useSaveTracker()
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  return () => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
+      void tracker.flushAll()
+    }, ENTRY_SAVE_DELAY_MS)
+  }
+}
 
 export function parsePoints(input: string): number | null | 'invalid' {
   const trimmed = input.trim()

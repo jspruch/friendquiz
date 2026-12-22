@@ -1,14 +1,20 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useAutosavedValue, useSaveTracker } from '@/editor/autosave'
+import { useAutosavedValue } from '@/editor/autosave'
 import type { Points } from '@/game/scoring'
 import { categoryColor, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
-import { cellTarget, focusCell, nextCell, parsePoints, useShow } from './score-input'
+import {
+  cellTarget,
+  focusCell,
+  nextCell,
+  parsePoints,
+  useBatchedSave,
+  useShow,
+} from './score-input'
 
 type Category = { position: number; name: string }
 
 const MAX_LISTED = 5
-export const POINTS_SAVE_DELAY_MS = 3000
 
 function cellKey(teamId: string, category: number) {
   return `${teamId}:${category}`
@@ -141,17 +147,7 @@ export function ScoreEntry({
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
   const { busy, show } = useShow(onShow)
-  const tracker = useSaveTracker()
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-
-  useEffect(() => () => clearTimeout(saveTimer.current), [])
-
-  function scheduleSave() {
-    clearTimeout(saveTimer.current)
-    saveTimer.current = setTimeout(() => {
-      void tracker.flushAll()
-    }, POINTS_SAVE_DELAY_MS)
-  }
+  const scheduleSave = useBatchedSave()
 
   const valueOf = (teamId: string, category: number) => {
     const key = cellKey(teamId, category)

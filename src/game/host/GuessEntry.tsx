@@ -4,7 +4,7 @@ import { formatNumber, parseNumber } from '@/editor/numbers'
 import type { Question } from '@/editor/types'
 import { formatNumber as formatAnswer, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
-import { cellTarget, focusCell, useShow } from './score-input'
+import { cellTarget, focusCell, useBatchedSave, useShow } from './score-input'
 
 function GuessField({
   team,
@@ -14,6 +14,7 @@ function GuessField({
   value,
   readOnly,
   onSave,
+  onEdit,
   onMove,
 }: {
   team: Team
@@ -23,14 +24,15 @@ function GuessField({
   value: number | null
   readOnly: boolean
   onSave: (value: number | null) => Promise<void>
+  onEdit: () => void
   onMove: (row: number) => void
 }) {
   const id = useId()
-  const { value: valid, setValue, flush } = useAutosavedValue(
+  const { value: valid, setValue } = useAutosavedValue(
     `guess:${team.id}:${questionId}`,
     value,
     onSave,
-    { delayMs: 400 },
+    { delayMs: Infinity },
   )
   const shown = valid === null ? '' : formatNumber(valid)
   const [input, setInput] = useState(shown)
@@ -45,6 +47,7 @@ function GuessField({
     if (next.trim() === '') {
       setInvalid(false)
       setValue(null)
+      onEdit()
       return
     }
     const number = parseNumber(next)
@@ -54,6 +57,7 @@ function GuessField({
     }
     setInvalid(false)
     setValue(number)
+    onEdit()
   }
 
   return (
@@ -77,9 +81,6 @@ function GuessField({
           aria-invalid={invalid ? true : undefined}
           aria-describedby={invalid ? `${id}-error` : undefined}
           onChange={(event) => change(event.target.value)}
-          onBlur={() => {
-            void flush()
-          }}
           onKeyDown={(event) => {
             const target = cellTarget(event.key, row, 0, rows, 1)
             if (!target) return
@@ -119,6 +120,7 @@ export function GuessEntry({
 }) {
   const list = useRef<HTMLUListElement>(null)
   const { busy, show } = useShow(onShow)
+  const scheduleSave = useBatchedSave()
 
   return (
     <div className="flex flex-col gap-5 leading-[normal]">
@@ -151,6 +153,7 @@ export function GuessEntry({
             value={guesses.get(team.id) ?? null}
             readOnly={readOnly}
             onSave={(value) => onSave(team.id, value)}
+            onEdit={scheduleSave}
             onMove={(nextRow) => focusCell(list.current, nextRow, 0)}
           />
         ))}
