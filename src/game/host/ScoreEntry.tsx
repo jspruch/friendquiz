@@ -22,6 +22,7 @@ function PointsCell({
   rows,
   cols,
   value,
+  readOnly,
   onSave,
   onValue,
   onMove,
@@ -33,6 +34,7 @@ function PointsCell({
   rows: number
   cols: number
   value: number | null
+  readOnly: boolean
   onSave: (value: number | null) => Promise<void>
   onValue: (value: number | null) => void
   onMove: (row: number, col: number) => void
@@ -55,6 +57,7 @@ function PointsCell({
   if (!invalid && parsePoints(input) !== valid && input !== shown) setInput(shown)
 
   function change(next: string) {
+    if (readOnly) return
     setInput(next)
     const parsed = parsePoints(next)
     if (parsed === 'invalid') {
@@ -80,6 +83,7 @@ function PointsCell({
           inputMode="numeric"
           autoComplete="off"
           value={input}
+          readOnly={readOnly}
           data-row={row}
           data-col={col}
           aria-label={`${team.name} – ${category.name}`}
@@ -114,6 +118,7 @@ export function ScoreEntry({
   teams,
   categories,
   points,
+  readOnly = false,
   onSave,
   onRoundChange,
   onBack,
@@ -123,6 +128,7 @@ export function ScoreEntry({
   teams: Team[]
   categories: Category[]
   points: Points
+  readOnly?: boolean
   onSave: (teamId: string, category: number, value: number | null) => Promise<void>
   onRoundChange: (round: 1 | 2 | 3) => void
   onBack: () => void
@@ -130,7 +136,7 @@ export function ScoreEntry({
 }) {
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
-  const { busy, failed, show } = useShow(onShow)
+  const { busy, show } = useShow(onShow)
 
   const valueOf = (teamId: string, category: number) => {
     const key = cellKey(teamId, category)
@@ -260,6 +266,7 @@ export function ScoreEntry({
                         rows={teams.length}
                         cols={categories.length}
                         value={points.get(team.id)?.get(category.position) ?? null}
+                        readOnly={readOnly}
                         onSave={(value) => onSave(team.id, category.position, value)}
                         onValue={(value) => report(team.id, category.position, value)}
                         onMove={(nextRow, nextCol) => focusCell(table.current, nextRow, nextCol)}
@@ -294,21 +301,17 @@ export function ScoreEntry({
       )}
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         <SaveStatus />
-        {failed && (
-          <span role="alert" className="text-[13px] text-destructive">
-            Nie udało się przejść dalej. Spróbuj ponownie.
-          </span>
-        )}
         <button
           type="button"
+          disabled={readOnly}
           onClick={onBack}
-          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3]"
+          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3] disabled:cursor-not-allowed disabled:opacity-70"
         >
           ← Wróć do odpowiedzi
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || readOnly}
           onClick={() => {
             void show()
           }}

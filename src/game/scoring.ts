@@ -1,4 +1,5 @@
 import type { Question } from '@/editor/types'
+import { CATEGORIES_PER_ROUND, MAX_TIE_BREAKERS } from './rounds'
 import type { Guess, Team } from './slide-types'
 
 export type Points = Map<string, Map<number, number>>
@@ -18,9 +19,7 @@ export type TieBreakPlan = {
   unresolved: boolean
 }
 
-const CATEGORIES_PER_ROUND = 3
 const PODIUM = 3
-const MAX_TIE_BREAKERS = 3
 const RELATIVE_TOLERANCE = 1e-12
 
 function round6(value: number): number {

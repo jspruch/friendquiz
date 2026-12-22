@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
+import { CATEGORIES_PER_ROUND, firstCategoryOf } from '@/game/rounds'
 import type { Guesses, Points } from '@/game/scoring'
 import { finishGame, renameTeams } from '@/game/session-data'
 import type { SessionTeam } from '@/game/session-types'
@@ -142,7 +143,10 @@ function HostPageContent({
     return { current_slide: remote.current_slide, clip: remote.clip }
   }
 
+  const finishedRef = useRef(false)
+
   async function saveScore(teamId: string, category: number, value: number | null) {
+    if (finishedRef.current) return
     writes.current += 1
     await onSaveScore(teamId, category, value)
     writes.current += 1
@@ -156,6 +160,7 @@ function HostPageContent({
   }
 
   async function saveGuess(teamId: string, questionId: string, value: number | null) {
+    if (finishedRef.current) return
     writes.current += 1
     await onSaveGuess(teamId, questionId, value)
     writes.current += 1
@@ -172,6 +177,10 @@ function HostPageContent({
   const presenter = usePresenter({ session, data, refresh })
   const { screens, report } = useAudience(session.code)
   const { steps, index, shownIndex } = presenter
+  const finished = presenter.finished
+  useEffect(() => {
+    finishedRef.current = finished
+  }, [finished])
   const step = steps[index]
   const shownStep = steps[shownIndex]
 
@@ -277,9 +286,9 @@ function HostPageContent({
   function entryView() {
     if (current?.kind === 'points') {
       const round = entryRounds[step.key] ?? current.round
-      const first = (round - 1) * 3 + 1
+      const first = firstCategoryOf(round)
       const categories = editor.categories
-        .filter((item) => item.position >= first && item.position < first + 3)
+        .filter((item) => item.position >= first && item.position < first + CATEGORIES_PER_ROUND)
         .sort((a, b) => a.position - b.position)
         .map(({ position, name }) => ({ position, name: name.trim() || `Kategoria ${position}` }))
       return (
@@ -289,6 +298,7 @@ function HostPageContent({
           teams={entryTeams}
           categories={categories}
           points={points}
+          readOnly={finished}
           onSave={saveScore}
           onRoundChange={(target) => setEntryRounds((all) => ({ ...all, [step.key]: target }))}
           onBack={() => presenter.goTo(`r${current.round}-answers`)}
@@ -311,6 +321,7 @@ function HostPageContent({
               return value === undefined ? [] : [[team.id, value] as const]
             }),
           )}
+          readOnly={finished}
           onSave={(teamId, value) => saveGuess(teamId, group.question.id, value)}
           onBack={() => presenter.goTo(`tb${current.number}`)}
           onShow={async () => presenter.next()}

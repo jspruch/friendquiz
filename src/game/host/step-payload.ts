@@ -8,6 +8,7 @@ import {
   tieBreakQuestionPayload,
 } from '@/game/payloads'
 import { finalPayload, scoreboardPayload, tieBreakAnswerPayload } from '@/game/score-payloads'
+import { LAST_ROUND_FIRST_CATEGORY } from '@/game/rounds'
 import { planTieBreaks, type Guesses, type Points, type TieBreakPlan } from '@/game/scoring'
 import { buildSequence, type Step } from '@/game/sequence'
 import { parseStepKey } from '@/game/step-key'
@@ -24,8 +25,6 @@ export type GameData = {
   points: Points
   guesses: Guesses
 }
-
-const LAST_ROUND_FIRST_CATEGORY = 7
 
 export const DEFAULT_VOLUME = 80
 

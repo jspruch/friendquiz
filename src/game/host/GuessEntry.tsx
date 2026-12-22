@@ -3,15 +3,9 @@ import { useAutosavedValue } from '@/editor/autosave'
 import { formatNumber, parseNumber } from '@/editor/numbers'
 import { SaveStatus } from '@/editor/SaveStatus'
 import type { Question } from '@/editor/types'
-import { teamColor } from '@/game/slides/slide-utils'
+import { formatNumber as formatAnswer, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
 import { cellTarget, focusCell, useShow } from './score-input'
-
-function formatAnswer(value: number): string {
-  const [whole, fraction] = formatNumber(value).split(',')
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')
-  return fraction === undefined ? grouped : `${grouped},${fraction}`
-}
 
 function GuessField({
   team,
@@ -19,6 +13,7 @@ function GuessField({
   row,
   rows,
   value,
+  readOnly,
   onSave,
   onMove,
 }: {
@@ -27,6 +22,7 @@ function GuessField({
   row: number
   rows: number
   value: number | null
+  readOnly: boolean
   onSave: (value: number | null) => Promise<void>
   onMove: (row: number) => void
 }) {
@@ -45,6 +41,7 @@ function GuessField({
   if (!invalid && parsed !== valid && input !== shown) setInput(shown)
 
   function change(next: string) {
+    if (readOnly) return
     setInput(next)
     if (next.trim() === '') {
       setInvalid(false)
@@ -75,6 +72,7 @@ function GuessField({
           inputMode="decimal"
           autoComplete="off"
           value={input}
+          readOnly={readOnly}
           data-row={row}
           data-col={0}
           aria-invalid={invalid ? true : undefined}
@@ -108,6 +106,7 @@ export function GuessEntry({
   question,
   teams,
   guesses,
+  readOnly = false,
   onSave,
   onBack,
   onShow,
@@ -116,12 +115,13 @@ export function GuessEntry({
   question: Question
   teams: Team[]
   guesses: Map<string, number>
+  readOnly?: boolean
   onSave: (teamId: string, value: number | null) => Promise<void>
   onBack: () => void
   onShow: () => Promise<void>
 }) {
   const list = useRef<HTMLUListElement>(null)
-  const { busy, failed, show } = useShow(onShow)
+  const { busy, show } = useShow(onShow)
 
   return (
     <div className="flex flex-col gap-5 leading-[normal]">
@@ -152,6 +152,7 @@ export function GuessEntry({
             row={row}
             rows={teams.length}
             value={guesses.get(team.id) ?? null}
+            readOnly={readOnly}
             onSave={(value) => onSave(team.id, value)}
             onMove={(nextRow) => focusCell(list.current, nextRow, 0)}
           />
@@ -159,21 +160,17 @@ export function GuessEntry({
       </ul>
       <div className="flex flex-wrap items-center justify-end gap-2.5">
         <SaveStatus />
-        {failed && (
-          <span role="alert" className="text-[13px] text-destructive">
-            Nie udało się przejść dalej. Spróbuj ponownie.
-          </span>
-        )}
         <button
           type="button"
+          disabled={readOnly}
           onClick={onBack}
-          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3]"
+          className="inline-flex min-h-[50px] cursor-pointer items-center rounded-[10px] border border-[#C7D2FE] bg-white px-[18px] text-[15px] font-semibold text-[#3730A3] disabled:cursor-not-allowed disabled:opacity-70"
         >
           ← Wróć do pytania
         </button>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || readOnly}
           onClick={() => {
             void show()
           }}

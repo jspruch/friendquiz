@@ -211,6 +211,21 @@ test('showing calls onShow once the invalid draft is corrected', async () => {
   expect(onShow).toHaveBeenCalledTimes(1)
 })
 
+test('read only entry keeps the values, ignores typing and cannot be shown', async () => {
+  const { onSave, onShow } = setup({ readOnly: true })
+  const first = cell('Quizowe Lisy', 'Tradycje świąteczne')
+  expect(first.readOnly).toBe(true)
+  expect(first.value).toBe('5')
+  fireEvent.change(first, { target: { value: '2' } })
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(first.value).toBe('5')
+  expect(onSave).not.toHaveBeenCalled()
+  const show = screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' })
+  expect((show as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(show)
+  expect(onShow).not.toHaveBeenCalled()
+})
+
 test('two quick clicks call onShow once', async () => {
   const { onShow } = setup()
   const button = screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' })

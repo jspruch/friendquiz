@@ -1,9 +1,8 @@
 import type { Category } from '@/editor/editor-data'
 import type { Question } from '@/editor/types'
 import { youTubeId } from '@/editor/youtube'
+import { CATEGORIES_PER_ROUND, firstCategoryOf } from './rounds'
 import type { Clip, SlideMedia, SlidePayload, Team } from './slide-types'
-
-const CATEGORIES_PER_ROUND = 3
 
 export function clipOf(question: Question): Clip | null {
   if (question.media_type !== 'youtube' || question.youtube_url === null) return null
@@ -59,7 +58,7 @@ export function answersPayload(
   categories: Category[],
   questions: Question[],
 ): SlidePayload {
-  const first = (round - 1) * CATEGORIES_PER_ROUND + 1
+  const first = firstCategoryOf(round)
   const last = round * CATEGORIES_PER_ROUND
   const inRound = byPosition(categories).filter((c) => c.position >= first && c.position <= last)
   return {

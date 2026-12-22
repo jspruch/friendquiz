@@ -1,3 +1,5 @@
+import { CATEGORIES_PER_ROUND, MAX_TIE_BREAKERS } from './rounds'
+
 export type Step = {
   key: string
   audience: string | null
@@ -13,9 +15,7 @@ type SequenceInput = {
 }
 
 const QUESTIONS_PER_CATEGORY = 5
-const CATEGORIES_PER_ROUND = 3
 const ROUNDS = [1, 2, 3] as const
-const MAX_TIE_BREAKERS = 3
 
 function pageKey(base: string, page: number): string {
   return page === 1 ? base : `${base}-${page}`

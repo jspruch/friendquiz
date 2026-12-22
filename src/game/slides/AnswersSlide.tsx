@@ -1,3 +1,4 @@
+import { firstCategoryOf } from '../rounds'
 import { FitText } from './FitText'
 import { SlideTopBar } from './SlideTopBar'
 import { categoryColor, categoryTitle } from './slide-utils'
@@ -51,7 +52,7 @@ export function AnswersSlide({
   round: 1 | 2 | 3
   categories: Column[]
 }) {
-  const first = (round - 1) * 3 + 1
+  const first = firstCategoryOf(round)
   return (
     <div className="flex h-full w-full flex-col">
       <SlideTopBar quizName={quizName} right={`Runda ${round} z 3`} />

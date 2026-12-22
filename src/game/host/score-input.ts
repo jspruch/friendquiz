@@ -34,22 +34,18 @@ export function focusCell(root: HTMLElement | null, row: number, col: number) {
 export function useShow(onShow: () => Promise<void>) {
   const running = useRef(false)
   const [busy, setBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
 
   async function show() {
     if (running.current) return
     running.current = true
     setBusy(true)
-    setFailed(false)
     try {
       await onShow()
-    } catch {
-      setFailed(true)
     } finally {
       running.current = false
       setBusy(false)
     }
   }
 
-  return { busy, failed, show }
+  return { busy, show }
 }

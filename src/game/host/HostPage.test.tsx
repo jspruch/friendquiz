@@ -496,6 +496,44 @@ test('writes the scoreboard on the screen again when another tab changed the poi
   expect(lastChange().screen.rows[0].team.id).toBe('t2')
 })
 
+async function finishFromAnotherTab() {
+  mocks.updateScreen.mockRejectedValueOnce({ code: '55000', message: 'frozen' })
+  await userEvent.click(screen.getByRole('button', { name: 'Wygaś ekran' }))
+  expect(await screen.findByText('Ta gra jest już zakończona.')).toBeTruthy()
+}
+
+test('shows the points read only and saves nothing once the game is finished', async () => {
+  const { onSaveScore } = setup('r3-points')
+  await finishFromAnotherTab()
+  const cell = screen.getByLabelText('Lisy – Kategoria 7') as HTMLInputElement
+  expect(cell.readOnly).toBe(true)
+  fireEvent.change(cell, { target: { value: '5' } })
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(onSaveScore).not.toHaveBeenCalled()
+  expect(cell.value).toBe('')
+  const show = screen.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' })
+  expect((show as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('shows the guesses read only and saves nothing once the game is finished', async () => {
+  const { onSaveGuess } = setup('tb1-guesses', { scores: tiedScores })
+  await finishFromAnotherTab()
+  const field = screen.getByLabelText('Lisy') as HTMLInputElement
+  expect(field.readOnly).toBe(true)
+  fireEvent.change(field, { target: { value: '12' } })
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(onSaveGuess).not.toHaveBeenCalled()
+  expect(field.value).toBe('')
+})
+
+test('does not save a point that was waiting when the game turned out to be finished', async () => {
+  const { onSaveScore } = setup('r3-points')
+  fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
+  await finishFromAnotherTab()
+  await new Promise((resolve) => setTimeout(resolve, 600))
+  expect(onSaveScore).not.toHaveBeenCalled()
+})
+
 test('switches the round of the entry without writing a slide', async () => {
   setup('r3-points')
   await userEvent.click(screen.getByRole('tab', { name: 'Runda 1' }))
