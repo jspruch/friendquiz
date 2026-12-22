@@ -20,7 +20,7 @@ function QuizCardSkeleton() {
       </div>
       <div className="flex gap-2">
         <Skeleton className="h-11 flex-1 rounded-[10px]" />
-        <Skeleton className="h-11 flex-[1.3] rounded-[10px]" />
+        <Skeleton className="size-11 rounded-[10px]" />
         <Skeleton className="size-11 rounded-[10px]" />
       </div>
     </div>

@@ -364,7 +364,9 @@ test('clears search, sort and an open delete dialog when the account changes', a
 test('opens the editor from the card and returns to the list', async () => {
   mocks.state.rows = [christmas]
   const { history } = renderApp()
-  await userEvent.click(await screen.findByRole('link', { name: 'Otwórz' }))
+  await userEvent.click(
+    await screen.findByRole('link', { name: `Otwórz quiz „${christmas.name}”` }),
+  )
   expect(await screen.findByDisplayValue(christmas.name)).toBeTruthy()
   expect(history.location.pathname).toBe(`/quizzes/${christmas.id}/edit`)
   await userEvent.click(screen.getByRole('link', { name: '← Wszystkie quizy' }))

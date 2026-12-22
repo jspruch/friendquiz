@@ -113,11 +113,9 @@ export function QuizzesPage({
             editedLabel={relativeTime(quiz.updated_at, now)}
             completedQuestions={quiz.completed_questions}
             isFinished={quiz.is_finished}
-            openLink={
-              <Link to="/quizzes/$quizId/edit" params={{ quizId: quiz.id }}>
-                Otwórz
-              </Link>
-            }
+            openLink={(props) => (
+              <Link to="/quizzes/$quizId/edit" params={{ quizId: quiz.id }} {...props} />
+            )}
             playLink={
               <Link to="/quizzes/$quizId/play" params={{ quizId: quiz.id }}>
                 ▶ Graj

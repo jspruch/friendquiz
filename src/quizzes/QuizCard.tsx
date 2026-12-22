@@ -1,7 +1,10 @@
 import type { ReactNode } from 'react'
+import { Pencil } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 const TOTAL_QUESTIONS = 48
+
+export type OpenLinkProps = { 'aria-label': string; children: ReactNode }
 
 export function QuizCard({
   id,
@@ -18,7 +21,7 @@ export function QuizCard({
   editedLabel: string
   completedQuestions: number
   isFinished: boolean
-  openLink: ReactNode
+  openLink: (props: OpenLinkProps) => ReactNode
   playLink?: ReactNode
   onDelete: (trigger: HTMLElement) => void
 }) {
@@ -48,12 +51,9 @@ export function QuizCard({
           {completedQuestions}/{TOTAL_QUESTIONS} pytań
         </span>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <div className="flex flex-1 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:flex-1 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:border [&>*]:border-input [&>*]:text-sm [&>*]:font-semibold [&>*]:text-[#3730A3] [&>*]:no-underline">
-          {openLink}
-        </div>
+      <div className="flex gap-2">
         {isFinished ? (
-          <div className="flex flex-[1.3] [&>*]:inline-flex [&>*]:min-h-11 [&>*]:flex-1 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:bg-brand-yellow [&>*]:text-sm [&>*]:font-bold [&>*]:text-foreground [&>*]:no-underline [&>*]:hover:bg-brand-yellow/90">
+          <div className="flex flex-1 [&>*]:inline-flex [&>*]:min-h-11 [&>*]:flex-1 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:bg-brand-yellow [&>*]:text-sm [&>*]:font-bold [&>*]:text-foreground [&>*]:no-underline [&>*]:hover:bg-brand-yellow/90">
             {playLink}
           </div>
         ) : (
@@ -63,7 +63,7 @@ export function QuizCard({
               disabled
               aria-describedby={hintId}
               title="Uzupełnij wszystkie pytania, aby zagrać."
-              className="h-auto min-h-11 flex-[1.3] rounded-[10px] bg-brand-yellow text-sm font-bold text-foreground hover:bg-brand-yellow/90"
+              className="h-auto min-h-11 flex-1 rounded-[10px] bg-brand-yellow text-sm font-bold text-foreground hover:bg-brand-yellow/90"
             >
               ▶ Graj
             </Button>
@@ -72,6 +72,12 @@ export function QuizCard({
             </span>
           </>
         )}
+        <div className="flex flex-none [&>*]:inline-flex [&>*]:size-11 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:border [&>*]:border-input [&>*]:bg-card [&>*]:text-[#3730A3]">
+          {openLink({
+            'aria-label': `Otwórz quiz „${name}”`,
+            children: <Pencil aria-hidden="true" className="size-[18px]" />,
+          })}
+        </div>
         <Button
           type="button"
           variant="outline"

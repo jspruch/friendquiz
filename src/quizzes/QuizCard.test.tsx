@@ -12,7 +12,7 @@ function setup(overrides: Partial<Parameters<typeof QuizCard>[0]> = {}) {
       editedLabel="2 godz. temu"
       completedQuestions={31}
       isFinished={false}
-      openLink={<a href="/quizzes/quiz-1">Otwórz</a>}
+      openLink={(props) => <a href="/quizzes/quiz-1" {...props} />}
       onDelete={onDelete}
       {...overrides}
     />,
@@ -68,9 +68,30 @@ test('does not render the play link while the quiz is unfinished', () => {
   expect(screen.queryByRole('link', { name: '▶ Graj' })).toBeNull()
 })
 
-test('renders the open link it is given', () => {
+test('renders the open link as a pencil icon named after the quiz', () => {
   setup()
-  expect(screen.getByRole('link', { name: 'Otwórz' }).getAttribute('href')).toBe('/quizzes/quiz-1')
+  const link = screen.getByRole('link', { name: 'Otwórz quiz „Świąteczny Quiz 2026”' })
+  expect(link.getAttribute('href')).toBe('/quizzes/quiz-1')
+  expect(link.textContent).toBe('')
+  expect(link.querySelector('svg.lucide-pencil')).toBeTruthy()
+})
+
+test('puts play first, then open, then delete', () => {
+  setup({
+    isFinished: true,
+    completedQuestions: 48,
+    playLink: <a href="/quizzes/quiz-1/play">▶ Graj</a>,
+  })
+  const order = screen
+    .getAllByRole('link')
+    .concat(screen.getAllByRole('button'))
+    .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+    .map((element) => element.getAttribute('aria-label') ?? element.textContent)
+  expect(order).toEqual([
+    '▶ Graj',
+    'Otwórz quiz „Świąteczny Quiz 2026”',
+    'Usuń quiz „Świąteczny Quiz 2026”',
+  ])
 })
 
 test('names the delete button after the quiz and calls onDelete', async () => {
@@ -82,7 +103,7 @@ test('names the delete button after the quiz and calls onDelete', async () => {
 
 test('has no coloured top bar', () => {
   const { container } = render(
-    <QuizCard id="abc" name="A" editedLabel="x" completedQuestions={0} isFinished={false} openLink={null} onDelete={() => {}} />,
+    <QuizCard id="abc" name="A" editedLabel="x" completedQuestions={0} isFinished={false} openLink={() => null} onDelete={() => {}} />,
   )
   const className = container.querySelector('article')?.className ?? ''
   expect(className).not.toMatch(/border-t-/)
