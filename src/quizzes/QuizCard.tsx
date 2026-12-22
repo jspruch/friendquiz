@@ -72,7 +72,7 @@ export function QuizCard({
             </span>
           </>
         )}
-        <div className="flex flex-none [&>*]:inline-flex [&>*]:size-11 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:border [&>*]:border-input [&>*]:bg-card [&>*]:text-[#3730A3]">
+        <div className="flex flex-none [&>*]:inline-flex [&>*]:size-11 [&>*]:items-center [&>*]:justify-center [&>*]:rounded-[10px] [&>*]:border [&>*]:border-input [&>*]:bg-card [&>*]:text-[#3730A3] [&>*]:transition-all [&>*]:hover:bg-secondary">
           {openLink({
             'aria-label': `Otwórz quiz „${name}”`,
             children: <Pencil aria-hidden="true" className="size-[18px]" />,

@@ -74,6 +74,7 @@ test('renders the open link as a pencil icon named after the quiz', () => {
   expect(link.getAttribute('href')).toBe('/quizzes/quiz-1')
   expect(link.textContent).toBe('')
   expect(link.querySelector('svg.lucide-pencil')).toBeTruthy()
+  expect(link.parentElement?.className).toContain('[&>*]:hover:bg-secondary')
 })
 
 test('puts play first, then open, then delete', () => {
