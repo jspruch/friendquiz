@@ -275,7 +275,8 @@ test('shows the top bar with the quiz name and the number of finished questions'
   await openPhone()
   const bar = screen.getByRole('banner')
   expect(within(bar).getByText('Świąteczny Quiz')).toBeTruthy()
-  expect(within(bar).getByRole('status').textContent).toBe('✓ Zapisano · 44/46 pytań')
+  expect(within(bar).getByText('44/46 pytań')).toBeTruthy()
+  expect(within(bar).queryByText(/Zapisano|Zapisywanie/)).toBeNull()
   const back = within(bar).getByRole('link', { name: 'Wróć do listy quizów' })
   expect(back.getAttribute('href')).toBe('/quizzes')
 })
@@ -495,14 +496,15 @@ test('keeps the name field open while the new name is empty', async () => {
   expect(screen.getByLabelText('Nazwa quizu')).toBeTruthy()
 })
 
-test('shows the save progress in the top bar', async () => {
+test('shows saving in a toast above the start bar instead of the top bar', async () => {
   await openPhone()
+  const toast = document.querySelector('[data-save-toast]') as HTMLElement
+  expect(toast.className).toContain('right-4')
+  expect(toast.style.bottom).not.toBe('')
   await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowe')
-  expect(screen.getByRole('status').textContent).toBe('Zapisywanie… · 44/46 pytań')
-  await waitFor(
-    () => expect(screen.getByRole('status').textContent).toBe('✓ Zapisano · 44/46 pytań'),
-    waitLong,
-  )
+  expect(toast.textContent).toBe('')
+  await waitFor(() => expect(toast.textContent).toBe('✓ Zapisano wszystkie zmiany'), waitLong)
+  expect(within(screen.getByRole('banner')).queryByText(/Zapisano/)).toBeNull()
 })
 
 test('shows the typed text in the desktop layout after rotating to a wide screen', async () => {

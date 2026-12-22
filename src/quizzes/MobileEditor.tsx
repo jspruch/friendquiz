@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
@@ -10,12 +11,12 @@ import { Link } from '@tanstack/react-router'
 import { SelectChevron, selectWithChevron } from '@/components/SelectChevron'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useSaveTracker } from '@/editor/autosave'
 import { isBlank } from '@/editor/blank'
 import { categoryBarClasses, categoryIndex } from '@/editor/category-colors'
 import type { Category, EditorData } from '@/editor/editor-data'
 import { idleImage, type ImageStatus } from '@/editor/image-status'
 import { MediaEditor } from '@/editor/MediaEditor'
+import { SaveToast } from '@/editor/SaveToast'
 import { QuestionCard } from '@/editor/QuestionCard'
 import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
@@ -41,30 +42,27 @@ function typesText(element: EventTarget | null) {
   return !['checkbox', 'radio', 'file', 'button', 'submit'].includes(element.type)
 }
 
-function SaveLine({ total }: { total: number }) {
-  const { state, retry } = useSaveTracker()
-  const progress = `${total}/${TOTAL_QUESTIONS} pytań`
-
-  if (state === 'failed') {
-    return (
-      <div role="alert" className="flex flex-wrap items-center gap-x-2 text-xs text-[#E0E7FF]">
-        Nie udało się zapisać.
-        <button
-          type="button"
-          onClick={retry}
-          className="min-h-11 cursor-pointer border-0 bg-transparent px-1 text-xs font-semibold text-white underline"
-        >
-          Spróbuj ponownie
-        </button>
-      </div>
-    )
-  }
-
+function Progress({ total }: { total: number }) {
   return (
-    <div role="status" className="text-xs text-[#E0E7FF]">
-      {state === 'saving' ? 'Zapisywanie…' : '✓ Zapisano'} · {progress}
+    <div data-progress="" className="text-xs text-[#E0E7FF]">
+      {total}/{TOTAL_QUESTIONS} pytań
     </div>
   )
+}
+
+function useHeight(ref: RefObject<HTMLElement | null>): number {
+  const [height, setHeight] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    const measure = () => setHeight(element.offsetHeight)
+    measure()
+    if (typeof ResizeObserver !== 'function') return
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return height
 }
 
 function MoreMenu({
@@ -351,6 +349,8 @@ export function MobileEditor({
   const [typing, setTyping] = useState(false)
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const menuButton = useRef<HTMLButtonElement>(null)
+  const startBar = useRef<HTMLDivElement>(null)
+  const startBarHeight = useHeight(startBar)
 
   useEffect(() => () => clearTimeout(scrollTimer.current), [])
 
@@ -417,7 +417,7 @@ export function MobileEditor({
           ) : (
             <div className="truncate text-base font-bold">{data.quiz.name}</div>
           )}
-          <SaveLine total={total} />
+          <Progress total={total} />
         </div>
         <MoreMenu trigger={menuButton} onRename={() => setRenaming(true)} onDelete={onDelete} />
       </header>
@@ -471,6 +471,7 @@ export function MobileEditor({
         )}
       </main>
       <div
+        ref={startBar}
         className={`${typing ? '' : 'sticky bottom-0 z-10 '}border-t border-border bg-card px-4 pt-3 pb-6`}
       >
         {finished ? (
@@ -497,6 +498,10 @@ export function MobileEditor({
           </>
         )}
       </div>
+      <SaveToast
+        className="right-4"
+        style={{ bottom: typing ? 16 : startBarHeight + 12 }}
+      />
     </div>
   )
 }

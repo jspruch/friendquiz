@@ -1,7 +1,12 @@
 import { act, render, renderHook, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { SaveTrackerProvider, useAutosavedValue, useSaveTracker } from './autosave'
+import {
+  SaveTrackerProvider,
+  TYPING_SAVE_DELAY_MS,
+  useAutosavedValue,
+  useSaveTracker,
+} from './autosave'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -43,17 +48,40 @@ test('does not save a value that has not changed', async () => {
   expect(result.current.tracker.state).toBe('saved')
 })
 
-test('saves once, 800 ms after the last change', async () => {
+test('saves once, 2 seconds after the last change', async () => {
+  expect(TYPING_SAVE_DELAY_MS).toBe(2000)
   const save = vi.fn().mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('ab'))
-  await act(() => vi.advanceTimersByTimeAsync(500))
+  await act(() => vi.advanceTimersByTimeAsync(1500))
   act(() => result.current.field.setValue('abc'))
-  await act(() => vi.advanceTimersByTimeAsync(799))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS - 1))
   expect(save).not.toHaveBeenCalled()
   await act(() => vi.advanceTimersByTimeAsync(1))
   expect(save).toHaveBeenCalledTimes(1)
   expect(save).toHaveBeenCalledWith('abc')
+})
+
+test('reports sending only while the save request runs, not while it waits', async () => {
+  const pending = deferred()
+  const save = vi.fn().mockReturnValue(pending.promise)
+  const { result } = setup(save)
+  act(() => result.current.field.setValue('b'))
+  expect(result.current.tracker.sending).toBe(false)
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(result.current.tracker.sending).toBe(true)
+  await act(async () => pending.resolve())
+  expect(result.current.tracker.sending).toBe(false)
+  expect(result.current.tracker.state).toBe('saved')
+})
+
+test('stops reporting sending when the save fails', async () => {
+  const save = vi.fn().mockRejectedValue(new Error('offline'))
+  const { result } = setup(save)
+  act(() => result.current.field.setValue('b'))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(result.current.tracker.sending).toBe(false)
+  expect(result.current.tracker.state).toBe('failed')
 })
 
 test('reports saving until the save finishes', async () => {
@@ -62,7 +90,7 @@ test('reports saving until the save finishes', async () => {
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
   expect(result.current.tracker.state).toBe('saving')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(result.current.tracker.state).toBe('saving')
   await act(async () => pending.resolve())
   expect(result.current.tracker.state).toBe('saved')
@@ -89,7 +117,7 @@ test('revert keeps the value that is already being saved', async () => {
   const save = vi.fn().mockReturnValue(pending.promise)
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   let shown = ''
   act(() => {
     shown = result.current.field.revert()
@@ -144,9 +172,9 @@ test('waits for a running save before sending a newer value', async () => {
   const save = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('one'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue('two'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save).toHaveBeenCalledTimes(1)
   await act(async () => first.resolve())
   expect(save.mock.calls).toEqual([['one'], ['two']])
@@ -158,9 +186,9 @@ test('keeps the newest value when an older save fails late', async () => {
   const save = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('one'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue('two'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   await act(async () => first.reject(new Error('late')))
   expect(result.current.tracker.state).toBe('failed')
   await act(async () => result.current.tracker.retry())
@@ -173,7 +201,7 @@ test('flush waits until a running save and the newer value are both saved', asyn
   const save = vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('one'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue('two'))
   let done = false
   const flushing = result.current.field.flush().then(() => {
@@ -190,7 +218,7 @@ test('reports failed when saving fails and keeps the value for a retry', async (
   const save = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(result.current.tracker.state).toBe('failed')
   await act(() => vi.advanceTimersByTimeAsync(5000))
   expect(save).toHaveBeenCalledTimes(1)
@@ -204,9 +232,9 @@ test('saves again after the next change when the last save failed', async () => 
   const save = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue('bc'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save).toHaveBeenLastCalledWith('bc')
   expect(result.current.tracker.state).toBe('saved')
 })
@@ -215,7 +243,7 @@ test('reports saved when a failed value is changed back to the saved one', async
   const save = vi.fn().mockRejectedValue(new Error('boom'))
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(result.current.tracker.state).toBe('failed')
   act(() => result.current.field.setValue('a'))
   expect(result.current.tracker.state).toBe('saved')
@@ -317,7 +345,7 @@ test('shows the pending value when the field is mounted again', async () => {
   const save = vi.fn().mockRejectedValue(new Error('boom'))
   const view = render(<Host show save={save} />)
   click('type 1')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   view.rerender(<Host show={false} save={save} />)
   view.rerender(<Host show save={save} />)
   expect(screen.getByLabelText('value 1').textContent).toBe('a!')
@@ -327,11 +355,11 @@ test('sends no older value after a field is mounted again and edited', async () 
   const save = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
   const view = render(<Host show save={save} />)
   click('type 1')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   view.rerender(<Host show={false} save={save} />)
   view.rerender(<Host show save={save} />)
   click('type 1')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save.mock.calls).toEqual([['a!'], ['a!!']])
   expect(screen.getByLabelText('state').textContent).toBe('saved')
   await act(() => vi.advanceTimersByTimeAsync(5000))
@@ -342,7 +370,7 @@ test('shows the saved value again after the entry is gone and the data changed',
   const save = vi.fn().mockResolvedValue(undefined)
   const view = render(<Host show save={save} />)
   click('type 1')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   view.rerender(<Host show cached="a!" save={save} />)
   view.rerender(<Host show cached="from outside" save={save} />)
   expect(screen.getByLabelText('value 1').textContent).toBe('from outside')
@@ -372,7 +400,7 @@ test('discard drops a failed value and leaves other questions alone', async () =
   render(<Host show save={save} />)
   click('type 1')
   click('type 2')
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(screen.getByLabelText('state').textContent).toBe('failed')
   click('discard')
   expect(screen.getByLabelText('state').textContent).toBe('failed')
@@ -385,7 +413,7 @@ test('discard waits for a running save and sends nothing newer', async () => {
   const save = vi.fn().mockReturnValueOnce(running.promise).mockResolvedValue(undefined)
   const { result } = setup(save)
   act(() => result.current.field.setValue('one'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue('two'))
   let done = false
   const discarding = result.current.tracker.discard('question:1:').then(() => {
@@ -412,7 +440,7 @@ test('asks for confirmation before closing the tab while something is unsaved', 
   const dirty = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(dirty)
   expect(dirty.defaultPrevented).toBe(true)
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   const saved = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(saved)
   expect(saved.defaultPrevented).toBe(false)
@@ -422,7 +450,7 @@ test('asks for confirmation before closing the tab after a failed save', async (
   const save = vi.fn().mockRejectedValue(new Error('boom'))
   const { result } = setup(save)
   act(() => result.current.field.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   const event = new Event('beforeunload', { cancelable: true })
   window.dispatchEvent(event)
   expect(event.defaultPrevented).toBe(true)
@@ -432,7 +460,7 @@ test('works without a tracker around it', async () => {
   const save = vi.fn().mockResolvedValue(undefined)
   const { result } = renderHook(() => useAutosavedValue<string>('field', 'a', save))
   act(() => result.current.setValue('b'))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save).toHaveBeenCalledWith('b')
 })
 
@@ -468,7 +496,7 @@ test('saves an object once and does not loop when the page returns an equal obje
   const save = vi.fn().mockResolvedValue(undefined)
   const { rerender, result, renders } = setupRange(save, { start: 5, end: 20 })
   act(() => result.current.field.setValue({ start: 8, end: 30 }))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save).toHaveBeenCalledTimes(1)
   expect(save).toHaveBeenCalledWith({ start: 8, end: 30 })
   const before = renders.count
@@ -494,8 +522,8 @@ test('saves an object again when one of its parts changes', async () => {
   const save = vi.fn().mockResolvedValue(undefined)
   const { result } = setupRange(save, { start: 5, end: 20 })
   act(() => result.current.field.setValue({ start: 5, end: 21 }))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   act(() => result.current.field.setValue({ start: 6, end: 21 }))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(save.mock.calls).toEqual([[{ start: 5, end: 21 }], [{ start: 6, end: 21 }]])
 })

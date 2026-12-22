@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { TYPING_SAVE_DELAY_MS } from './autosave'
 import { makeQuestion } from './test-helpers'
 import type { Question, QuestionPatch } from './types'
 import { YouTubeEditor } from './YouTubeEditor'
@@ -50,7 +51,7 @@ const sound = () => screen.getByLabelText('Dźwięk włączony') as HTMLInputEle
 const autoplay = () => screen.getByLabelText('Autoodtwarzanie') as HTMLInputElement
 const hideTitle = () => screen.getByLabelText('Ukryj tytuł filmu') as HTMLInputElement
 
-async function settle(ms = 800) {
+async function settle(ms = TYPING_SAVE_DELAY_MS) {
   await act(() => vi.advanceTimersByTimeAsync(ms))
 }
 

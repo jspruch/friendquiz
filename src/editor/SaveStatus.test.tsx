@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { SaveTrackerProvider, useAutosavedValue } from './autosave'
+import { SaveTrackerProvider, TYPING_SAVE_DELAY_MS, useAutosavedValue } from './autosave'
 import { SaveStatus } from './SaveStatus'
 
 beforeEach(() => {
@@ -41,7 +41,7 @@ test('explains a failed save and saves again on retry', async () => {
   const save = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined)
   setup(save)
   fireEvent.click(screen.getByRole('button', { name: 'zmień' }))
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(screen.getByRole('alert').textContent).toContain('Nie udało się zapisać. Spróbuj ponownie.')
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Spróbuj ponownie' }))

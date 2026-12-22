@@ -5,6 +5,7 @@ import { createMemoryHistory } from '@tanstack/react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '@/App'
 import { AuthProvider } from '@/auth/AuthProvider'
+import { TYPING_SAVE_DELAY_MS } from '@/editor/autosave'
 import { forgetImageUrl } from '@/editor/images'
 import type { Question } from '@/editor/types'
 
@@ -318,7 +319,8 @@ function renderApp(path = `/quizzes/${QUIZ_ID}/edit`) {
 }
 
 const SAVED = '✓ Zapisano wszystkie zmiany'
-const FAILED = 'Nie udało się zapisać. Spróbuj ponownie.'
+const PAST_SAVE_DELAY_MS = TYPING_SAVE_DELAY_MS + 400
+const FAILED = 'Nie udało się zapisać.'
 const waitLong = { timeout: 4000 }
 
 async function openEditor(path?: string) {
@@ -590,9 +592,9 @@ test('clears a question whose last save failed without sending the old text', as
     within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Wyczyść' }),
   )
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-  await screen.findByText(SAVED)
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('')
-  await new Promise((resolve) => setTimeout(resolve, 1200))
+  await new Promise((resolve) => setTimeout(resolve, PAST_SAVE_DELAY_MS))
   const sent = updates().slice(before)
   expect(sent).toHaveLength(1)
   expect(sent[0].patch).toMatchObject({ text: '', answer: '', media_type: 'none' })
@@ -616,7 +618,7 @@ test('keeps the question as it was when clearing fails', async () => {
   expect(updates()).toHaveLength(2)
   expect(field.value).toBe('Pytanie 1.1')
   expect(screen.queryByText(FAILED)).toBeNull()
-  await new Promise((resolve) => setTimeout(resolve, 1200))
+  await new Promise((resolve) => setTimeout(resolve, PAST_SAVE_DELAY_MS))
   expect(updates()).toHaveLength(2)
   expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-1-1')?.text).toBe(
     'Pytanie 1.1',
@@ -665,7 +667,7 @@ test('keeps saved text when a refetch that started earlier lands with the old va
   await waitFor(() => expect(updates()).toHaveLength(1), waitLong)
   await screen.findByText(SAVED)
   await act(async () => release())
-  await new Promise((resolve) => setTimeout(resolve, 1200))
+  await new Promise((resolve) => setTimeout(resolve, PAST_SAVE_DELAY_MS))
   expect(field.value).toBe('Abc')
   expect(updates().map((update) => update.patch)).toEqual([{ text: 'Abc' }])
   expect((mocks.db.questions as Question[]).find((item) => item.id === 'q-2-5')?.text).toBe('Abc')
@@ -706,7 +708,7 @@ test('clears a question after confirming', async () => {
   expect(updates()[0].patch).toMatchObject({ text: '', answer: '', media_type: 'none' })
   expect((screen.getByLabelText('Treść pytania') as HTMLTextAreaElement).value).toBe('')
   expect(navRow(/Tradycje/).textContent).toContain('4/5')
-  await new Promise((resolve) => setTimeout(resolve, 1200))
+  await new Promise((resolve) => setTimeout(resolve, PAST_SAVE_DELAY_MS))
   expect(updates()).toHaveLength(1)
 })
 
@@ -1563,7 +1565,7 @@ test('drops a media switch that could not be saved when the question is cleared'
   expect(await screen.findByText(FAILED, { exact: false })).toBeTruthy()
   await confirmClearing()
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull(), waitLong)
-  await screen.findByText(SAVED)
+  await waitFor(() => expect(screen.queryByText(FAILED, { exact: false })).toBeNull())
   expect(updates().filter((update) => update.patch.media_type === 'image')).toHaveLength(1)
 })
 

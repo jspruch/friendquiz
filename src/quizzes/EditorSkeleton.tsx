@@ -51,9 +51,6 @@ function DesktopEditorSkeleton() {
             <TextSkeleton>← Wszystkie quizy</TextSkeleton>
           </div>
           <Skeleton className="h-11 w-[306px] max-w-[70vw] rounded-[10px] xl:h-[42px]" />
-          <div className={`${shape} rounded-[999px] px-2.5 py-1 text-[13px]`}>
-            ✓ Zapisano wszystkie zmiany
-          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <div

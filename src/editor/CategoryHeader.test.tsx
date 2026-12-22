@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { TYPING_SAVE_DELAY_MS } from './autosave'
 import { CategoryHeader } from './CategoryHeader'
 
 beforeEach(() => {
@@ -44,7 +45,7 @@ test('saves the trimmed name once after the person stops typing', async () => {
   const { onNameChange } = setup()
   fireEvent.change(field(), { target: { value: 'Filmy ' } })
   fireEvent.change(field(), { target: { value: '  Filmy zimowe  ' } })
-  await act(() => vi.advanceTimersByTimeAsync(799))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS - 1))
   expect(onNameChange).not.toHaveBeenCalled()
   await act(() => vi.advanceTimersByTimeAsync(1))
   expect(onNameChange).toHaveBeenCalledTimes(1)
@@ -71,7 +72,7 @@ test('saves typed text when the header goes away', async () => {
 test('keeps the typed name when saving fails', async () => {
   const { onNameChange } = setup({ onNameChange: vi.fn().mockRejectedValue(new Error('boom')) })
   fireEvent.change(field(), { target: { value: 'Zostaje' } })
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onNameChange).toHaveBeenCalledTimes(1)
   expect(field().value).toBe('Zostaje')
 })

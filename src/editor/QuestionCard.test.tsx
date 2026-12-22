@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { TYPING_SAVE_DELAY_MS } from './autosave'
 import { QuestionCard } from './QuestionCard'
 import { makeQuestion } from './test-helpers'
 import type { Question, QuestionPatch } from './types'
@@ -55,7 +56,7 @@ test('saves only the question text, once, after the person stops typing', async 
   const { onChange } = setup()
   fireEvent.change(text(), { target: { value: 'Nowe' } })
   fireEvent.change(text(), { target: { value: 'Nowe pytanie?' } })
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith({ text: 'Nowe pytanie?' })
 })
@@ -63,7 +64,7 @@ test('saves only the question text, once, after the person stops typing', async 
 test('saves only the answer when the answer changes', async () => {
   const { onChange } = setup()
   fireEvent.change(answer(), { target: { value: 'Szklana pułapka' } })
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith({ answer: 'Szklana pułapka' })
 })
@@ -80,7 +81,7 @@ test('saves right away when a field loses focus', async () => {
 test('saves text made of only spaces as empty', async () => {
   const { onChange } = setup()
   fireEvent.change(text(), { target: { value: ' \n  ' } })
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onChange).toHaveBeenCalledWith({ text: '' })
 })
 
@@ -95,7 +96,7 @@ test('saves typed text when the card closes', async () => {
 test('keeps the typed text when saving fails', async () => {
   const { onChange } = setup({ onChange: vi.fn().mockRejectedValue(new Error('boom')) })
   fireEvent.change(text(), { target: { value: 'Zostaje' } })
-  await act(() => vi.advanceTimersByTimeAsync(800))
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(text().value).toBe('Zostaje')
 })

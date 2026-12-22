@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBlocker, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
-import { SaveStatus } from '@/editor/SaveStatus'
+import { SaveToast } from '@/editor/SaveToast'
 import { CategoryHeader } from '@/editor/CategoryHeader'
 import { CategoryNav } from '@/editor/CategoryNav'
 import { ClearQuestionDialog } from '@/editor/ClearQuestionDialog'
@@ -598,7 +598,6 @@ function EditorBody({
             ← Wszystkie quizy
           </Link>
           <QuizNameField id={data.quiz.id} name={data.quiz.name} onSave={saveQuizName} />
-          <SaveStatus />
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -684,6 +683,7 @@ function EditorBody({
           )}
         </main>
       </div>
+      <SaveToast />
       {dialogs}
     </div>
   )

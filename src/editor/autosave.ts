@@ -12,6 +12,8 @@ import {
 
 export type SaveState = 'saved' | 'saving' | 'failed'
 
+export const TYPING_SAVE_DELAY_MS = 2000
+
 type Equals<T> = (a: T, b: T) => boolean
 
 type Entry = {
@@ -56,6 +58,7 @@ function createStore() {
   const listeners = new Set<() => void>()
   const discardListeners = new Map<string, Set<() => void>>()
   let state: SaveState = 'saved'
+  let sending = false
 
   function compute(): SaveState {
     let result: SaveState = 'saved'
@@ -66,10 +69,19 @@ function createStore() {
     return result
   }
 
+  function computeSending(): boolean {
+    for (const entry of entries.values()) {
+      if (entry.status === 'saving') return true
+    }
+    return false
+  }
+
   function update() {
     const next = compute()
-    if (next === state) return
+    const nextSending = computeSending()
+    if (next === state && nextSending === sending) return
     state = next
+    sending = nextSending
     for (const listener of [...listeners]) listener()
   }
 
@@ -129,6 +141,7 @@ function createStore() {
       }
     },
     getState: () => state,
+    getSending: () => sending,
     hasUnsaved: () => compute() !== 'saved',
     read<T>(key: string): { value: T } | null {
       const entry = entries.get(key)
@@ -250,6 +263,7 @@ export function SaveTrackerProvider({ children }: { children: ReactNode }) {
 
 export function useSaveTracker(): {
   state: SaveState
+  sending: boolean
   retry: () => void
   flushAll: () => Promise<void>
   discard: (prefix: string) => Promise<void>
@@ -257,17 +271,19 @@ export function useSaveTracker(): {
   track: <T>(key: string, value: T, options: Write<T>) => void
 } {
   const store = useStore()
-  const state =useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const state = useSyncExternalStore(store.subscribe, store.getState, store.getState)
+  const sending = useSyncExternalStore(store.subscribe, store.getSending, store.getSending)
   return useMemo(
     () => ({
       state,
+      sending,
       retry: () => store.retry(),
       flushAll: () => store.flushAll(),
       discard: (prefix: string) => store.discard(prefix),
       getState: () => store.getState(),
       track: <T>(key: string, value: T, options: Write<T>) => store.write(key, value, options),
     }),
-    [state, store],
+    [state, sending, store],
   )
 }
 
@@ -283,7 +299,7 @@ export function useAutosavedValue<T>(
   revert: () => T
 } {
   const store = useStore()
-  const delayMs = options?.delayMs ?? 800
+  const delayMs = options?.delayMs ?? TYPING_SAVE_DELAY_MS
   const equals = options?.equals ?? sameValue
   const [value, setValueState] = useState<T>(() => store.read<T>(key)?.value ?? cached)
   const [known, setKnown] = useState(cached)
