@@ -354,10 +354,12 @@ test('shows the points already entered', () => {
   expect((screen.getByLabelText('Wilki – Kategoria 1') as HTMLInputElement).value).toBe('')
 })
 
-test('saves a typed point through the save callback after a short pause', async () => {
+test('saves a typed point through the save callback after a pause of 3 seconds', async () => {
   const { onSaveScore } = setup('r1-points')
   fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '3' } })
-  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 2, 3))
+  await new Promise((resolve) => setTimeout(resolve, 2500))
+  expect(onSaveScore).not.toHaveBeenCalled()
+  await waitFor(() => expect(onSaveScore).toHaveBeenCalledWith('t1', 2, 3), { timeout: 2000 })
 })
 
 test('waits for the save and then moves on to the scoreboard and writes it', async () => {
@@ -395,7 +397,9 @@ test('confirms saved points in the corner toast instead of next to the buttons',
   setup('r1-points', { scores: allBut('t1', 2) })
   fireEvent.change(screen.getByLabelText('Lisy – Kategoria 2'), { target: { value: '4' } })
   const toast = document.querySelector('[data-save-toast]') as HTMLElement
-  await waitFor(() => expect(toast.textContent).toBe('✓ Zapisano wszystkie zmiany'))
+  await waitFor(() => expect(toast.textContent).toBe('✓ Zapisano wszystkie zmiany'), {
+    timeout: 4000,
+  })
 })
 
 test('does not move on while a typed point is invalid', async () => {
@@ -428,7 +432,7 @@ test('waits for a save that is held back when the next button is clicked', async
 })
 
 test('stays on the points step with the failed save when the next button is clicked', async () => {
-  const { onSaveScore } = setup('r3-points')
+  const { onSaveScore } = setup('r3-points', { scores: allBut('t1', 7) })
   onSaveScore.mockRejectedValue(new Error('offline'))
   fireEvent.change(screen.getByLabelText('Lisy – Kategoria 7'), { target: { value: '5' } })
   await userEvent.click(screen.getByRole('button', { name: /^Następny/ }))

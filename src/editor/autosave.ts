@@ -177,10 +177,12 @@ function createStore() {
         return
       }
       if (current.status === 'failed') current.status = 'waiting'
-      current.timer = setTimeout(() => {
-        current.timer = undefined
-        void drain(current)
-      }, current.delayMs)
+      if (Number.isFinite(current.delayMs)) {
+        current.timer = setTimeout(() => {
+          current.timer = undefined
+          void drain(current)
+        }, current.delayMs)
+      }
       update()
     },
     revert<T>(key: string): { value: T } | null {

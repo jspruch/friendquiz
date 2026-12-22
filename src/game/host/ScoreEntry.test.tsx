@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { SaveTrackerProvider } from '@/editor/autosave'
 import type { Points } from '@/game/scoring'
 import type { Team } from '@/game/slide-types'
-import { ScoreEntry } from './ScoreEntry'
+import { POINTS_SAVE_DELAY_MS, ScoreEntry } from './ScoreEntry'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -122,28 +122,91 @@ test('says all fields are filled when nothing is missing', () => {
   expect(screen.queryByText('uzupełnij')).toBeNull()
 })
 
-test('saves a typed value once after 400 ms', async () => {
+test('saves a typed value once, 3 seconds after the last change', async () => {
+  expect(POINTS_SAVE_DELAY_MS).toBe(3000)
   const { onSave } = setup()
   const input = cell('Nocne Marki', 'Filmy świąteczne')
   fireEvent.change(input, { target: { value: '4' } })
-  await act(() => vi.advanceTimersByTimeAsync(300))
+  await act(() => vi.advanceTimersByTimeAsync(POINTS_SAVE_DELAY_MS - 1))
   expect(onSave).not.toHaveBeenCalled()
-  await act(() => vi.advanceTimersByTimeAsync(100))
+  await act(() => vi.advanceTimersByTimeAsync(1))
   expect(onSave).toHaveBeenCalledTimes(1)
   expect(onSave).toHaveBeenCalledWith('t3', 3, 4)
+})
+
+test('saves several typed points together after the last one', async () => {
+  const { onSave } = setup()
+  fireEvent.change(cell('Quizowe Lisy', 'Tradycje świąteczne'), { target: { value: '1' } })
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  fireEvent.change(cell('Mądre Głowy', 'Tradycje świąteczne'), { target: { value: '2' } })
+  await act(() => vi.advanceTimersByTimeAsync(2000))
+  fireEvent.change(cell('Nocne Marki', 'Filmy świąteczne'), { target: { value: '3' } })
+  await act(() => vi.advanceTimersByTimeAsync(POINTS_SAVE_DELAY_MS - 1))
+  expect(onSave).not.toHaveBeenCalled()
+  await act(() => vi.advanceTimersByTimeAsync(1))
+  expect(onSave.mock.calls).toEqual([
+    ['t1', 1, 1],
+    ['t2', 1, 2],
+    ['t3', 3, 3],
+  ])
+})
+
+test('does not save a point just because the cursor leaves its cell', async () => {
+  const { onSave } = setup()
+  const input = cell('Nocne Marki', 'Filmy świąteczne')
+  fireEvent.change(input, { target: { value: '4' } })
+  fireEvent.blur(input)
+  await act(() => vi.advanceTimersByTimeAsync(1000))
+  expect(onSave).not.toHaveBeenCalled()
+})
+
+test('saves a waiting point at once when the entry closes', async () => {
+  const { onSave, unmount } = setup()
+  fireEvent.change(cell('Nocne Marki', 'Filmy świąteczne'), { target: { value: '4' } })
+  unmount()
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onSave).toHaveBeenCalledWith('t3', 3, 4)
+})
+
+test('moves the cursor to the next category after a point is typed', () => {
+  setup()
+  fireEvent.change(cell('Quizowe Lisy', 'Tradycje świąteczne'), { target: { value: '2' } })
+  expect(document.activeElement).toBe(cell('Quizowe Lisy', 'Sporty zimowe'))
+  fireEvent.change(cell('Quizowe Lisy', 'Sporty zimowe'), { target: { value: '3' } })
+  expect(document.activeElement).toBe(cell('Quizowe Lisy', 'Filmy świąteczne'))
+})
+
+test('goes on to the next team after the last category of a row', () => {
+  setup()
+  fireEvent.change(cell('Quizowe Lisy', 'Filmy świąteczne'), { target: { value: '2' } })
+  expect(document.activeElement).toBe(cell('Mądre Głowy', 'Tradycje świąteczne'))
+})
+
+test('stays in the cell after a wrong value, after clearing it and in the very last cell', () => {
+  setup()
+  const first = cell('Quizowe Lisy', 'Tradycje świąteczne')
+  first.focus()
+  fireEvent.change(first, { target: { value: '7' } })
+  expect(document.activeElement).toBe(first)
+  fireEvent.change(first, { target: { value: '' } })
+  expect(document.activeElement).toBe(first)
+  const last = cell('Nocne Marki', 'Filmy świąteczne')
+  last.focus()
+  fireEvent.change(last, { target: { value: '4' } })
+  expect(document.activeElement).toBe(last)
 })
 
 test('accepts a value with spaces around it', async () => {
   const { onSave } = setup()
   fireEvent.change(cell('Nocne Marki', 'Filmy świąteczne'), { target: { value: ' 3 ' } })
-  await act(() => vi.advanceTimersByTimeAsync(400))
+  await act(() => vi.advanceTimersByTimeAsync(POINTS_SAVE_DELAY_MS))
   expect(onSave).toHaveBeenCalledWith('t3', 3, 3)
 })
 
 test('clearing a cell saves null', async () => {
   const { onSave } = setup()
   fireEvent.change(cell('Quizowe Lisy', 'Tradycje świąteczne'), { target: { value: '' } })
-  await act(() => vi.advanceTimersByTimeAsync(400))
+  await act(() => vi.advanceTimersByTimeAsync(POINTS_SAVE_DELAY_MS))
   expect(onSave).toHaveBeenCalledWith('t1', 1, null)
 })
 

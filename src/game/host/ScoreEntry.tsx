@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { useAutosavedValue } from '@/editor/autosave'
+import { useAutosavedValue, useSaveTracker } from '@/editor/autosave'
 import type { Points } from '@/game/scoring'
 import { categoryColor, teamColor } from '@/game/slides/slide-utils'
 import type { Team } from '@/game/slide-types'
-import { cellTarget, focusCell, parsePoints, useShow } from './score-input'
+import { cellTarget, focusCell, nextCell, parsePoints, useShow } from './score-input'
 
 type Category = { position: number; name: string }
 
 const MAX_LISTED = 5
+export const POINTS_SAVE_DELAY_MS = 3000
 
 function cellKey(teamId: string, category: number) {
   return `${teamId}:${category}`
@@ -24,6 +25,7 @@ function PointsCell({
   readOnly,
   onSave,
   onValue,
+  onEdit,
   onMove,
 }: {
   team: Team
@@ -36,14 +38,15 @@ function PointsCell({
   readOnly: boolean
   onSave: (value: number | null) => Promise<void>
   onValue: (value: number | null) => void
+  onEdit: () => void
   onMove: (row: number, col: number) => void
 }) {
   const id = useId()
-  const { value: valid, setValue, flush } = useAutosavedValue(
+  const { value: valid, setValue } = useAutosavedValue(
     `score:${team.id}:${category.position}`,
     value,
     onSave,
-    { delayMs: 400 },
+    { delayMs: Infinity },
   )
   const [input, setInput] = useState(valid === null ? '' : String(valid))
   const [invalid, setInvalid] = useState(false)
@@ -65,6 +68,10 @@ function PointsCell({
     }
     setInvalid(false)
     setValue(parsed)
+    onEdit()
+    if (parsed === null) return
+    const target = nextCell(row, col, rows, cols)
+    if (target) onMove(target.row, target.col)
   }
 
   const empty = !invalid && valid === null
@@ -91,9 +98,6 @@ function PointsCell({
           aria-invalid={invalid ? true : undefined}
           aria-describedby={invalid ? `${id}-error` : undefined}
           onChange={(event) => change(event.target.value)}
-          onBlur={() => {
-            void flush()
-          }}
           onKeyDown={(event) => {
             const target = cellTarget(event.key, row, col, rows, cols)
             if (!target) return
@@ -137,6 +141,17 @@ export function ScoreEntry({
   const [live, setLive] = useState<Map<string, number | null>>(new Map())
   const table = useRef<HTMLTableElement>(null)
   const { busy, show } = useShow(onShow)
+  const tracker = useSaveTracker()
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+
+  useEffect(() => () => clearTimeout(saveTimer.current), [])
+
+  function scheduleSave() {
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(() => {
+      void tracker.flushAll()
+    }, POINTS_SAVE_DELAY_MS)
+  }
 
   const valueOf = (teamId: string, category: number) => {
     const key = cellKey(teamId, category)
@@ -269,6 +284,7 @@ export function ScoreEntry({
                         readOnly={readOnly}
                         onSave={(value) => onSave(team.id, category.position, value)}
                         onValue={(value) => report(team.id, category.position, value)}
+                        onEdit={scheduleSave}
                         onMove={(nextRow, nextCol) => focusCell(table.current, nextRow, nextCol)}
                       />
                     </td>

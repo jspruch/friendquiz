@@ -24,6 +24,16 @@ export function cellTarget(
   return null
 }
 
+export function nextCell(
+  row: number,
+  col: number,
+  rows: number,
+  cols: number,
+): { row: number; col: number } | null {
+  if (col + 1 < cols) return { row, col: col + 1 }
+  return row + 1 < rows ? { row: row + 1, col: 0 } : null
+}
+
 export function focusCell(root: HTMLElement | null, row: number, col: number) {
   const input = root?.querySelector<HTMLInputElement>(`[data-row="${row}"][data-col="${col}"]`)
   if (!input) return
