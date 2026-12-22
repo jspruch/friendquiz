@@ -1,7 +1,8 @@
 import type { Guess } from '../slide-types'
+import { chromeOf } from './chrome'
 import { FitText } from './FitText'
+import { SlideShell } from './SlideShell'
 import { formatNumber, teamColor } from './slide-utils'
-import { TieBreakFrame } from './TieBreakFrame'
 import { useFit } from './use-fit'
 
 function columnsFor(count: number) {
@@ -59,19 +60,20 @@ function GuessList({ guesses }: { guesses: Guess[] }) {
   )
 }
 
-export function TieBreakAnswerSlide({
-  quizName,
-  text,
-  answer,
-  guesses,
-}: {
-  quizName: string
-  text: string
-  answer: number
-  guesses: Guess[]
-}) {
+type TieBreakAnswerProps = { text: string; answer: number; guesses: Guess[] }
+
+export function TieBreakAnswerSlide(props: TieBreakAnswerProps & { quizName: string }) {
+  const { quizName, text, answer, guesses } = props
   return (
-    <TieBreakFrame quizName={quizName}>
+    <SlideShell chrome={chromeOf({ kind: 'tiebreak-answer', quizName, text, answer, guesses })}>
+      <TieBreakAnswerBody text={text} answer={answer} guesses={guesses} />
+    </SlideShell>
+  )
+}
+
+export function TieBreakAnswerBody({ text, answer, guesses }: TieBreakAnswerProps) {
+  return (
+    <>
       <div className="flex min-h-0 flex-1 flex-col items-center gap-[20px] px-[96px] py-[32px] text-center">
         <FitText
           as="p"
@@ -93,6 +95,6 @@ export function TieBreakAnswerSlide({
         </div>
         <GuessList guesses={guesses} />
       </div>
-    </TieBreakFrame>
+    </>
   )
 }

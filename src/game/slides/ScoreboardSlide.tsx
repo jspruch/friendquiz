@@ -2,7 +2,8 @@ import type { CSSProperties } from 'react'
 import type { ScoreRow } from '../slide-types'
 import { SCORE_PAGE_SIZE } from '../pages'
 import { FitText } from './FitText'
-import { SlideTopBar } from './SlideTopBar'
+import { chromeOf } from './chrome'
+import { SlideShell } from './SlideShell'
 import { categoryColor, teamColor } from './slide-utils'
 
 const DESIGN_ROW = 77
@@ -31,21 +32,15 @@ function placesLabel(page: number, pages: number, shown: number, total: number) 
   return `Miejsca ${first}–${first + shown - 1} z ${total}`
 }
 
-export function ScoreboardSlide({
-  quizName,
-  round,
-  rows,
-  page,
-  pages,
-  total,
-}: {
-  quizName: string
+type ScoreboardProps = {
   round: 1 | 2 | 3
   rows: ScoreRow[]
   page: number
   pages: number
   total: number
-}) {
+}
+
+export function ScoreboardBody({ round, rows, page, pages, total }: ScoreboardProps) {
   const rowHeight = Math.max(MIN_ROW, Math.min(DESIGN_ROW, Math.floor(ROWS_BUDGET / Math.max(1, rows.length))))
   const badge = Math.min(48, rowHeight - 8)
   const categories = rows[0]?.points.length ?? round * 3
@@ -70,8 +65,7 @@ export function ScoreboardSlide({
   const categoryWidth = `${42 / categories}%`
 
   return (
-    <div className="flex h-full w-full flex-col">
-      <SlideTopBar quizName={quizName} right={`Po rundzie ${round} z 3 · kategorie 1–${round * 3}`} />
+    <>
       <div className="flex min-h-0 flex-1 flex-col gap-[20px] px-[64px] py-[28px]">
         <div className="flex flex-none items-baseline justify-between gap-[16px]">
           <h1 className="text-[48px] font-extrabold">
@@ -201,6 +195,15 @@ export function ScoreboardSlide({
           </tbody>
         </table>
       </div>
-    </div>
+    </>
+  )
+}
+
+export function ScoreboardSlide(props: ScoreboardProps & { quizName: string }) {
+  const { quizName, round, rows, page, pages, total } = props
+  return (
+    <SlideShell chrome={chromeOf({ kind: 'scoreboard', quizName, round, rows, page, pages, total })}>
+      <ScoreboardBody round={round} rows={rows} page={page} pages={pages} total={total} />
+    </SlideShell>
   )
 }

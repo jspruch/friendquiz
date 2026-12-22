@@ -1,6 +1,7 @@
 import { firstCategoryOf } from '../rounds'
+import { chromeOf } from './chrome'
 import { FitText } from './FitText'
-import { SlideTopBar } from './SlideTopBar'
+import { SlideShell } from './SlideShell'
 import { categoryColor, categoryTitle } from './slide-utils'
 import { useFit } from './use-fit'
 
@@ -43,6 +44,25 @@ function AnswerColumn({ column }: { column: Column }) {
   )
 }
 
+export function AnswersBody({ round, categories }: { round: 1 | 2 | 3; categories: Column[] }) {
+  const first = firstCategoryOf(round)
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-[24px] px-[48px] py-[32px]">
+      <div className="flex flex-none items-baseline justify-between gap-[16px]">
+        <h1 className="text-[44px] font-extrabold">
+          Odpowiedzi · <span className="text-[#FBBF24]">Kategorie {first}–{first + 2}</span>
+        </h1>
+        <span className="text-[20px] text-[#C7D2FE]">Wymieńcie się kartami i sprawdzajcie!</span>
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)] items-start gap-[24px]">
+        {categories.map((column) => (
+          <AnswerColumn key={column.position} column={column} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function AnswersSlide({
   quizName,
   round,
@@ -52,23 +72,9 @@ export function AnswersSlide({
   round: 1 | 2 | 3
   categories: Column[]
 }) {
-  const first = firstCategoryOf(round)
   return (
-    <div className="flex h-full w-full flex-col">
-      <SlideTopBar quizName={quizName} right={`Runda ${round} z 3`} />
-      <div className="flex min-h-0 flex-1 flex-col gap-[24px] px-[48px] py-[32px]">
-        <div className="flex flex-none items-baseline justify-between gap-[16px]">
-          <h1 className="text-[44px] font-extrabold">
-            Odpowiedzi · <span className="text-[#FBBF24]">Kategorie {first}–{first + 2}</span>
-          </h1>
-          <span className="text-[20px] text-[#C7D2FE]">Wymieńcie się kartami i sprawdzajcie!</span>
-        </div>
-        <div className="grid min-h-0 flex-1 grid-cols-3 grid-rows-[minmax(0,1fr)] items-start gap-[24px]">
-          {categories.map((column) => (
-            <AnswerColumn key={column.position} column={column} />
-          ))}
-        </div>
-      </div>
-    </div>
+    <SlideShell chrome={chromeOf({ kind: 'answers', quizName, round, categories })}>
+      <AnswersBody round={round} categories={categories} />
+    </SlideShell>
   )
 }

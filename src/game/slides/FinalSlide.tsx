@@ -1,7 +1,8 @@
 import type { CSSProperties } from 'react'
 import type { FinalRow, Team } from '../slide-types'
+import { chromeOf } from './chrome'
 import { FitText } from './FitText'
-import { SlideTopBar } from './SlideTopBar'
+import { SlideShell } from './SlideShell'
 import { teamColor } from './slide-utils'
 
 const DESIGN_ROW = 50
@@ -173,28 +174,28 @@ function placesLabel(rows: FinalRow[], total: number) {
   return `Miejsca ${first}–${last} z ${total}`
 }
 
-export function FinalSlide({
-  quizName,
-  rows,
-  page,
-  total,
-  tie = false,
-  consolation = [],
-}: {
-  quizName: string
+type FinalProps = {
   rows: FinalRow[]
   page: number
   pages: number
   total: number
   tie?: boolean
   consolation?: Team[]
-}) {
-  const header = <SlideTopBar quizName={quizName} right="Wyniki końcowe · maks. 45 pkt" />
+}
 
+export function FinalSlide(props: FinalProps & { quizName: string }) {
+  const { quizName, rows, page, pages, total } = props
+  return (
+    <SlideShell chrome={chromeOf({ kind: 'final', quizName, rows, page, pages, total })}>
+      <FinalBody {...props} />
+    </SlideShell>
+  )
+}
+
+export function FinalBody({ rows, page, total, tie = false, consolation = [] }: FinalProps) {
   if (page > 1) {
     return (
-      <div className="flex h-full w-full flex-col">
-        {header}
+      <>
         <div className="flex min-h-0 flex-1 flex-col gap-[24px] px-[64px] pt-[28px] pb-[32px]">
           <div className="flex flex-none items-baseline justify-between gap-[16px]">
             <h1 className="text-[48px] font-extrabold">
@@ -208,7 +209,7 @@ export function FinalSlide({
             <FinalTable rows={rows} budget={LATER_PAGE_BUDGET} widths={WIDE_COLUMNS} />
           </div>
         </div>
-      </div>
+      </>
     )
   }
 
@@ -231,8 +232,7 @@ export function FinalSlide({
       </>
     ) : null
   return (
-    <div className="flex h-full w-full flex-col">
-      {header}
+    <>
       <div className="flex min-h-0 flex-1 flex-col gap-[24px] px-[64px] pt-[28px] pb-[32px]">
         <h1 className="flex-none text-[48px] font-extrabold">
           Zwycięzcy <span className="text-[#FBBF24]">wieczoru</span>
@@ -251,6 +251,6 @@ export function FinalSlide({
           )}
         </div>
       </div>
-    </div>
+    </>
   )
 }

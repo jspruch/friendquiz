@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { Team } from '../slide-types'
+import { chromeOf } from './chrome'
 import { fitSize } from './fit'
 import { FitText } from './FitText'
+import { SlideShell } from './SlideShell'
 import { categoryColor, teamColor } from './slide-utils'
 
 const rounds = [
@@ -100,7 +102,15 @@ function TeamList({ teams }: { teams: Team[] }) {
 
 export function LobbySlide({ quizName, teams }: { quizName: string; teams: Team[] | null }) {
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-[40px] p-[64px]">
+    <SlideShell chrome={chromeOf({ kind: 'lobby', quizName, teams })}>
+      <LobbyBody quizName={quizName} teams={teams} />
+    </SlideShell>
+  )
+}
+
+export function LobbyBody({ quizName, teams }: { quizName: string; teams: Team[] | null }) {
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[40px] p-[64px]">
       <div className="flex h-[96px] w-[96px] flex-none items-center justify-center rounded-[24px] bg-[#4F46E5] text-[56px] font-extrabold text-[#FBBF24]">
         ?
       </div>

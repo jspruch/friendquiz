@@ -1,23 +1,28 @@
 import type { SlideMedia } from '../slide-types'
 import { FitText } from './FitText'
+import { chromeOf } from './chrome'
 import { ImageFrame, VideoFrame, type ClipControl } from './MediaFrames'
-import { TieBreakFrame } from './TieBreakFrame'
+import { SlideShell } from './SlideShell'
 
-export function TieBreakQuestionSlide({
-  quizName,
-  text,
-  media,
-  clip,
-  still,
-}: {
-  quizName: string
+type TieBreakQuestionProps = {
   text: string
   media: SlideMedia
   clip?: ClipControl
   still?: boolean
-}) {
+}
+
+export function TieBreakQuestionSlide(props: TieBreakQuestionProps & { quizName: string }) {
+  const { quizName, text, media } = props
   return (
-    <TieBreakFrame quizName={quizName}>
+    <SlideShell chrome={chromeOf({ kind: 'tiebreak-question', quizName, text, media })}>
+      <TieBreakQuestionBody {...props} />
+    </SlideShell>
+  )
+}
+
+export function TieBreakQuestionBody({ text, media, clip, still }: TieBreakQuestionProps) {
+  return (
+    <>
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[32px] px-[120px] py-[48px] text-center">
         <div className="inline-flex flex-none items-center gap-[12px] rounded-full bg-[#1E1B4B] px-[28px] py-[12px] text-[28px] font-extrabold tracking-[0.14em] text-[#FBBF24]">
           <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true">
@@ -46,6 +51,6 @@ export function TieBreakQuestionSlide({
           Wpiszcie odpowiedź na odwrocie karty.
         </p>
       </div>
-    </TieBreakFrame>
+    </>
   )
 }

@@ -70,8 +70,8 @@ test('shows the header with the category and the question number', () => {
   render(textQuestion())
   expect(screen.getByText('Kategoria 3 / 9')).toBeTruthy()
   expect(screen.getByText('Filmy świąteczne')).toBeTruthy()
-  const current = screen.getByText('3', { selector: 'strong' })
-  expect(current.parentElement?.textContent).toBe('Pytanie 3 / 5')
+  const current = screen.getByText('3', { selector: 'strong span' })
+  expect(current.closest('strong')?.parentElement?.textContent).toBe('Pytanie 3 / 5')
 })
 
 test('names an unnamed category by its position', () => {
@@ -103,7 +103,8 @@ test('shows a big number and the question without media', () => {
 
 test('ends the text layout with a bar in the colour of the category', () => {
   const { container } = render(textQuestion())
-  const bar = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
+  const body = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
+  const bar = body.lastElementChild as HTMLElement
   expect(bar.style.backgroundColor).toContain('category-3')
 })
 
@@ -135,7 +136,8 @@ test('contains the whole image inside the frame', () => {
 
 test('has no bottom bar on the image layout', () => {
   const { container } = render(imageQuestion())
-  const last = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
+  const body = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement
+  const last = body.lastElementChild as HTMLElement
   expect(last.style.backgroundColor).not.toContain('category-3')
 })
 

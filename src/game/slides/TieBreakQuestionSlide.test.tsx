@@ -44,7 +44,7 @@ test('does not list the teams, because every team plays', () => {
 
 test('is yellow like the tie-breaker design', () => {
   const { container } = show()
-  expect((container.firstElementChild as HTMLElement).className).toContain('bg-[#FBBF24]')
+  expect((container.firstElementChild as HTMLElement).style.backgroundColor).toBe('rgb(251, 191, 36)')
 })
 
 test('shows a 500-character question in full', () => {
