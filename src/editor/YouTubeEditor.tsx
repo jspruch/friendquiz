@@ -227,6 +227,7 @@ export function YouTubeEditor({
             <button
               key={chip}
               type="button"
+              aria-expanded={false}
               onClick={() => setExpanded(true)}
               className="min-h-11 cursor-pointer rounded-[8px] border-0 bg-secondary px-2.5 text-xs text-secondary-foreground"
             >

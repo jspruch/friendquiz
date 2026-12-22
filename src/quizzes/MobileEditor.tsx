@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type RefObject,
+} from 'react'
 import { Link } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,10 +66,17 @@ function SaveLine({ total }: { total: number }) {
   )
 }
 
-function MoreMenu({ onRename, onDelete }: { onRename: () => void; onDelete: () => void }) {
+function MoreMenu({
+  onRename,
+  onDelete,
+  trigger,
+}: {
+  onRename: () => void
+  onDelete: () => void
+  trigger: RefObject<HTMLButtonElement | null>
+}) {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
@@ -101,7 +115,14 @@ function MoreMenu({ onRename, onDelete }: { onRename: () => void; onDelete: () =
     'flex min-h-11 w-full cursor-pointer items-center border-0 bg-transparent px-4 text-left text-sm'
 
   return (
-    <div ref={root} className="relative">
+    <div
+      ref={root}
+      onBlur={(event) => {
+        const next = event.relatedTarget
+        if (next instanceof Node && !event.currentTarget.contains(next)) setOpen(false)
+      }}
+      className="relative"
+    >
       <button
         ref={trigger}
         type="button"
@@ -174,9 +195,13 @@ function MobileCategory({
   onMove,
   onClear,
   clearCounts,
+  openQuestion,
+  onOpenQuestion,
 }: {
   category: Category
   questions: Question[]
+  openQuestion?: number
+  onOpenQuestion: (number: number) => void
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
   images: Record<string, ImageStatus>
@@ -186,7 +211,10 @@ function MobileCategory({
   clearCounts: Record<string, number>
 }) {
   const [openId, setOpenId] = useState<string | null>(
-    () => questions.find((question) => !question.is_complete)?.id ?? null,
+    () =>
+      (openQuestion === undefined ? undefined : questions[openQuestion - 1]?.id) ??
+      questions.find((question) => !question.is_complete)?.id ??
+      null,
   )
   const [focused, setFocused] = useState<{ id: string; clears: number } | null>(null)
   const [moveFailed, setMoveFailed] = useState(false)
@@ -243,6 +271,7 @@ function MobileCategory({
             onEdit={() => {
               setOpenId(question.id)
               setFocused({ id: question.id, clears })
+              onOpenQuestion(index + 1)
             }}
           />
         )
@@ -299,9 +328,13 @@ export function MobileEditor({
   onMove,
   onClear,
   clearCounts,
+  openQuestion,
+  onOpenQuestion,
 }: {
   quizId: string
   data: EditorData
+  openQuestion?: number
+  onOpenQuestion: (number: number) => void
   current: Target
   onSelect: (target: Target) => void
   onSaveQuizName: (name: string) => Promise<void>
@@ -317,6 +350,7 @@ export function MobileEditor({
   const [renaming, setRenaming] = useState(false)
   const [typing, setTyping] = useState(false)
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const menuButton = useRef<HTMLButtonElement>(null)
 
   useEffect(() => () => clearTimeout(scrollTimer.current), [])
 
@@ -325,6 +359,7 @@ export function MobileEditor({
     if (!typesText(field)) return
     setTyping(true)
     clearTimeout(scrollTimer.current)
+    if (field instanceof HTMLElement && field.closest('header')) return
     scrollTimer.current = setTimeout(() => {
       field.scrollIntoView({ block: 'center', behavior: 'smooth' })
     }, SCROLL_DELAY_MS)
@@ -373,7 +408,10 @@ export function MobileEditor({
               name={data.quiz.name}
               onSave={onSaveQuizName}
               autoFocus
-              onDone={() => setRenaming(false)}
+              onDone={(next) => {
+                setRenaming(false)
+                if (next === null) menuButton.current?.focus()
+              }}
               className="h-11 rounded-[10px] bg-card px-3 text-base font-bold text-foreground md:text-base"
             />
           ) : (
@@ -381,7 +419,7 @@ export function MobileEditor({
           )}
           <SaveLine total={total} />
         </div>
-        <MoreMenu onRename={() => setRenaming(true)} onDelete={onDelete} />
+        <MoreMenu trigger={menuButton} onRename={() => setRenaming(true)} onDelete={onDelete} />
       </header>
       <main className="flex flex-1 flex-col gap-3 p-4">
         <label className="flex flex-col gap-1.5 text-xs font-semibold text-muted-foreground">
@@ -417,6 +455,8 @@ export function MobileEditor({
             onMove={(id, direction) => onMove(categoryQuestions, id, direction)}
             onClear={onClear}
             clearCounts={clearCounts}
+            openQuestion={openQuestion}
+            onOpenQuestion={onOpenQuestion}
           />
         ) : (
           <MobileTieBreakers

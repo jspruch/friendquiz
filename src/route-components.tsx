@@ -83,7 +83,7 @@ export function QuizzesRoute() {
 export function QuizEditorRoute() {
   const auth = useAuth()
   const { quizId } = useParams({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
-  const { c } = useSearch({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
+  const { c, q } = useSearch({ from: '/signed-in/with-profile/quizzes/$quizId/edit' })
   const userId = auth.status === 'signed-in' ? auth.user.id : ''
   const quizLookup = useQuery({
     ...editorQuery(quizId),
@@ -91,7 +91,7 @@ export function QuizEditorRoute() {
   })
   if (auth.status !== 'signed-in') return null
   if (quizLookup.data) {
-    return <QuizEditorPage key={quizId} userId={userId} quizId={quizId} current={c ?? 1} />
+    return <QuizEditorPage key={quizId} userId={userId} quizId={quizId} current={c ?? 1} openQuestion={q} />
   }
   if (quizLookup.data === null && !quizLookup.isFetching) {
     return <Navigate to="/quizzes" replace />

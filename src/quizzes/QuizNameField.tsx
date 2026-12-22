@@ -19,7 +19,7 @@ export function QuizNameField({
   onSave: (name: string) => Promise<void>
   className?: string
   autoFocus?: boolean
-  onDone?: () => void
+  onDone?: (next: EventTarget | null) => void
 }) {
   const errorId = useId()
   const [refused, setRefused] = useState(false)
@@ -43,9 +43,9 @@ export function QuizNameField({
           setRefused(false)
           field.onChange(event)
         }}
-        onBlur={() => {
+        onBlur={(event) => {
           field.onBlur()
-          if (!isBlank(field.value)) onDone?.()
+          if (!isBlank(field.value)) onDone?.(event.relatedTarget)
         }}
         aria-invalid={refused ? true : undefined}
         aria-describedby={refused ? errorId : undefined}

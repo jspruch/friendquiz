@@ -586,3 +586,117 @@ test('lets the start bar scroll with the page while a field has focus', async ()
   fireEvent.blur(field)
   expect(start.className).toContain('sticky')
 })
+
+test('keeps the open question in the address', async () => {
+  const { history } = await openPhone()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  await waitFor(() => expect(history.location.search).toBe('?c=2&q=2'))
+  expect(screen.getByRole('heading', { name: 'Pytanie 2' })).toBeTruthy()
+})
+
+test('opens the question named in the address', async () => {
+  await openPhone(`/quizzes/${QUIZ_ID}/edit?c=2&q=3`)
+  expect(screen.getByRole('heading', { name: 'Pytanie 3' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Pytanie 5' })).toBeNull()
+})
+
+test('keeps the open question when the screen is rotated both ways', async () => {
+  await openPhone()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Pytanie 2' })).toBeTruthy())
+  setWide(true)
+  await screen.findByRole('navigation', { name: 'Kategorie' })
+  expect(screen.getByRole('heading', { name: 'Pytanie 2' })).toBeTruthy()
+  setWide(false)
+  await screen.findByLabelText('Wybierz kategorię')
+  expect(screen.getByRole('heading', { name: 'Pytanie 2' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Pytanie 5' })).toBeNull()
+})
+
+test('opens the question that had focus on a wide screen when the screen gets narrow', async () => {
+  media.matches = true
+  const { history } = renderApp(`/quizzes/${QUIZ_ID}/edit?c=2`)
+  await screen.findByLabelText('Nazwa quizu')
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 4' }))
+  const heading = screen.getByRole('heading', { name: 'Pytanie 4' })
+  const answer = within(heading.closest('section')!).getByLabelText('Poprawna odpowiedź')
+  await userEvent.click(answer)
+  await waitFor(() => expect(history.location.search).toBe('?c=2&q=4'))
+  setWide(false)
+  await screen.findByLabelText('Wybierz kategorię')
+  expect(screen.getByRole('heading', { name: 'Pytanie 4' })).toBeTruthy()
+  expect(screen.queryByRole('heading', { name: 'Pytanie 5' })).toBeNull()
+})
+
+test('returns focus to the same field after rotating to a wide screen and back', async () => {
+  await openPhone()
+  await userEvent.click(screen.getByLabelText('Poprawna odpowiedź'))
+  setWide(true)
+  await screen.findByRole('navigation', { name: 'Kategorie' })
+  await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'))
+  const wideField = document.activeElement as HTMLInputElement
+  expect(wideField.closest('section')?.querySelector('h2')?.textContent).toBe('Pytanie 5')
+  expect(wideField.labels?.[0].textContent).toContain('Poprawna odpowiedź')
+  setWide(false)
+  await screen.findByLabelText('Wybierz kategorię')
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Poprawna odpowiedź')))
+})
+
+test('does not move focus after rotating when nothing had focus', async () => {
+  await openPhone()
+  setWide(true)
+  await screen.findByRole('navigation', { name: 'Kategorie' })
+  expect(document.activeElement).toBe(document.body)
+})
+
+test('does not scroll the page when the quiz name in the top bar gets focus', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    await openPhone()
+    await userEvent.click(screen.getByRole('button', { name: 'Więcej opcji' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Zmień nazwę quizu' }))
+    const scroll = Element.prototype.scrollIntoView as ReturnType<typeof vi.fn>
+    scroll.mockClear()
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400)
+    })
+    expect(scroll.mock.contexts).not.toContain(screen.getByLabelText('Nazwa quizu'))
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('tells screen readers that the clip chips are collapsed', async () => {
+  await openPhone(`/quizzes/${QUIZ_ID}/edit?c=3`)
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  for (const name of ['Od 0:42', 'Do 1:05', 'Dźwięk: wł.']) {
+    expect(screen.getByRole('button', { name }).getAttribute('aria-expanded')).toBe('false')
+  }
+})
+
+test('closes the menu when focus moves out of it', async () => {
+  await openPhone()
+  await userEvent.click(screen.getByRole('button', { name: 'Więcej opcji' }))
+  expect(screen.getByRole('menuitem', { name: 'Usuń quiz' })).toBeTruthy()
+  await userEvent.tab()
+  await userEvent.tab()
+  expect(screen.queryByRole('menuitem')).toBeNull()
+})
+
+test('keeps the menu open while focus moves between its items', async () => {
+  await openPhone()
+  await userEvent.click(screen.getByRole('button', { name: 'Więcej opcji' }))
+  await userEvent.keyboard('{ArrowDown}')
+  expect(document.activeElement).toBe(screen.getByRole('menuitem', { name: 'Usuń quiz' }))
+  expect(screen.getAllByRole('menuitem')).toHaveLength(2)
+})
+
+test('puts focus back on the menu button after renaming', async () => {
+  await openPhone()
+  await userEvent.click(screen.getByRole('button', { name: 'Więcej opcji' }))
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Zmień nazwę quizu' }))
+  await userEvent.type(screen.getByLabelText('Nazwa quizu'), '!')
+  await userEvent.click(document.body)
+  await waitFor(() => expect(screen.queryByLabelText('Nazwa quizu')).toBeNull())
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Więcej opcji' }))
+})

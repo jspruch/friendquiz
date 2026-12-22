@@ -29,6 +29,7 @@ import type { Question, QuestionPatch } from '@/editor/types'
 import { DeleteQuizDialog } from '@/quizzes/DeleteQuizDialog'
 import { START_HINT } from '@/quizzes/editor-copy'
 import { MobileEditor, type MoveResult, type Target } from '@/quizzes/MobileEditor'
+import { useKeepFocusAcrossLayouts } from '@/quizzes/layout-focus'
 import { QuizNameField } from '@/quizzes/QuizNameField'
 import { useWideScreen } from '@/quizzes/use-wide-screen'
 import { deleteQuiz, quizzesQuery } from '@/quizzes/quizzes'
@@ -54,11 +55,15 @@ function CategoryView({
   onMove,
   onClear,
   clearCounts,
+  openQuestion,
+  onOpenQuestion,
 }: {
   quizId: string
   category: Category
   questions: Question[]
   isFirst: boolean
+  openQuestion?: number
+  onOpenQuestion: (number: number) => void
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
   images: Record<string, ImageStatus>
@@ -69,7 +74,8 @@ function CategoryView({
 }) {
   const [open, setOpen] = useState<Set<string>>(() => {
     const first = questions.find((question) => !question.is_complete)
-    return new Set(first ? [first.id] : [])
+    const named = openQuestion === undefined ? undefined : questions[openQuestion - 1]
+    return new Set([first?.id, named?.id].filter((id): id is string => id !== undefined))
   })
   const [opened, setOpened] = useState<{ id: string; clears: number } | null>(null)
   const [moveFailed, setMoveFailed] = useState(false)
@@ -126,6 +132,7 @@ function CategoryView({
             onEdit={() => {
               setOpen((current) => new Set(current).add(question.id))
               setOpened({ id: question.id, clears: clearCounts[question.id] ?? 0 })
+              onOpenQuestion(index + 1)
             }}
           />
         ),
@@ -208,10 +215,12 @@ function EditorBody({
   userId,
   quizId,
   current,
+  openQuestion,
 }: {
   userId: string
   quizId: string
   current: Target
+  openQuestion?: number
 }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
@@ -237,6 +246,18 @@ function EditorBody({
   const flushRef = useRef(tracker.flushAll)
   const key = editorQuery(quizId).queryKey
   const listKey = quizzesQuery(userId).queryKey
+
+  function rememberQuestion(number: number) {
+    if (current === 'tb' || number === openQuestion) return
+    void navigate({
+      to: '/quizzes/$quizId/edit',
+      params: { quizId },
+      search: { c: current, q: number },
+      replace: true,
+    })
+  }
+
+  useKeepFocusAcrossLayouts(wide, rememberQuestion)
 
   useEffect(() => {
     flushRef.current = tracker.flushAll
@@ -558,6 +579,8 @@ function EditorBody({
             setClearing(id)
           }}
           clearCounts={clearCounts}
+          openQuestion={openQuestion}
+          onOpenQuestion={rememberQuestion}
         />
         {dialogs}
       </>
@@ -648,6 +671,8 @@ function EditorBody({
                 setClearing(id)
               }}
               clearCounts={clearCounts}
+              openQuestion={openQuestion}
+              onOpenQuestion={rememberQuestion}
             />
           ) : (
             <TieBreakerView
@@ -669,14 +694,16 @@ export function QuizEditorPage({
   userId,
   quizId,
   current,
+  openQuestion,
 }: {
   userId: string
   quizId: string
   current: Target
+  openQuestion?: number
 }) {
   return (
     <SaveTrackerProvider>
-      <EditorBody userId={userId} quizId={quizId} current={current} />
+      <EditorBody userId={userId} quizId={quizId} current={current} openQuestion={openQuestion} />
     </SaveTrackerProvider>
   )
 }

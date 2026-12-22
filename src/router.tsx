@@ -98,11 +98,16 @@ const quizzesRoute = createRoute({
 const quizEditorRoute = createRoute({
   getParentRoute: () => withProfileRoute,
   path: '/quizzes/$quizId/edit',
-  validateSearch: (search: Record<string, unknown>): { c?: number | 'tb' } => {
+  validateSearch: (search: Record<string, unknown>): { c?: number | 'tb'; q?: number } => {
     const value = search.c
+    const question = search.q
+    const open =
+      typeof question === 'number' && Number.isInteger(question) && question >= 1 && question <= 5
+        ? { q: question }
+        : {}
     if (value === 'tb') return { c: 'tb' }
     if (typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 9) {
-      return { c: value }
+      return { c: value, ...open }
     }
     return {}
   },
