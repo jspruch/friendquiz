@@ -1,0 +1,220 @@
+import type { Page } from '@playwright/test'
+import {
+  CATEGORY_NAMES,
+  PNG,
+  TIE_BREAKERS,
+  answerLeaks,
+  expect,
+  fillQuiz,
+  questionAnswer,
+  questionText,
+  test,
+} from './fixtures.ts'
+
+const QUIZ_NAME = 'Quiz Wigilijny'
+const ANSWER_MARK = 'Zorro'
+
+const POINTS = [
+  { Alfa: [4, 4, 2], Beta: [3, 3, 2], Gamma: [2, 2, 2] },
+  { Alfa: [3, 3, 2], Beta: [5, 4, 3], Gamma: [2, 2, 2] },
+  { Alfa: [5, 4, 2], Beta: [3, 3, 3], Gamma: [2, 2, 2] },
+]
+
+const SCOREBOARDS = [
+  ['1 Alfa 4 4 2 10', '2 Beta 3 3 2 8', '3 Gamma 2 2 2 6'],
+  ['1 Beta ▲ 1 3 3 2 5 4 3 20', '2 Alfa ▼ 1 4 4 2 3 3 2 18', '3 Gamma – 2 2 2 2 2 2 12'],
+  [
+    '1 Alfa ▲ 1 4 4 2 3 3 2 5 4 2 29',
+    '1 Beta – 3 3 2 5 4 3 3 3 3 29',
+    '3 Gamma – 2 2 2 2 2 2 2 2 2 18',
+  ],
+]
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim()
+
+async function screenText(page: Page) {
+  return squash(await page.locator('body').innerText())
+}
+
+test('a whole quiz night, from the first sign-in to the final podium', async ({ host, tv, fake }) => {
+  const tvShows = (text: string | RegExp) => expect(tv.getByText(text).first()).toBeVisible()
+  const next = () => host.getByRole('button', { name: 'Następny →' }).click()
+  const jumpTo = (name: string) => host.getByRole('button', { name, exact: true }).click()
+  const saved = () => expect(host.getByText('✓ Zapisano wszystkie zmiany')).toBeVisible()
+  let quizId = ''
+
+  async function tvKeepsAnswersSecret() {
+    await expect(tv.locator('body')).not.toContainText(ANSWER_MARK)
+    expect(answerLeaks(fake, quizId)).toEqual([])
+  }
+
+  async function tvRows() {
+    return (await tv.getByRole('row').allInnerTexts()).map(squash).filter((row) => !row.startsWith('#'))
+  }
+
+  async function enterPoints(round: number) {
+    const names = CATEGORY_NAMES.slice((round - 1) * 3, round * 3)
+    for (const [team, values] of Object.entries(POINTS[round - 1])) {
+      for (let index = 0; index < values.length; index++) {
+        await host.getByLabel(`${team} – ${names[index]}`, { exact: true }).fill(String(values[index]))
+      }
+    }
+    await expect(host.getByText('Wszystkie pola uzupełnione')).toBeVisible()
+    await host.getByRole('button', { name: 'Zapisz i pokaż tabelę wyników →' }).click()
+    await expect.poll(tvRows).toEqual(SCOREBOARDS[round - 1])
+    expect(fake.db.scores).toHaveLength(round * 9)
+  }
+
+  await test.step('sign in and choose a name', async () => {
+    await host.goto('/')
+    await expect(host.getByRole('heading', { name: 'Witaj w Friendquiz!' })).toBeVisible()
+    const nameField = host.getByLabel('Twoja nazwa w aplikacji')
+    await expect(nameField).toHaveValue('Jan')
+    await nameField.fill('Kuba')
+    await host.getByRole('button', { name: 'Przejdź do moich quizów →' }).click()
+    await expect(host.getByRole('heading', { name: 'Moje quizy' })).toBeVisible()
+    await expect(host.getByText('Nie masz jeszcze żadnych quizów. Utwórz pierwszy!')).toBeVisible()
+    expect(fake.db.profiles.map((profile) => profile.display_name)).toEqual(['Kuba'])
+  })
+
+  await test.step('build a quiz and see it finished', async () => {
+    await host.getByRole('button', { name: '+ Nowy quiz' }).click()
+    await host.getByLabel('Nazwa quizu').fill(QUIZ_NAME)
+    await host.getByRole('button', { name: 'Utwórz i otwórz edytor' }).click()
+    await expect(host.getByLabel('Kategoria 1 · nazwa')).toBeVisible()
+    quizId = fake.quizByName(QUIZ_NAME)!.id
+
+    await host.getByLabel('Kategoria 1 · nazwa').fill(CATEGORY_NAMES[0])
+    await host.getByLabel('Treść pytania').first().fill(questionText(1, 1))
+    await host.getByLabel('Poprawna odpowiedź').first().fill(questionAnswer(1, 1))
+    await saved()
+
+    await host.getByRole('button', { name: 'Edytuj pytanie 2' }).click()
+    await host.getByLabel('Treść pytania').last().fill(questionText(1, 2))
+    await host.getByLabel('Poprawna odpowiedź').last().fill(questionAnswer(1, 2))
+    await host.getByRole('radio', { name: 'Obraz' }).last().click()
+    await host.getByLabel('Plik obrazu').setInputFiles({ name: 'choinka.png', mimeType: 'image/png', buffer: PNG })
+    await expect(host.getByAltText('choinka.png')).toBeVisible()
+    await saved()
+    expect(fake.objects.size).toBe(1)
+    expect(fake.overviewOf(quizId).completed_questions).toBe(2)
+
+    fillQuiz(fake, quizId)
+    await host.reload()
+    await expect(host.getByText('Struktura · 48/48')).toBeVisible()
+    await host.getByRole('link', { name: '← Wszystkie quizy' }).click()
+    await expect(host.getByText('Gotowy')).toBeVisible()
+    await expect(host.getByText('48/48 pytań')).toBeVisible()
+  })
+
+  await test.step('enter three teams and open the screen for the players', async () => {
+    await host.getByRole('link', { name: '▶ Graj' }).click()
+    await expect(host.getByRole('heading', { name: 'Kto dziś gra?' })).toBeVisible()
+    for (const team of ['Alfa', 'Beta', 'Gamma']) {
+      await host.getByLabel('Nowa drużyna').fill(team)
+      await host.getByRole('button', { name: '+ Dodaj' }).click()
+    }
+    await host.getByRole('button', { name: '▶ Rozpocznij grę' }).click()
+    const codeLabel = host.getByText(/Kod ekranu: /)
+    await expect(codeLabel).toBeVisible()
+    const code = (await codeLabel.innerText()).replace('Kod ekranu: ', '').trim()
+    expect(code).toBe(fake.session().code)
+
+    await tv.goto('/screen')
+    await tv.getByLabel('Wpisz kod gry').fill(code)
+    await tv.getByRole('button', { name: 'Pokaż grę' }).click()
+    await tv.getByRole('button', { name: 'Kliknij, aby rozpocząć' }).click()
+    await expect(host.getByText('● Ekran graczy połączony')).toBeVisible()
+  })
+
+  await test.step('step through the lobby, a category, an image and a clip', async () => {
+    await tvShows('Weźcie długopisy i karty odpowiedzi – zaraz zaczynamy!')
+    await expect(tv.getByText('Gamma').first()).toBeVisible()
+
+    await next()
+    await tvShows('Kategoria 1 z 9')
+    await expect(tv.getByText('Geografia').first()).toBeVisible()
+
+    await next()
+    await tvShows(questionText(1, 1))
+    await tvKeepsAnswersSecret()
+
+    await next()
+    await tvShows(questionText(1, 2))
+    await expect
+      .poll(() => tv.locator('img').evaluateAll((images) => images.map((image) => (image as HTMLImageElement).naturalWidth)))
+      .toContain(64)
+    await tvKeepsAnswersSecret()
+
+    await jumpTo('3 · Filmy świąteczne')
+    await tvShows('Kategoria 3 z 9')
+    await next()
+    await tvShows(questionText(3, 1))
+    await expect(tv.locator('iframe[title="Film"]')).toBeAttached()
+    await host.getByRole('button', { name: 'Odtwórz' }).click()
+    await expect(host.getByRole('button', { name: 'Wstrzymaj' })).toBeVisible()
+    expect(fake.session().clip.playing).toBe(true)
+    await tvKeepsAnswersSecret()
+  })
+
+  await test.step('the answers slide shows the answers of its round only', async () => {
+    await jumpTo('Odpowiedzi · kategorie 1–3')
+    await tvShows(questionAnswer(3, 5))
+    await expect(tv.getByText(questionAnswer(1, 2))).toBeVisible()
+    await expect(tv.getByText(questionAnswer(4, 1))).toHaveCount(0)
+  })
+
+  await test.step('enter points for all three rounds', async () => {
+    await next()
+    await enterPoints(1)
+    await jumpTo('Odpowiedzi · kategorie 4–6')
+    await tvShows(questionAnswer(6, 1))
+    await next()
+    await enterPoints(2)
+    await jumpTo('Odpowiedzi · kategorie 7–9')
+    await tvShows(questionAnswer(9, 1))
+    await next()
+    await enterPoints(3)
+  })
+
+  await test.step('settle the tie for first place with a tie-breaker', async () => {
+    await next()
+    await tvShows('Grają: Alfa, Beta')
+    await tvShows(TIE_BREAKERS[0].text)
+    expect(await screenText(tv)).not.toContain('Gamma')
+    await tvKeepsAnswersSecret()
+
+    await next()
+    await host.getByLabel('Alfa', { exact: true }).fill('2000')
+    await host.getByLabel('Beta', { exact: true }).fill('2600')
+    await host.getByRole('button', { name: 'Zapisz i pokaż odpowiedź →' }).click()
+    await tvShows('Najbliżej')
+    expect(await screenText(tv)).toContain('Beta 2 600 różnica 101 Najbliżej')
+    expect(fake.db.guesses).toHaveLength(2)
+  })
+
+  await test.step('show the final results, end the game and keep the podium', async () => {
+    await next()
+    await tvShows('Zwycięzcy wieczoru')
+    await expect.poll(() => screenText(tv)).toContain('Alfa 29 pkt 2 Beta 29 pkt 1 Gamma 18 pkt 3')
+
+    await host.getByRole('button', { name: 'Zakończ grę' }).first().click()
+    await host.getByRole('alertdialog').getByRole('button', { name: 'Zakończ grę' }).click()
+    await expect.poll(() => fake.session().status).toBe('finished')
+
+    await tv.reload()
+    await tvShows('Zwycięzcy wieczoru')
+    expect(await screenText(tv)).toContain('Alfa 29 pkt 2 Beta 29 pkt 1 Gamma 18 pkt 3')
+  })
+
+  await test.step('nothing leaked and nothing left the test', async () => {
+    expect(answerLeaks(fake, quizId)).toEqual([])
+    expect(fake.blocked).toEqual([])
+    const code = fake.session().code
+    expect([...fake.realtime.joined]).toEqual(expect.arrayContaining([`screen:${code}`, `remote:${code}`]))
+    expect(fake.realtime.screenMessages).toBeGreaterThan(0)
+    const revisions = fake.screens.map((entry) => entry.revision)
+    expect(revisions).toEqual([...revisions].sort((a, b) => a - b))
+    expect(new Set(revisions).size).toBe(revisions.length)
+  })
+})

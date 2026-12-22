@@ -20,3 +20,8 @@ A web app for hosting quizzes for friends. Vite, React, TypeScript and Supabase 
 | `pnpm test` | Runs the tests |
 | `pnpm lint` | Runs Oxlint |
 | `pnpm build` | Type-checks and builds to `dist` |
+| `pnpm e2e` | Plays a whole quiz night in a browser against a fake Supabase |
+
+## End-to-end test
+
+`pnpm e2e` needs Google Chrome installed and nothing else: no `.env.local`, no Supabase project and no network. Playwright builds the app with made-up Supabase values into `e2e-dist`, serves it on port 4417, and the test answers every Supabase, Storage and Realtime call itself. It takes about five seconds. To check that it is stable, run `pnpm e2e --repeat-each=10`. After a failure, `pnpm exec playwright show-trace e2e-results/<test folder>/trace.zip` shows what happened.
