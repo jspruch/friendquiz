@@ -31,12 +31,28 @@ test('hides the email on narrow screens and keeps the avatar', () => {
   expect(screen.getByText('K').className).not.toContain('hidden')
 })
 
+test('repeats the email in the menu only on narrow screens', async () => {
+  const user = userEvent.setup()
+  renderHeader()
+  await user.click(screen.getByRole('button', { name: 'Menu konta' }))
+  const label = document.querySelector('[data-menu-email]') as HTMLElement
+  expect(label.textContent).toBe('kuba@example.com')
+  expect(label.className).toContain('md:hidden')
+  expect(screen.getByRole('menu').querySelector('[role="separator"]')?.className).toContain(
+    'md:hidden',
+  )
+})
+
+test('shows no arrow next to the avatar', () => {
+  renderHeader()
+  expect(screen.getByRole('button', { name: 'Menu konta' }).querySelector('svg')).toBeNull()
+})
+
 test('signs out from the account menu', async () => {
   const user = userEvent.setup()
   const { onSignOut } = renderHeader()
   await user.click(screen.getByRole('button', { name: 'Menu konta' }))
   expect(screen.getByRole('menu')).toBeTruthy()
-  expect(screen.getAllByText('kuba@example.com')).toHaveLength(2)
   await user.click(screen.getByRole('menuitem', { name: 'Wyloguj' }))
   expect(onSignOut).toHaveBeenCalledTimes(1)
   expect(screen.queryByRole('menu')).toBeNull()

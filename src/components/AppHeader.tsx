@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { ChevronDown } from 'lucide-react'
 import { Logo } from '@/components/Logo'
 import {
   DropdownMenu,
@@ -59,13 +58,15 @@ export function AppHeader({
             >
               {initial(displayName)}
             </span>
-            <ChevronDown aria-hidden="true" className="size-4 flex-none max-md:hidden" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="px-3 py-2 text-[13px] font-normal text-muted-foreground wrap-anywhere">
+            <DropdownMenuLabel
+              data-menu-email=""
+              className="px-3 py-2 text-[13px] font-normal text-muted-foreground wrap-anywhere md:hidden"
+            >
               {email}
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
+            <DropdownMenuSeparator className="md:hidden" />
             <DropdownMenuItem
               onSelect={() => void signOut()}
               className="min-h-11 cursor-pointer px-3 text-sm"

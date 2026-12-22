@@ -57,9 +57,7 @@ export function QuizzesPageSkeleton() {
         </div>
         <div aria-hidden="true" className="flex min-h-11 items-center gap-2.5 px-2 text-sm">
           <Skeleton className="h-5 w-44 max-md:hidden" />
-          <Skeleton className="size-8 flex-none rounded-full" />
-          <Skeleton className="size-4 flex-none max-md:hidden" />
-        </div>
+          <Skeleton className="size-8 flex-none rounded-full" />        </div>
       </header>
       <main className="mx-auto box-content flex max-w-[1200px] flex-col gap-6 px-8 py-10 max-md:p-4">
         <div aria-hidden="true" className="flex flex-wrap items-end justify-between gap-4">
