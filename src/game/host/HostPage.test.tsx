@@ -306,7 +306,29 @@ test('ends the game after a confirmation', async () => {
   expect(mocks.finishGame).not.toHaveBeenCalled()
   await userEvent.click(within(dialog).getByRole('button', { name: 'Zakończ grę' }))
   await waitFor(() => expect(onEnded).toHaveBeenCalledTimes(1))
-  expect(mocks.finishGame).toHaveBeenCalledWith('sess-1', expect.objectContaining({ kind: 'final' }))
+  expect(mocks.finishGame).toHaveBeenCalledTimes(1)
+  expect(mocks.finishGame.mock.calls[0]).toEqual(['sess-1'])
+})
+
+test('keeps the final results on the screen when the game ends on them', async () => {
+  const { onEnded } = setup('final')
+  await userEvent.click(screen.getByRole('button', { name: 'Zakończ grę' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Zakończ grę' }))
+  await waitFor(() => expect(onEnded).toHaveBeenCalledTimes(1))
+  const [id, payload] = mocks.finishGame.mock.calls[0]
+  expect(id).toBe('sess-1')
+  expect(payload.kind).toBe('final')
+  expect(payload.rows.map((row: { team: { name: string } }) => row.team.name)).toEqual(['Lisy', 'Wilki'])
+})
+
+test('writes no final results when the game ends on another slide', async () => {
+  setup('r1-scores')
+  await userEvent.click(screen.getByRole('button', { name: 'Zakończ grę' }))
+  const dialog = await screen.findByRole('alertdialog')
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Zakończ grę' }))
+  await waitFor(() => expect(mocks.finishGame).toHaveBeenCalledTimes(1))
+  expect(mocks.finishGame.mock.calls[0]).toEqual(['sess-1'])
 })
 
 test('does not end the game when the confirmation is cancelled', async () => {

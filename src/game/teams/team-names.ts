@@ -1,7 +1,4 @@
 import { isBlank } from '@/editor/blank'
-import { finalPageCount } from '@/game/pages'
-import type { SessionTeam } from '@/game/session-types'
-import type { FinalRow, SlidePayload } from '@/game/slide-types'
 
 export const MAX_TEAM_NAME = 60
 
@@ -26,23 +23,4 @@ export function validateTeamName(name: string, others: string[]): string | null 
 
 export function teamColor(position: number): number {
   return (position - 1) % 6
-}
-
-export function endedGamePayload(quizName: string, teams: SessionTeam[]): SlidePayload {
-  const rows: FinalRow[] = [...teams]
-    .sort((a, b) => a.position - b.position)
-    .map((team) => ({
-      team: { id: team.id, name: team.name, color: teamColor(team.position) },
-      place: 1,
-      rounds: [0, 0, 0],
-      total: 0,
-    }))
-  return {
-    kind: 'final',
-    quizName,
-    rows,
-    page: 1,
-    pages: finalPageCount(rows),
-    total: rows.length,
-  }
 }

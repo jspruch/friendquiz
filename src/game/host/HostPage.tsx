@@ -6,12 +6,12 @@ import { finishGame, renameTeams } from '@/game/session-data'
 import type { SessionTeam } from '@/game/session-types'
 import { SlideFrame } from '@/game/slides/SlideFrame'
 import { SlideView } from '@/game/slides/SlideView'
-import { endedGamePayload } from '@/game/teams/team-names'
 import { ClipControls } from './ClipControls'
 import { EndGameDialog } from './EndGameDialog'
 import { HostHeader } from './HostHeader'
 import { SlideList } from './SlideList'
 import { TeamNamesDialog } from './TeamNamesDialog'
+import { payloadForKey } from './step-payload'
 import { usePresenter } from './use-presenter'
 
 type Dialog = 'teams' | 'end' | null
@@ -154,7 +154,12 @@ export function HostPage({
 
   async function endGame() {
     try {
-      await finishGame(session.id, endedGamePayload(quizName, teams))
+      const key = shownStep?.audience ?? ''
+      const results = key.startsWith('final')
+        ? await payloadForKey(key, data, () => Promise.reject(new Error('No media on this slide')))
+        : null
+      if (results) await finishGame(session.id, results)
+      else await finishGame(session.id)
     } catch (failure) {
       if ((failure as { code?: unknown } | null)?.code !== '55000') throw failure
     }

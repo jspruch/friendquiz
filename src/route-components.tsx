@@ -28,7 +28,6 @@ import {
 } from '@/game/session-data'
 import { HostPage } from '@/game/host/HostPage'
 import { TeamsPage } from '@/game/teams/TeamsPage'
-import { endedGamePayload } from '@/game/teams/team-names'
 import { QuizEditorPage } from '@/quizzes/QuizEditorPage'
 import { QuizzesPage } from '@/quizzes/QuizzesPage'
 import { UUID } from '@/quizzes/quizzes'
@@ -145,7 +144,7 @@ export function PlayRoute() {
 
   async function restart() {
     if (!live) return
-    await finishGame(live.id, endedGamePayload(quiz!.quiz.name, live.teams))
+    await finishGame(live.id)
     queryClient.setQueryData(liveKey, null)
   }
 

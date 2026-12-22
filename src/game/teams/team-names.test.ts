@@ -1,23 +1,5 @@
 import { expect, test } from 'vitest'
-import { endedGamePayload, teamCount, teamColor, validateTeamName } from './team-names'
-
-test('builds the closing screen of an abandoned game from its teams in order', () => {
-  const payload = endedGamePayload('Quiz', [
-    { id: 't2', name: 'Wilki', position: 2 },
-    { id: 't1', name: 'Lisy', position: 1 },
-  ])
-  expect(payload).toEqual({
-    kind: 'final',
-    quizName: 'Quiz',
-    rows: [
-      { team: { id: 't1', name: 'Lisy', color: 0 }, place: 1, rounds: [0, 0, 0], total: 0 },
-      { team: { id: 't2', name: 'Wilki', color: 1 }, place: 1, rounds: [0, 0, 0], total: 0 },
-    ],
-    page: 1,
-    pages: 1,
-    total: 2,
-  })
-})
+import { teamCount, teamColor, validateTeamName } from './team-names'
 
 test.each([
   [0, '0 drużyn'],

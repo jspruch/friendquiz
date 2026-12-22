@@ -236,9 +236,7 @@ test('finishes the game in progress before starting over', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Zacznij od nowa' }))
   expect(await screen.findByLabelText('Nowa drużyna')).toBeTruthy()
   expect(mocks.finishGame).toHaveBeenCalledTimes(1)
-  const [id, payload] = mocks.finishGame.mock.calls[0]
-  expect(id).toBe(SESSION_ID)
-  expect(payload.kind).toBe('final')
+  expect(mocks.finishGame.mock.calls[0]).toEqual([SESSION_ID])
   expect(screen.queryByText('Ten quiz ma trwającą grę.')).toBeNull()
 })
 

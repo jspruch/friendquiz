@@ -170,7 +170,7 @@ test('ends the game and goes back to the quiz editor', async () => {
   const dialog = await screen.findByRole('alertdialog')
   await userEvent.click(within(dialog).getByRole('button', { name: 'Zakończ grę' }))
   await waitFor(() => expect(history.location.pathname).toBe(`/quizzes/${QUIZ_ID}/edit`))
-  expect(mocks.finishGame).toHaveBeenCalledWith(SESSION_ID, expect.objectContaining({ kind: 'final' }))
+  expect(mocks.finishGame.mock.calls[0]).toEqual([SESSION_ID])
 })
 
 test('shows a way to retry when the game cannot be loaded', async () => {

@@ -134,7 +134,7 @@ function LiveScreen({
         <div className="flex h-full w-full items-center justify-center bg-brand-dark text-3xl text-white">
           Łączenie…
         </div>
-      ) : finished ? (
+      ) : finished && state.payload.kind !== 'final' ? (
         <div className="flex h-full w-full items-center justify-center bg-brand-dark px-8 text-center text-6xl font-bold text-white">
           Dziękujemy za grę!
         </div>

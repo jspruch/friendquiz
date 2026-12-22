@@ -103,8 +103,8 @@ export function updateScreen(
   return writeSession(sessionId, change)
 }
 
-export function finishGame(sessionId: string, screen: SlidePayload): Promise<void> {
-  return writeSession(sessionId, { status: 'finished', screen })
+export function finishGame(sessionId: string, screen?: SlidePayload): Promise<void> {
+  return writeSession(sessionId, screen ? { status: 'finished', screen } : { status: 'finished' })
 }
 
 export async function renameTeams(

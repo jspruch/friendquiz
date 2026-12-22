@@ -229,6 +229,21 @@ describe('what is shown', () => {
     expect(screen.getByText('Dziękujemy za grę!')).toBeTruthy()
   })
 
+  test('keeps the final results on the screen when the game finished on them', async () => {
+    const final: SlidePayload = {
+      kind: 'final',
+      quizName: 'Quiz',
+      rows: [{ team: { id: 't1', name: 'Lisy', color: 0 }, place: 1, rounds: [4, 5, 6], total: 15 }],
+      page: 1,
+      pages: 1,
+      total: 1,
+    }
+    await open()
+    await receive(screenState(2, final, { status: 'finished' }))
+    expect(screen.queryByText('Dziękujemy za grę!')).toBeNull()
+    expect(screen.getByText('Lisy')).toBeTruthy()
+  })
+
   test('thanks the players when the page loads on a finished game', async () => {
     mocks.getScreen.mockResolvedValue(screenState(9, category('Koniec'), { status: 'finished' }))
     await open()

@@ -244,11 +244,17 @@ describe('updateScreen', () => {
 })
 
 describe('finishGame', () => {
-  test('marks the game finished and writes the closing slide', async () => {
+  test('marks the game finished and writes the given slide', async () => {
     mocks.result.data = [{ id: 's1' }]
     await finishGame('s1', lobby)
     expect(mocks.chain.update).toHaveBeenCalledWith({ status: 'finished', screen: lobby })
     expect(mocks.chain.eq).toHaveBeenCalledWith('id', 's1')
+  })
+
+  test('only marks the game finished when no slide is given', async () => {
+    mocks.result.data = [{ id: 's1' }]
+    await finishGame('s1')
+    expect(mocks.chain.update).toHaveBeenCalledWith({ status: 'finished' })
   })
 
   test('fails when the game cannot be finished', async () => {
