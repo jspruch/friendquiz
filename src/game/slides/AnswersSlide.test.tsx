@@ -41,6 +41,31 @@ test('shows three columns of five questions with their answers', () => {
   expect(screen.getByText('Odpowiedź 3.5')).toBeTruthy()
 })
 
+test('shows every question but keeps the line of an answer not yet revealed empty', () => {
+  const some = categories().map((c) => ({
+    ...c,
+    items: c.items.map((item, index) => (c.position === 1 && index < 2 ? item : { ...item, answer: null })),
+  }))
+  render(<AnswersSlide quizName="Quiz" round={1} categories={some} />)
+  expect(screen.getByText('Pytanie 3.5')).toBeTruthy()
+  expect(screen.getByText('Odpowiedź 1.2')).toBeTruthy()
+  expect(screen.queryByText('Odpowiedź 1.3')).toBeNull()
+  const hidden = Array.from(document.querySelectorAll<HTMLElement>('[data-answer][data-hidden]'))
+  expect(hidden).toHaveLength(13)
+  for (const line of hidden) {
+    expect(line.textContent).toBe('\u00A0')
+    expect(line.getAttribute('aria-hidden')).toBe('true')
+  }
+})
+
+test('fades a revealed answer in, unless the TV asks for reduced motion', () => {
+  render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
+  const answer = screen.getByText('Odpowiedź 2.3')
+  expect(answer.className).toContain('animate-in')
+  expect(answer.className).toContain('fade-in')
+  expect(answer.className).toContain('motion-reduce:animate-none')
+})
+
 test('heads each column with its number, its name and its colour', () => {
   render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
   const heading = screen.getByText('2. Kategoria 2 nazwa')

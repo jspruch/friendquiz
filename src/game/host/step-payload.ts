@@ -132,7 +132,13 @@ export async function payloadForKey(
     }
 
     case 'answers':
-      return answersPayload(data.quizName, parsed.round, data.categories, data.questions)
+      return answersPayload(
+        data.quizName,
+        parsed.round,
+        data.categories,
+        data.questions,
+        parsed.shown,
+      )
 
     case 'scores':
       return scoreboardPayload(data.quizName, parsed.round, teams, data.points, parsed.page)

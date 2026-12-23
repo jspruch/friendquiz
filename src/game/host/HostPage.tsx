@@ -7,6 +7,7 @@ import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
 import { CATEGORIES_PER_ROUND, firstCategoryOf } from '@/game/rounds'
 import type { Guesses, Points } from '@/game/scoring'
+import { ANSWERS_PER_ROUND, slidePosition } from '@/game/sequence'
 import { finishGame, renameTeams } from '@/game/session-data'
 import type { SessionTeam } from '@/game/session-types'
 import { SlideFrame } from '@/game/slides/SlideFrame'
@@ -309,7 +310,7 @@ function HostPageContent({
           readOnly={finished}
           onSave={saveScore}
           onRoundChange={(target) => setEntryRounds((all) => ({ ...all, [step.key]: target }))}
-          onBack={() => presenter.goTo(`r${current.round}-answers`)}
+          onBack={() => presenter.goTo(`r${current.round}-answers-${ANSWERS_PER_ROUND}`)}
           onShow={async () => presenter.next()}
           showLabel={question ? 'Zapisz i pokaż odpowiedź na dogrywkę →' : undefined}
         >
@@ -341,8 +342,8 @@ function HostPageContent({
     <div className="min-h-screen bg-background leading-[normal]">
       <HostHeader
         quizName={quizName}
-        slideNumber={shownIndex + 1}
-        slideCount={steps.length}
+        slideNumber={slidePosition(steps, shownIndex).number}
+        slideCount={slidePosition(steps, shownIndex).count}
         code={session.code}
         screens={screens}
         copied={copied}

@@ -4,7 +4,7 @@ export type Step = {
   key: string
   audience: string | null
   label: string
-  group: 'main' | 'question'
+  group: 'main' | 'question' | 'reveal'
 }
 
 type SequenceInput = {
@@ -16,9 +16,16 @@ type SequenceInput = {
 
 const QUESTIONS_PER_CATEGORY = 5
 const ROUNDS = [1, 2, 3] as const
+export const ANSWERS_PER_ROUND = QUESTIONS_PER_CATEGORY * CATEGORIES_PER_ROUND
 
 function pageKey(base: string, page: number): string {
   return page === 1 ? base : `${base}-${page}`
+}
+
+export function slidePosition(steps: Step[], index: number): { number: number; count: number } {
+  const slides = steps.filter((step) => step.group !== 'reveal')
+  const shown = steps.slice(0, index + 1).filter((step) => step.group !== 'reveal').length
+  return { number: Math.max(shown, 1), count: slides.length }
 }
 
 export function buildSequence(input: SequenceInput): Step[] {
@@ -54,7 +61,11 @@ export function buildSequence(input: SequenceInput): Step[] {
     if (closing) {
       for (const number of tieBreakers) player(`tb${number}`, '★ Dogrywka')
     }
-    player(`r${round}-answers`, `Odpowiedzi · kategorie ${first}–${last}`)
+    const answers = `Odpowiedzi · kategorie ${first}–${last}`
+    player(`r${round}-answers`, answers)
+    for (let shown = 1; shown <= ANSWERS_PER_ROUND; shown += 1) {
+      player(`r${round}-answers-${shown}`, `${answers} · ${shown} / ${ANSWERS_PER_ROUND}`, 'reveal')
+    }
     if (closing) {
       adminOnly(`r${round}-points`, `Punkty · runda ${round} i dogrywka`)
       for (const number of tieBreakers) player(`tb${number}-answer`, 'Odpowiedź · dogrywka')

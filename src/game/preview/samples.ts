@@ -450,6 +450,24 @@ const baseSamples: Sample[] = [
     },
   },
   {
+    label: 'Odpowiedzi po rundzie 1 · 7 z 15 odsłoniętych',
+    payload: {
+      kind: 'answers',
+      quizName,
+      round: 1,
+      categories: [
+        column(1, 'Tradycje świąteczne'),
+        column(2, 'Sporty zimowe'),
+        column(3, 'Filmy świąteczne'),
+      ].map((category, index) => ({
+        ...category,
+        items: category.items.map((item, row) =>
+          index * 5 + row < 7 ? item : { ...item, answer: null },
+        ),
+      })),
+    },
+  },
+  {
     label: 'Odpowiedzi · długie odpowiedzi i nazwy',
     payload: {
       kind: 'answers',

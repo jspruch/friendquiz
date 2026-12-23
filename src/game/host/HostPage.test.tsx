@@ -588,10 +588,19 @@ test('switches the round of the entry without writing a slide', async () => {
   expect(mocks.updateScreen).not.toHaveBeenCalled()
 })
 
-test('goes back to the answers of the round', async () => {
+test('goes back to the answers of the round with every answer shown', async () => {
   setup('r2-points')
   await userEvent.click(screen.getByRole('button', { name: '← Wróć do odpowiedzi' }))
-  await waitFor(() => expect(lastChange().current_slide).toBe('r2-answers'))
+  await waitFor(() => expect(lastChange().current_slide).toBe('r2-answers-15'))
+})
+
+test('counts the answers slide once in the header and lists it once while answers are revealed', () => {
+  setup('r1-answers-7')
+  const list = screen.getByRole('complementary', { name: 'Slajdy' })
+  const current = list.querySelector('[aria-current="step"]')
+  expect(current?.textContent).toBe('Odpowiedzi · kategorie 1–3')
+  expect(list.textContent).not.toContain('7 / 15')
+  expect(screen.getByText(/slajd \d+ z \d+/).textContent).toBe('● NA ŻYWO · slajd 20 z 66')
 })
 
 test('shows the guesses of every team under the points of round 3', () => {

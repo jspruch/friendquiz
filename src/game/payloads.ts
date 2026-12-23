@@ -57,10 +57,12 @@ export function answersPayload(
   round: 1 | 2 | 3,
   categories: Category[],
   questions: Question[],
+  shown: number,
 ): SlidePayload {
   const first = firstCategoryOf(round)
   const last = round * CATEGORIES_PER_ROUND
   const inRound = byPosition(categories).filter((c) => c.position >= first && c.position <= last)
+  let order = 0
   return {
     kind: 'answers',
     quizName,
@@ -68,10 +70,10 @@ export function answersPayload(
     categories: inRound.map((category) => ({
       position: category.position,
       name: category.name,
-      items: byPosition(questions.filter((q) => q.category_id === category.id)).map((q) => ({
-        question: q.text,
-        answer: q.answer,
-      })),
+      items: byPosition(questions.filter((q) => q.category_id === category.id)).map((q) => {
+        order += 1
+        return { question: q.text, answer: order <= shown ? q.answer : null }
+      }),
     })),
   }
 }

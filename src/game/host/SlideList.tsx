@@ -42,6 +42,8 @@ export function SlideList({
 }) {
   const current = useRef<HTMLButtonElement>(null)
   const activeCategory = categoryOf(steps[index]?.key ?? '')
+  let listed = index
+  while (listed > 0 && steps[listed]?.group === 'reveal') listed -= 1
 
   useEffect(() => {
     current.current?.scrollIntoView?.({ block: 'nearest' })
@@ -56,8 +58,9 @@ export function SlideList({
         Wszystkie slajdy · kliknij, by przejść
       </div>
       {steps.map((step, position) => {
+        if (step.group === 'reveal') return null
         if (step.group === 'question' && categoryOf(step.key) !== activeCategory) return null
-        const isCurrent = position === index
+        const isCurrent = position === listed
         const isQuestion = step.group === 'question'
         const color = isCurrent ? 'text-white' : position < index ? 'text-[#6B7280]' : 'text-[#1E1B4B]'
         return (

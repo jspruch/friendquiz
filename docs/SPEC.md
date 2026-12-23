@@ -82,12 +82,13 @@ for round in 1..3:
     Category intro
     Question 1..5
   if round 3: Tie-breaker question
-  Answers recap (15 answers of the round)
+  Answers recap (15 questions of the round, answers hidden)
+  Reveal answer 1..15 (each press shows one more answer, column by column)
   if round 1 or 2: [admin-only: score entry]  →  Scoreboard
   if round 3: [admin-only: score entry and tie-breaker guesses]  →  Tie-breaker answer
 Final results
 ```
-This gives 63 audience slides (more when the scoreboards or final results need more pages).
+This gives 63 audience slides (more when the scoreboards or final results need more pages), plus 15 reveal steps on each answers slide. A reveal changes the slide in place: the questions stay, the answer line of each question is kept empty until its turn and the answer fades in. Previous hides the last revealed answer again, and the presenter's slide list and slide counter show the answers slide once.
 
 ## Data model (Postgres)
 ```

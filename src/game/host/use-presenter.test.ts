@@ -133,13 +133,40 @@ test('signs the image of a question and writes the link', async () => {
 })
 
 test('keeps the screen and the clip as they are when moving to a step only the admin sees', async () => {
-  const { result } = setup('r1-answers')
+  const { result } = setup('r1-answers-15')
   act(() => result.current.next())
   await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalled())
   const change = lastChange()
   expect(change.current_slide).toBe('r1-points')
   expect(change.screen.kind).toBe('answers')
   expect('clip' in change).toBe(false)
+})
+
+test('reveals one more answer with each next and moves to the points after the last one', async () => {
+  const { result } = setup('r1-answers')
+  const shown = () => {
+    const screen = lastChange().screen
+    return screen.categories.flatMap((c: { items: { answer: string | null }[] }) => c.items).filter(
+      (item: { answer: string | null }) => item.answer !== null,
+    ).length
+  }
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('r1-answers-1')
+  expect(shown()).toBe(1)
+  act(() => result.current.goTo('r1-answers-15'))
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(2))
+  expect(shown()).toBe(15)
+  act(() => result.current.next())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(3))
+  expect(lastChange().current_slide).toBe('r1-points')
+})
+
+test('hides the last revealed answer again with previous', async () => {
+  const { result } = setup('r1-answers-4')
+  act(() => result.current.prev())
+  await waitFor(() => expect(mocks.updateScreen).toHaveBeenCalledTimes(1))
+  expect(lastChange().current_slide).toBe('r1-answers-3')
 })
 
 test('writes only the newest of several quick steps, one write at a time', async () => {
@@ -608,7 +635,7 @@ function holdSave(result: Gated, save: () => Promise<void>) {
 
 const moves: [string, string, (result: Gated) => void][] = [
   ['the next button', 'tb1-answer', (result) => result.current.presenter.next()],
-  ['the previous button', 'r3-answers', (result) => result.current.presenter.prev()],
+  ['the previous button', 'r3-answers-15', (result) => result.current.presenter.prev()],
   ['the slide list', 'c1', (result) => result.current.presenter.goTo('c1')],
 ]
 
@@ -718,7 +745,7 @@ test('lets the presenter go back from a points step with points missing', async 
   act(() => {
     void result.current.prev()
   })
-  expect(result.current.steps[result.current.index].key).toBe('r1-answers')
+  expect(result.current.steps[result.current.index].key).toBe('r1-answers-15')
 })
 
 test('only counts the points of the step’s own round', async () => {

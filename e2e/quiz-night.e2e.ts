@@ -48,6 +48,12 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     expect(answerLeaks(fake, quizId)).toEqual([])
   }
 
+  async function revealAnswers(round: number, from = 0) {
+    for (let shown = from; shown < 15; shown++) await next()
+    await expect.poll(() => fake.session().current_slide).toBe(`r${round}-answers-15`)
+    await tvShows(questionAnswer(round * 3, 5))
+  }
+
   async function tvRows() {
     return (await tv.getByRole('row').allInnerTexts()).map(squash).filter((row) => !row.startsWith('#'))
   }
@@ -163,9 +169,18 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tvKeepsAnswersSecret()
   })
 
-  await test.step('the answers slide shows the answers of its round only', async () => {
+  await test.step('the answers slide reveals the answers of its round one by one', async () => {
     await jumpTo('Odpowiedzi · kategorie 1–3')
-    await tvShows(questionAnswer(3, 5))
+    await tvShows(questionText(3, 5))
+    await expect(tv.locator('body')).not.toContainText(ANSWER_MARK)
+    expect(JSON.stringify(fake.session().screen)).not.toContain(ANSWER_MARK)
+
+    await next()
+    await tvShows(questionAnswer(1, 1))
+    await expect(tv.getByText(questionAnswer(1, 2))).toHaveCount(0)
+    expect(JSON.stringify(fake.session().screen)).not.toContain(questionAnswer(1, 2))
+
+    await revealAnswers(1, 1)
     await expect(tv.getByText(questionAnswer(1, 2))).toBeVisible()
     await expect(tv.getByText(questionAnswer(4, 1))).toHaveCount(0)
 
@@ -180,6 +195,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await next()
     await enterPoints(1)
     await jumpTo('Odpowiedzi · kategorie 4–6')
+    await revealAnswers(2)
     await tvShows(questionAnswer(6, 1))
     await next()
     await enterPoints(2)
@@ -196,8 +212,10 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await tvKeepsAnswersSecret()
 
     await next()
-    await tvShows(questionAnswer(9, 1))
+    await tvShows(questionText(9, 5))
     await expect(tv.getByRole('timer')).toHaveCount(0)
+    await revealAnswers(3)
+    await tvShows(questionAnswer(9, 1))
   })
 
   await test.step('enter the points of round 3 with the bonus guesses and show the bonus answer', async () => {

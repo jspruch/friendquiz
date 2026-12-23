@@ -226,7 +226,7 @@ describe('answersPayload', () => {
   })
 
   it('has three categories of five items for the round', () => {
-    const payload = answersPayload('Quiz', 2, categories, questions)
+    const payload = answersPayload('Quiz', 2, categories, questions, 15)
     if (payload.kind !== 'answers') throw new Error('wrong kind')
     expect(payload.quizName).toBe('Quiz')
     expect(payload.round).toBe(2)
@@ -240,8 +240,8 @@ describe('answersPayload', () => {
   })
 
   it('picks the right categories for rounds one and three', () => {
-    const first = answersPayload('Quiz', 1, categories, questions)
-    const third = answersPayload('Quiz', 3, categories, questions)
+    const first = answersPayload('Quiz', 1, categories, questions, 15)
+    const third = answersPayload('Quiz', 3, categories, questions, 15)
     if (first.kind !== 'answers' || third.kind !== 'answers') throw new Error('wrong kind')
     expect(first.categories.map((c) => c.position)).toEqual([1, 2, 3])
     expect(third.categories.map((c) => c.position)).toEqual([7, 8, 9])
@@ -250,8 +250,8 @@ describe('answersPayload', () => {
   it('sorts categories and questions by position whatever the input order', () => {
     const shuffledCategories = [...categories].reverse()
     const shuffledQuestions = [...questions].reverse()
-    const payload = answersPayload('Quiz', 1, shuffledCategories, shuffledQuestions)
-    expect(payload).toEqual(answersPayload('Quiz', 1, categories, questions))
+    const payload = answersPayload('Quiz', 1, shuffledCategories, shuffledQuestions, 15)
+    expect(payload).toEqual(answersPayload('Quiz', 1, categories, questions, 15))
     if (payload.kind !== 'answers') throw new Error('wrong kind')
     expect(payload.categories[1].items.map((i) => i.question)).toEqual([
       'Kategoria 2 pytanie 1',
@@ -266,15 +266,37 @@ describe('answersPayload', () => {
     const swapped = categories.map((c) =>
       c.position === 1 ? { ...c, id: 'cat-2' } : c.position === 2 ? { ...c, id: 'cat-1' } : c,
     )
-    const payload = answersPayload('Quiz', 1, swapped, questions)
+    const payload = answersPayload('Quiz', 1, swapped, questions, 15)
     if (payload.kind !== 'answers') throw new Error('wrong kind')
     expect(payload.categories[0].name).toBe('Kategoria 1')
     expect(payload.categories[0].items[0].question).toBe('Kategoria 2 pytanie 1')
   })
 
   it('leaves out tie-breaker questions', () => {
-    const payload = answersPayload('Quiz', 1, categories, [...questions, tieBreaker])
+    const payload = answersPayload('Quiz', 1, categories, [...questions, tieBreaker], 15)
     expect(JSON.stringify(payload)).not.toContain('tb-answer')
+  })
+
+  it('carries no answer before the first one is revealed, but every question', () => {
+    const payload = answersPayload('Quiz', 1, categories, questions, 0)
+    if (payload.kind !== 'answers') throw new Error('wrong kind')
+    expect(JSON.stringify(payload)).not.toContain('odpowiedź')
+    expect(payload.categories.flatMap((c) => c.items.map((i) => i.answer))).toEqual(
+      Array(15).fill(null),
+    )
+    expect(payload.categories[2].items[4].question).toBe('Kategoria 3 pytanie 5')
+  })
+
+  it('reveals the answers column by column, the first category first', () => {
+    const payload = answersPayload('Quiz', 1, categories, questions, 7)
+    if (payload.kind !== 'answers') throw new Error('wrong kind')
+    expect(payload.categories.map((c) => c.items.map((i) => i.answer !== null))).toEqual([
+      [true, true, true, true, true],
+      [true, true, false, false, false],
+      [false, false, false, false, false],
+    ])
+    expect(payload.categories[1].items[1].answer).toBe('Kategoria 2 odpowiedź 2')
+    expect(JSON.stringify(payload)).not.toContain('Kategoria 2 odpowiedź 3')
   })
 })
 

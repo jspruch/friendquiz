@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { buildSequence } from './sequence'
+import { buildSequence, slidePosition, type Step } from './sequence'
+
+const slideKeys = (steps: Step[]) => steps.filter((s) => s.group !== 'reveal').map((s) => s.key)
 
 const names = [
   'Kino',
@@ -28,7 +30,7 @@ describe('buildSequence', () => {
     const steps = buildSequence(input())
     expect(steps.slice(0, 3).map((s) => s.key)).toEqual(['lobby', 'c1', 'c1q1'])
     expect(steps.slice(6, 8).map((s) => s.key)).toEqual(['c1q5', 'c2'])
-    const keys = steps.map((s) => s.key)
+    const keys = slideKeys(steps)
     const answers = keys.indexOf('r1-answers')
     expect(keys.slice(answers - 2, answers + 4)).toEqual([
       'c3q4',
@@ -41,14 +43,46 @@ describe('buildSequence', () => {
   })
 
   it('ends with the last scoreboard and the final results when nobody is tied', () => {
-    const keys = buildSequence(input()).map((s) => s.key)
+    const keys = slideKeys(buildSequence(input()))
     expect(keys.slice(-4)).toEqual(['r3-answers', 'r3-points', 'r3-scores', 'final'])
   })
 
-  it('has 65 steps and 62 player slides without a tie', () => {
+  it('has 65 slides and 62 player slides without a tie, plus 15 reveal steps a round', () => {
     const steps = buildSequence(input())
-    expect(steps).toHaveLength(65)
-    expect(steps.filter((s) => s.audience === s.key)).toHaveLength(62)
+    expect(slideKeys(steps)).toHaveLength(65)
+    expect(steps).toHaveLength(65 + 3 * 15)
+    expect(steps.filter((s) => s.group !== 'reveal' && s.audience === s.key)).toHaveLength(62)
+  })
+
+  it('follows each answers slide with one reveal step per answer, then the points', () => {
+    const steps = buildSequence(input())
+    const keys = steps.map((s) => s.key)
+    const answers = keys.indexOf('r2-answers')
+    expect(keys.slice(answers, answers + 17)).toEqual([
+      'r2-answers',
+      ...Array.from({ length: 15 }, (_, index) => `r2-answers-${index + 1}`),
+      'r2-points',
+    ])
+    const reveal = steps[answers + 3]
+    expect(reveal).toEqual({
+      key: 'r2-answers-3',
+      audience: 'r2-answers-3',
+      label: 'Odpowiedzi · kategorie 4–6 · 3 / 15',
+      group: 'reveal',
+    })
+    expect(steps[answers].group).toBe('main')
+  })
+
+  it('counts the slide of the presenter header without the reveal steps', () => {
+    const steps = buildSequence(input())
+    const keys = steps.map((s) => s.key)
+    const total = slideKeys(steps).length
+    expect(slidePosition(steps, 0)).toEqual({ number: 1, count: total })
+    const answers = keys.indexOf('r1-answers')
+    const number = slideKeys(steps).indexOf('r1-answers') + 1
+    expect(slidePosition(steps, answers)).toEqual({ number, count: total })
+    expect(slidePosition(steps, keys.indexOf('r1-answers-15'))).toEqual({ number, count: total })
+    expect(slidePosition(steps, keys.indexOf('r1-points'))).toEqual({ number: number + 1, count: total })
   })
 
   it('has unique keys', () => {
@@ -121,7 +155,7 @@ describe('buildSequence', () => {
   })
 
   it('ends the last round with the bonus question, the answers, the points, the bonus answer and the results', () => {
-    const keys = buildSequence(input({ tieBreakers: 1 })).map((s) => s.key)
+    const keys = slideKeys(buildSequence(input({ tieBreakers: 1 })))
     expect(keys.slice(-7)).toEqual([
       'c9q4',
       'c9q5',
@@ -156,8 +190,8 @@ describe('buildSequence', () => {
   it('shows admin-only steps the slide before them to the players', () => {
     const steps = buildSequence(input({ tieBreakers: 1 }))
     const audience = (key: string) => steps.find((s) => s.key === key)?.audience
-    expect(audience('r1-points')).toBe('r1-answers')
-    expect(audience('r3-points')).toBe('r3-answers')
+    expect(audience('r1-points')).toBe('r1-answers-15')
+    expect(audience('r3-points')).toBe('r3-answers-15')
     expect(audience('tb1')).toBe('tb1')
     expect(audience('lobby')).toBe('lobby')
     expect(audience('c1q1')).toBe('c1q1')

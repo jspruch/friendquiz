@@ -39,7 +39,11 @@ export type SlidePayload =
       kind: 'answers'
       quizName: string
       round: 1 | 2 | 3
-      categories: { position: number; name: string; items: { question: string; answer: string }[] }[]
+      categories: {
+        position: number
+        name: string
+        items: { question: string; answer: string | null }[]
+      }[]
     }
   | {
       kind: 'scoreboard'

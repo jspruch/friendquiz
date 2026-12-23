@@ -2,7 +2,7 @@ export type StepKey =
   | { kind: 'lobby' }
   | { kind: 'category'; category: number }
   | { kind: 'question'; category: number; question: number }
-  | { kind: 'answers'; round: 1 | 2 | 3 }
+  | { kind: 'answers'; round: 1 | 2 | 3; shown: number }
   | { kind: 'points'; round: 1 | 2 | 3 }
   | { kind: 'scores'; round: 1 | 2 | 3; page: number }
   | { kind: 'tiebreak'; number: number }
@@ -14,7 +14,10 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => StepKey][] = [
   [/^lobby$/, () => ({ kind: 'lobby' })],
   [/^c(\d)$/, (m) => ({ kind: 'category', category: Number(m[1]) })],
   [/^c(\d)q(\d)$/, (m) => ({ kind: 'question', category: Number(m[1]), question: Number(m[2]) })],
-  [/^r([123])-answers$/, (m) => ({ kind: 'answers', round: Number(m[1]) as 1 | 2 | 3 })],
+  [
+    /^r([123])-answers(?:-(\d+))?$/,
+    (m) => ({ kind: 'answers', round: Number(m[1]) as 1 | 2 | 3, shown: m[2] ? Number(m[2]) : 0 }),
+  ],
   [/^r([123])-points$/, (m) => ({ kind: 'points', round: Number(m[1]) as 1 | 2 | 3 })],
   [
     /^r([123])-scores(?:-(\d+))?$/,

@@ -8,6 +8,13 @@ test('names each slide by the step it belongs to', () => {
     slideKey({ kind: 'question', categoryPosition: 4, categoryName: 'x', number: 2, text: '?', media: null }),
   ).toBe('c4q2')
   expect(slideKey({ kind: 'answers', quizName: 'Q', round: 2, categories: [] })).toBe('r2-answers')
+  const revealed = {
+    kind: 'answers' as const,
+    quizName: 'Q',
+    round: 2 as const,
+    categories: [{ position: 4, name: 'x', items: [{ question: 'q', answer: 'a' }] }],
+  }
+  expect(slideKey(revealed)).toBe('r2-answers')
   const board = { kind: 'scoreboard' as const, quizName: 'Q', round: 3 as const, rows: [], pages: 2, total: 13 }
   expect(slideKey({ ...board, page: 1 })).toBe('r3-scores')
   expect(slideKey({ ...board, page: 2 })).toBe('r3-scores-2')

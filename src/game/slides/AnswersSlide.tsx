@@ -6,11 +6,12 @@ import { categoryColor, categoryTitle } from './slide-utils'
 import { useFit } from './use-fit'
 
 const ANSWER_MIN = 14
+const revealIn = 'animate-in fade-in slide-in-from-bottom-2 duration-350 ease-out motion-reduce:animate-none'
 
 type Column = {
   position: number
   name: string
-  items: { question: string; answer: string }[]
+  items: { question: string; answer: string | null }[]
 }
 
 function AnswerColumn({ column }: { column: Column }) {
@@ -33,9 +34,15 @@ function AnswerColumn({ column }: { column: Column }) {
             </span>
             <div className="min-w-0">
               <div className="truncate text-[16px] text-[#C7D2FE]">{item.question}</div>
-              <div data-answer className="font-bold">
-                {item.answer}
-              </div>
+              {item.answer === null ? (
+                <div key="hidden" data-answer data-hidden aria-hidden="true" className="font-bold">
+                  {'\u00A0'}
+                </div>
+              ) : (
+                <div key="shown" data-answer className={`font-bold ${revealIn}`}>
+                  {item.answer}
+                </div>
+              )}
             </div>
           </li>
         ))}

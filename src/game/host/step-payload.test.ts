@@ -90,7 +90,8 @@ const tiedAtTheTop = pointsOf({ t1: { 1: 5, 7: 3 }, t2: { 1: 5, 7: 3 } })
 test('plays the bonus question in every game, right after the last question of category 9', () => {
   const steps = buildSteps(dataOf())
   expect(steps[0].key).toBe('lobby')
-  expect(steps.map((step) => step.key).slice(-6)).toEqual([
+  const slides = steps.filter((step) => step.group !== 'reveal')
+  expect(slides.map((step) => step.key).slice(-6)).toEqual([
     'c9q5',
     'tb1',
     'r3-answers',
@@ -98,7 +99,22 @@ test('plays the bonus question in every game, right after the last question of c
     'tb1-answer',
     'final',
   ])
-  expect(steps.length).toBe(1 + 2 * (3 * 6 + 3) + (3 * 6 + 4) + 1)
+  expect(slides.length).toBe(1 + 2 * (3 * 6 + 3) + (3 * 6 + 4) + 1)
+  expect(steps.length).toBe(slides.length + 3 * 15)
+})
+
+test('shows the answers of a round one more at a time, column by column', async () => {
+  const data = dataOf()
+  const answersOf = async (key: string) => {
+    const payload = await payloadForKey(key, data, sign)
+    if (payload?.kind !== 'answers') throw new Error('wrong kind')
+    return payload.categories.flatMap((category) => category.items.map((item) => item.answer))
+  }
+  expect((await answersOf('r2-answers')).every((answer) => answer === null)).toBe(true)
+  const six = await answersOf('r2-answers-6')
+  expect(six.filter((answer) => answer !== null)).toHaveLength(6)
+  expect(six.slice(0, 6).every((answer) => answer !== null)).toBe(true)
+  expect((await answersOf('r2-answers-15')).every((answer) => answer !== null)).toBe(true)
 })
 
 test('keeps one set of tie-breaker steps whatever the guesses are', () => {
