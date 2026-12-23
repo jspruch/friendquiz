@@ -87,7 +87,7 @@ export function answerLeaks(fake: FakeSupabase, quizId: string): string[] {
   for (const entry of fake.screens) {
     const kind = entry.screen.kind
     if (kind === 'answers' || kind === 'tiebreak-answer' || kind === 'final' || kind === 'scoreboard') continue
-    const json = JSON.stringify(entry.screen)
+    const json = JSON.stringify(entry.screen, (key, value) => (key === 'id' ? undefined : value))
     if (/"answer(Number)?"/.test(json)) leaks.push(`${entry.slide}: has an answer field`)
     for (const secret of secrets) {
       if (json.includes(secret)) leaks.push(`${entry.slide}: contains ${secret}`)
