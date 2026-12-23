@@ -21,6 +21,8 @@ function input(overrides: Partial<Parameters<typeof buildSequence>[0]> = {}) {
     scorePages: [1, 1, 1] as [number, number, number],
     finalPages: 1,
     tieBreakers: 0,
+    podiumPlaces: [1, 2, 3],
+    finalRest: true,
     ...overrides,
   }
 }
@@ -47,10 +49,10 @@ describe('buildSequence', () => {
     expect(keys.slice(-4)).toEqual(['r3-answers', 'r3-points', 'r3-scores', 'final'])
   })
 
-  it('has 65 slides and 62 player slides without a tie, plus 15 reveal steps a round', () => {
+  it('has 65 slides and 62 player slides without a tie, plus the reveal steps', () => {
     const steps = buildSequence(input())
     expect(slideKeys(steps)).toHaveLength(65)
-    expect(steps).toHaveLength(65 + 3 * 15)
+    expect(steps).toHaveLength(65 + 3 * 15 + 4)
     expect(steps.filter((s) => s.group !== 'reveal' && s.audience === s.key)).toHaveLength(62)
   })
 
@@ -150,8 +152,35 @@ describe('buildSequence', () => {
   })
 
   it('adds a final results step for every extra page', () => {
-    const keys = buildSequence(input({ finalPages: 3 })).map((s) => s.key)
+    const keys = slideKeys(buildSequence(input({ finalPages: 3 })))
     expect(keys.slice(-3)).toEqual(['final', 'final-2', 'final-3'])
+  })
+
+  it('reveals the podium from the third place to the first, then the other places, before the next page', () => {
+    const steps = buildSequence(input({ finalPages: 2 }))
+    const keys = steps.map((s) => s.key)
+    expect(keys.slice(keys.indexOf('final'))).toEqual([
+      'final',
+      'final-place-3',
+      'final-place-2',
+      'final-place-1',
+      'final-rest',
+      'final-2',
+    ])
+    const label = (key: string) => steps.find((s) => s.key === key)?.label
+    expect(label('final')).toBe('Wyniki końcowe')
+    expect(label('final-place-3')).toBe('Wyniki końcowe · 3. miejsce')
+    expect(label('final-place-1')).toBe('Wyniki końcowe · 1. miejsce')
+    expect(label('final-rest')).toBe('Wyniki końcowe · pozostałe miejsca')
+    expect(steps.filter((s) => s.key.startsWith('final-place') || s.key === 'final-rest').map((s) => s.group)).toEqual(
+      ['reveal', 'reveal', 'reveal', 'reveal'],
+    )
+    expect(steps.find((s) => s.key === 'final-2')?.group).toBe('main')
+  })
+
+  it('reveals only the podium places that exist and the other places only when there are any', () => {
+    const keys = buildSequence(input({ podiumPlaces: [1, 3], finalRest: false })).map((s) => s.key)
+    expect(keys.slice(keys.indexOf('final'))).toEqual(['final', 'final-place-3', 'final-place-1'])
   })
 
   it('ends the last round with the bonus question, the answers, the points, the bonus answer and the results', () => {
@@ -174,7 +203,7 @@ describe('buildSequence', () => {
   })
 
   it('keeps the scoreboard after the last round for a quiz without a bonus question', () => {
-    const keys = buildSequence(input({ scorePages: [1, 1, 2] })).map((s) => s.key)
+    const keys = slideKeys(buildSequence(input({ scorePages: [1, 1, 2] })))
     expect(keys.slice(-4)).toEqual(['r3-points', 'r3-scores', 'r3-scores-2', 'final'])
   })
 

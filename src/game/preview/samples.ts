@@ -1,5 +1,13 @@
 import { finalPageCount, finalPageOf, pageCount, pageOf } from '../pages'
-import type { FinalRow, Guess, ScoreRow, SlideMedia, SlidePayload, Team } from '../slide-types'
+import type {
+  FinalReveal,
+  FinalRow,
+  Guess,
+  ScoreRow,
+  SlideMedia,
+  SlidePayload,
+  Team,
+} from '../slide-types'
 
 export type Sample = { label: string; payload: SlidePayload }
 
@@ -250,6 +258,20 @@ const designSamples: Sample[] = [
   },
 ]
 
+function finalRevealSamples(): Sample[] {
+  const design = designSamples.find((sample) => sample.payload.kind === 'final')!.payload
+  const stages: [string, FinalReveal][] = [
+    ['przed odsłonięciem', { places: [], rest: false }],
+    ['3. miejsce', { places: [3], rest: false }],
+    ['2. miejsce', { places: [2, 3], rest: false }],
+    ['1. miejsce', { places: [1, 2, 3], rest: false }],
+  ]
+  return stages.map(([label, reveal]) => ({
+    label: `Wyniki · odsłanianie · ${label}`,
+    payload: { ...design, reveal } as SlidePayload,
+  }))
+}
+
 const extraSamples: Sample[] = [
   ...designSamples,
   {
@@ -467,6 +489,7 @@ const baseSamples: Sample[] = [
       })),
     },
   },
+  ...finalRevealSamples(),
   {
     label: 'Odpowiedzi · długie odpowiedzi i nazwy',
     payload: {

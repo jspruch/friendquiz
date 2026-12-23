@@ -699,7 +699,7 @@ test('ends the game after a confirmation', async () => {
   expect(mocks.finishGame.mock.calls[0]).toEqual(['sess-1'])
 })
 
-test('keeps the final results on the screen when the game ends on them', async () => {
+test('keeps the whole final results on the screen when the game ends before the podium is revealed', async () => {
   const { onEnded } = setup('final')
   await userEvent.click(screen.getByRole('button', { name: 'Zakończ grę' }))
   const dialog = await screen.findByRole('alertdialog')
@@ -709,6 +709,14 @@ test('keeps the final results on the screen when the game ends on them', async (
   expect(id).toBe('sess-1')
   expect(payload.kind).toBe('final')
   expect(payload.rows.map((row: { team: { name: string } }) => row.team.name)).toEqual(['Lisy', 'Wilki'])
+  expect('reveal' in payload).toBe(false)
+})
+
+test('shows the final results once in the slide list while the podium is revealed', () => {
+  setup('final-place-1')
+  const list = screen.getByRole('complementary', { name: 'Slajdy' })
+  expect(list.querySelector('[aria-current="step"]')?.textContent).toBe('Wyniki końcowe')
+  expect(list.textContent).not.toContain('1. miejsce')
 })
 
 test('writes no final results when the game ends on another slide', async () => {

@@ -14,8 +14,11 @@ test.each([
   ['tb2', { kind: 'tiebreak', number: 2 }],
   ['tb1-guesses', { kind: 'tiebreak-guesses', number: 1 }],
   ['tb3-answer', { kind: 'tiebreak-answer', number: 3 }],
-  ['final', { kind: 'final', page: 1 }],
-  ['final-4', { kind: 'final', page: 4 }],
+  ['final', { kind: 'final', page: 1, stage: 'none' }],
+  ['final-place-3', { kind: 'final', page: 1, stage: 3 }],
+  ['final-place-1', { kind: 'final', page: 1, stage: 1 }],
+  ['final-rest', { kind: 'final', page: 1, stage: 'rest' }],
+  ['final-4', { kind: 'final', page: 4, stage: 'all' }],
 ])('reads the step key %s', (key, expected) => {
   expect(parseStepKey(key)).toEqual(expected)
 })

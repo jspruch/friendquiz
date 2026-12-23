@@ -8,6 +8,7 @@ import {
   indexOfKey,
   payloadForKey,
   resetClip,
+  wholeFinalPayload,
   type GameData,
 } from './step-payload'
 
@@ -100,7 +101,57 @@ test('plays the bonus question in every game, right after the last question of c
     'final',
   ])
   expect(slides.length).toBe(1 + 2 * (3 * 6 + 3) + (3 * 6 + 4) + 1)
-  expect(steps.length).toBe(slides.length + 3 * 15)
+  expect(steps.length).toBe(slides.length + 3 * 15 + 1)
+})
+
+const fourTeams = [
+  { id: 't1', name: 'Lisy', position: 1 },
+  { id: 't2', name: 'Wilki', position: 2 },
+  { id: 't3', name: 'Sowy', position: 3 },
+  { id: 't4', name: 'Żubry', position: 4 },
+]
+
+const fourPlaces = pointsOf({ t1: { 7: 5 }, t2: { 7: 4 }, t3: { 7: 3 }, t4: { 7: 1 } })
+
+test('reveals the podium of the final results one place at a time, the other places last', async () => {
+  const data = dataOf({ teams: fourTeams, points: fourPlaces })
+  const keys = buildSteps(data).map((step) => step.key)
+  expect(keys.slice(keys.indexOf('final'))).toEqual([
+    'final',
+    'final-place-3',
+    'final-place-2',
+    'final-place-1',
+    'final-rest',
+  ])
+  const reveal = async (key: string) => {
+    const payload = await payloadForKey(key, data, sign)
+    if (payload?.kind !== 'final') throw new Error('wrong kind')
+    return payload.reveal
+  }
+  expect(await reveal('final')).toEqual({ places: [], rest: false })
+  expect(await reveal('final-place-3')).toEqual({ places: [3], rest: false })
+  expect(await reveal('final-place-2')).toEqual({ places: [2, 3], rest: false })
+  expect(await reveal('final-place-1')).toEqual({ places: [1, 2, 3], rest: false })
+  expect(await reveal('final-rest')).toEqual({ places: [1, 2, 3], rest: true })
+})
+
+test('skips the reveal of a podium place nobody holds', () => {
+  const tied = pointsOf({ t1: { 7: 5 }, t2: { 7: 5 }, t3: { 7: 3 }, t4: { 7: 1 } })
+  const keys = buildSteps(dataOf({ teams: fourTeams, points: tied })).map((step) => step.key)
+  expect(keys.filter((key) => key.startsWith('final'))).toEqual([
+    'final',
+    'final-place-3',
+    'final-place-1',
+    'final-rest',
+  ])
+})
+
+test('writes the whole final results when the game ends on the podium reveal', () => {
+  const data = dataOf({ teams: fourTeams, points: fourPlaces })
+  const whole = wholeFinalPayload('final-place-3', data)
+  expect(whole?.kind).toBe('final')
+  expect(whole && 'reveal' in whole).toBe(false)
+  expect(wholeFinalPayload('c1q1', data)).toBeNull()
 })
 
 test('shows the answers of a round one more at a time, column by column', async () => {
@@ -163,7 +214,8 @@ test('falls back to the closest earlier step for a key that is no longer there',
   const steps = buildSteps(dataOf())
   const last = indexOfKey(steps, 'r1-scores')
   expect(indexOfKey(steps, 'r1-scores-2')).toBe(last)
-  expect(indexOfKey(steps, 'final-3')).toBe(indexOfKey(steps, 'final'))
+  expect(indexOfKey(steps, 'final-3')).toBe(indexOfKey(steps, 'final-place-1'))
+  expect(indexOfKey(steps, 'final-place-3')).toBe(indexOfKey(steps, 'final'))
 })
 
 test('falls back to the start for a key it does not know', () => {

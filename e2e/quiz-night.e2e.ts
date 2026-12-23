@@ -236,11 +236,28 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     expect(fake.db.guesses).toHaveLength(4)
   })
 
-  await test.step('show the final results, end the game and keep the podium', async () => {
+  await test.step('reveal the podium from third place to first, then the others, end the game and keep it', async () => {
     await next()
     await tvShows('Zwycięzcy wieczoru')
+    const shownTeams = async () => {
+      const text = await screenText(tv)
+      return ['Alfa', 'Beta', 'Gamma', 'Delta'].filter((name) => text.includes(name))
+    }
+    await expect.poll(() => fake.session().current_slide).toBe('final')
+    await expect.poll(shownTeams).toEqual([])
+
+    await next()
+    await expect.poll(shownTeams).toEqual(['Gamma'])
+    await next()
+    await expect.poll(shownTeams).toEqual(['Alfa', 'Gamma'])
+    await next()
+    await expect.poll(shownTeams).toEqual(['Alfa', 'Beta', 'Gamma'])
+    expect(await screenText(tv)).not.toContain('Nagroda pocieszenia')
+
+    await next()
+    await expect.poll(shownTeams).toEqual(['Alfa', 'Beta', 'Gamma', 'Delta'])
     await expect.poll(() => screenText(tv)).toContain('Alfa 29 pkt 2 Beta 29 pkt 1 Gamma 18 pkt 3')
-    expect(await screenText(tv)).toContain('Nagroda pocieszenia: Delta')
+    await expect.poll(() => screenText(tv)).toContain('Nagroda pocieszenia: Delta')
 
     await host.getByRole('button', { name: 'Zakończ grę' }).first().click()
     await host.getByRole('alertdialog').getByRole('button', { name: 'Zakończ grę' }).click()

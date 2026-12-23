@@ -1,4 +1,4 @@
-import { buildSequence } from './sequence'
+import { ALL_PODIUM_PLACES, buildSequence } from './sequence'
 import type { SlidePayload } from './slide-types'
 
 function paged(base: string, page: number): string {
@@ -31,6 +31,8 @@ const order = buildSequence({
   scorePages: [99, 99, 99],
   finalPages: 99,
   tieBreakers: 1,
+  podiumPlaces: ALL_PODIUM_PLACES,
+  finalRest: true,
 })
   .filter((step) => step.audience === step.key)
   .map((step) => step.key)

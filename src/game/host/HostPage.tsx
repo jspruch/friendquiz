@@ -21,7 +21,7 @@ import { ScoreEntry } from './ScoreEntry'
 import { SlideList } from './SlideList'
 import { TeamNamesDialog } from './TeamNamesDialog'
 import { parseStepKey } from '@/game/step-key'
-import { payloadForKey, teamsOf, tieBreaker } from './step-payload'
+import { teamsOf, tieBreaker, wholeFinalPayload } from './step-payload'
 import { usePresenter, type RemoteSession } from './use-presenter'
 
 type Dialog = 'teams' | 'end' | null
@@ -273,10 +273,7 @@ function HostPageContent({
 
   async function endGame() {
     try {
-      const key = shownStep?.audience ?? ''
-      const results = key.startsWith('final')
-        ? await payloadForKey(key, data, () => Promise.reject(new Error('No media on this slide')))
-        : null
+      const results = wholeFinalPayload(shownStep?.audience ?? '', data)
       if (results) await finishGame(session.id, results)
       else await finishGame(session.id)
     } catch (failure) {

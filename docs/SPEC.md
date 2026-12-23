@@ -86,9 +86,12 @@ for round in 1..3:
   Reveal answer 1..15 (each press shows one more answer, column by column)
   if round 1 or 2: [admin-only: score entry]  →  Scoreboard
   if round 3: [admin-only: score entry and tie-breaker guesses]  →  Tie-breaker answer
-Final results
+Final results (empty podium), then 3rd place, 2nd place, 1st place, the other places
+Final results, further pages
 ```
 This gives 63 audience slides (more when the scoreboards or final results need more pages), plus 15 reveal steps on each answers slide. A reveal changes the slide in place: the questions stay, the answer line of each question is kept empty until its turn and the answer fades in. Previous hides the last revealed answer again, and the presenter's slide list and slide counter show the answers slide once.
+
+The first page of the final results is revealed the same way. It opens with the title and an empty floor; each press raises the next podium place out of the floor (3rd, then 2nd, then 1st), and the team names, points and crown fade in after the block. The last press brings in the table of the other places from the side, with the consolation prize and the tie note (with 3 teams or fewer these come with the 1st place). A place nobody holds is skipped, and teams that share a place rise together. Ending the game on any of these steps leaves the whole podium on the screen.
 
 ## Data model (Postgres)
 ```

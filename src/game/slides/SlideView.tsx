@@ -59,6 +59,7 @@ export function SlideBody({ payload, clip, still }: Props) {
           total={payload.total}
           tie={payload.tie ?? false}
           consolation={payload.consolation ?? []}
+          reveal={payload.reveal}
         />
       )
   }

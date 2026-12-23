@@ -12,7 +12,11 @@ type SequenceInput = {
   scorePages: [number, number, number]
   finalPages: number
   tieBreakers: number
+  podiumPlaces: number[]
+  finalRest: boolean
 }
+
+export const ALL_PODIUM_PLACES = [1, 2, 3]
 
 const QUESTIONS_PER_CATEGORY = 5
 const ROUNDS = [1, 2, 3] as const
@@ -77,8 +81,16 @@ export function buildSequence(input: SequenceInput): Step[] {
     }
   }
 
-  for (let page = 1; page <= input.finalPages; page += 1) {
-    player(pageKey('final', page), 'Wyniki końcowe')
+  const results = 'Wyniki końcowe'
+  player('final', results)
+  for (const place of [3, 2, 1]) {
+    if (input.podiumPlaces.includes(place)) {
+      player(`final-place-${place}`, `${results} · ${place}. miejsce`, 'reveal')
+    }
+  }
+  if (input.finalRest) player('final-rest', `${results} · pozostałe miejsca`, 'reveal')
+  for (let page = 2; page <= input.finalPages; page += 1) {
+    player(pageKey('final', page), results)
   }
 
   return steps

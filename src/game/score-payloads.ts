@@ -7,7 +7,7 @@ import {
   type Points,
   type TieBreakResult,
 } from './scoring'
-import type { FinalRow, ScoreRow, SlidePayload, Team } from './slide-types'
+import type { FinalReveal, FinalRow, ScoreRow, SlidePayload, Team } from './slide-types'
 
 export function scoreboardPayload(
   quizName: string,
@@ -55,7 +55,12 @@ export function tieBreakAnswerPayload(
   }
 }
 
-export function finalPayload(quizName: string, result: TieBreakResult, page: number): SlidePayload {
+export function finalPayload(
+  quizName: string,
+  result: TieBreakResult,
+  page: number,
+  reveal?: FinalReveal,
+): SlidePayload {
   const rows: FinalRow[] = result.final.map((row) => ({
     team: row.team,
     place: row.place,
@@ -71,5 +76,6 @@ export function finalPayload(quizName: string, result: TieBreakResult, page: num
     total: rows.length,
     tie: result.unresolved,
     consolation: page === 1 ? result.consolation : [],
+    ...(page === 1 && reveal ? { reveal } : {}),
   }
 }

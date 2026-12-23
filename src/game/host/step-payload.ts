@@ -10,10 +10,10 @@ import {
 import { finalPayload, scoreboardPayload, tieBreakAnswerPayload } from '@/game/score-payloads'
 import { LAST_ROUND_FIRST_CATEGORY } from '@/game/rounds'
 import { settleTieBreak, type Guesses, type Points, type TieBreakResult } from '@/game/scoring'
-import { buildSequence, type Step } from '@/game/sequence'
-import { parseStepKey } from '@/game/step-key'
+import { ALL_PODIUM_PLACES, buildSequence, type Step } from '@/game/sequence'
+import { parseStepKey, type FinalStage } from '@/game/step-key'
 import type { ClipCommand, SessionTeam } from '@/game/session-types'
-import type { Clip, SlidePayload, Team } from '@/game/slide-types'
+import type { Clip, FinalReveal, SlidePayload, Team } from '@/game/slide-types'
 import { teamColor } from '@/game/teams/team-names'
 
 export type GameData = {
@@ -52,14 +52,35 @@ export function resultOf(data: GameData): TieBreakResult {
   return lastRoundEntered ? result : { ...result, unresolved: false }
 }
 
+function podiumPlaces(result: TieBreakResult): number[] {
+  return ALL_PODIUM_PLACES.filter((place) => result.final.some((row) => row.place === place))
+}
+
+function finalReveal(stage: FinalStage, result: TieBreakResult): FinalReveal | undefined {
+  if (stage === 'all') return undefined
+  const places = podiumPlaces(result)
+  if (stage === 'none') return { places: [], rest: false }
+  if (stage === 'rest') return { places, rest: true }
+  return { places: places.filter((place) => place >= stage), rest: false }
+}
+
 export function buildSteps(data: GameData): Step[] {
   const pages = pageCount(data.teams.length)
+  const result = resultOf(data)
   return buildSequence({
     categories: data.categories.map(({ position, name }) => ({ position, name })),
     scorePages: [pages, pages, pages],
-    finalPages: finalPageCount(resultOf(data).final),
+    finalPages: finalPageCount(result.final),
     tieBreakers: tieBreaker(data) ? 1 : 0,
+    podiumPlaces: podiumPlaces(result),
+    finalRest: result.final.some((row) => row.place > 3),
   })
+}
+
+export function wholeFinalPayload(key: string, data: GameData): SlidePayload | null {
+  const parsed = parseStepKey(key)
+  if (parsed?.kind !== 'final') return null
+  return finalPayload(data.quizName, resultOf(data), parsed.page)
 }
 
 function allKeys(tieBreakers: number): string[] {
@@ -68,6 +89,8 @@ function allKeys(tieBreakers: number): string[] {
     scorePages: [99, 99, 99],
     finalPages: 99,
     tieBreakers,
+    podiumPlaces: ALL_PODIUM_PLACES,
+    finalRest: true,
   }).map((step) => step.key)
 }
 
@@ -154,7 +177,12 @@ export async function payloadForKey(
       return tieBreakAnswerPayload(data.quizName, resultOf(data), data.guesses)
 
     case 'final':
-      return finalPayload(data.quizName, resultOf(data), parsed.page)
+      return finalPayload(
+        data.quizName,
+        resultOf(data),
+        parsed.page,
+        finalReveal(parsed.stage, resultOf(data)),
+      )
 
     case 'points':
     case 'tiebreak-guesses':

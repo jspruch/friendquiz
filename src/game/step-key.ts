@@ -8,7 +8,9 @@ export type StepKey =
   | { kind: 'tiebreak'; number: number }
   | { kind: 'tiebreak-guesses'; number: number }
   | { kind: 'tiebreak-answer'; number: number }
-  | { kind: 'final'; page: number }
+  | { kind: 'final'; page: number; stage: FinalStage }
+
+export type FinalStage = 'none' | 1 | 2 | 3 | 'rest' | 'all'
 
 const PATTERNS: [RegExp, (match: RegExpExecArray) => StepKey][] = [
   [/^lobby$/, () => ({ kind: 'lobby' })],
@@ -26,7 +28,18 @@ const PATTERNS: [RegExp, (match: RegExpExecArray) => StepKey][] = [
   [/^tb(\d)$/, (m) => ({ kind: 'tiebreak', number: Number(m[1]) })],
   [/^tb(\d)-guesses$/, (m) => ({ kind: 'tiebreak-guesses', number: Number(m[1]) })],
   [/^tb(\d)-answer$/, (m) => ({ kind: 'tiebreak-answer', number: Number(m[1]) })],
-  [/^final(?:-(\d+))?$/, (m) => ({ kind: 'final', page: m[1] ? Number(m[1]) : 1 })],
+  [
+    /^final-place-([123])$/,
+    (m) => ({ kind: 'final', page: 1, stage: Number(m[1]) as 1 | 2 | 3 }),
+  ],
+  [/^final-rest$/, () => ({ kind: 'final', page: 1, stage: 'rest' })],
+  [
+    /^final(?:-(\d+))?$/,
+    (m) => {
+      const page = m[1] ? Number(m[1]) : 1
+      return { kind: 'final', page, stage: page === 1 ? 'none' : 'all' }
+    },
+  ],
 ]
 
 export function parseStepKey(key: string): StepKey | null {

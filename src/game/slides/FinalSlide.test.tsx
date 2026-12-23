@@ -17,7 +17,14 @@ function distinct(count: number) {
   return Array.from({ length: count }, (_, index) => row(index, index + 1))
 }
 
-function show(rows: FinalRow[], page = 1, pages = 1, total = 30, tie = false) {
+function show(
+  rows: FinalRow[],
+  page = 1,
+  pages = 1,
+  total = 30,
+  tie = false,
+  more: Partial<Parameters<typeof FinalSlide>[0]> = {},
+) {
   return render(
     <FinalSlide
       quizName="Świąteczny Quiz 2026"
@@ -26,9 +33,12 @@ function show(rows: FinalRow[], page = 1, pages = 1, total = 30, tie = false) {
       pages={pages}
       total={total}
       tie={tie}
+      {...more}
     />,
   )
 }
+
+const shownOf = (name: string) => step(name).closest('[data-shown]')?.getAttribute('data-shown')
 
 const TIE_NOTE = 'Remis bez rozstrzygnięcia – drużyny dzielą miejsce.'
 
@@ -42,8 +52,12 @@ function step(name: string) {
   return screen.getByText(name).parentElement as HTMLElement
 }
 
-function stepBox(name: string) {
+function stepFrame(name: string) {
   return step(name).lastElementChild as HTMLElement
+}
+
+function stepBox(name: string) {
+  return stepFrame(name).querySelector('[data-block]') as HTMLElement
 }
 
 test('shows the header, the title and the maximum points', () => {
@@ -80,7 +94,7 @@ test('colours the steps gold, silver and bronze with the team colour on top', ()
 
 test('makes the winner step the highest', () => {
   show(distinct(6))
-  const height = (name: string) => parseInt(stepBox(name).style.height)
+  const height = (name: string) => parseInt(stepFrame(name).style.height)
   expect(height('Drużyna 1')).toBeGreaterThan(height('Drużyna 2'))
   expect(height('Drużyna 2')).toBeGreaterThan(height('Drużyna 3'))
 })
@@ -136,8 +150,8 @@ test('puts teams that share a place on the same step with the same number', () =
   const second = stepBox('Drużyna 2')
   expect(first.textContent).toBe('1')
   expect(second.textContent).toBe('1')
-  expect(first.style.height).toBe(second.style.height)
-  expect(first.parentElement?.parentElement).toBe(second.parentElement?.parentElement)
+  expect(stepFrame('Drużyna 1').style.height).toBe(stepFrame('Drużyna 2').style.height)
+  expect(first.closest('[data-step]')).toBe(second.closest('[data-step]'))
   expect(stepBox('Drużyna 3').textContent).toBe('3')
   expect(document.querySelectorAll('[data-step]').length).toBe(2)
 })
@@ -239,4 +253,50 @@ test('shows a 60-character team name on the podium and in the table', () => {
   )
   show(rows)
   expect(screen.getAllByText(name).length).toBe(2)
+})
+
+test('keeps every podium place hidden in its place before the reveal starts', () => {
+  show(distinct(6), 1, 1, 6, false, { reveal: { places: [], rest: false } })
+  for (const name of ['Drużyna 1', 'Drużyna 2', 'Drużyna 3']) {
+    expect(shownOf(name)).toBe('false')
+    expect(stepBox(name).className).toContain('translate-y-full')
+    expect(stepBox(name).className).toContain('invisible')
+  }
+  expect(stepFrame('Drużyna 1').style.height).toBe('360px')
+  expect(document.querySelector('[data-rest]')?.className).toContain('invisible')
+})
+
+test('raises the third place first and keeps the others down', () => {
+  show(distinct(6), 1, 1, 6, false, { reveal: { places: [3], rest: false } })
+  expect(shownOf('Drużyna 3')).toBe('true')
+  expect(stepBox('Drużyna 3').className).toContain('translate-y-0')
+  expect(stepBox('Drużyna 3').className).toContain('motion-reduce:transition-none')
+  expect(shownOf('Drużyna 2')).toBe('false')
+  expect(shownOf('Drużyna 1')).toBe('false')
+  expect(screen.getByText('Drużyna 3').className).toContain('delay-400')
+})
+
+test('shows the other places and the prize only at the last step', () => {
+  const consolation = [{ id: 't4', name: 'Drużyna 5', color: 4 }]
+  show(distinct(6), 1, 1, 6, false, { reveal: { places: [1, 2, 3], rest: false }, consolation })
+  expect(shownOf('Drużyna 1')).toBe('true')
+  expect(document.querySelector('[data-rest]')?.className).toContain('invisible')
+  expect(document.querySelector('[data-note]')?.className).toContain('invisible')
+  show(distinct(6), 1, 1, 6, false, { reveal: { places: [1, 2, 3], rest: true }, consolation })
+  expect(document.querySelectorAll('[data-rest]')[1].className).toContain('visible translate-x-0')
+  expect(document.querySelectorAll('[data-note]')[1].className).toContain('visible opacity-100')
+})
+
+test('shows the prize under the podium with the first place when nobody else is left', () => {
+  const consolation = [{ id: 't2', name: 'Drużyna 3', color: 2 }]
+  show(distinct(3), 1, 1, 3, false, { reveal: { places: [2, 3], rest: false }, consolation })
+  expect(document.querySelector('[data-note]')?.className).toContain('invisible')
+  show(distinct(3), 1, 1, 3, false, { reveal: { places: [1, 2, 3], rest: false }, consolation })
+  expect(document.querySelectorAll('[data-note]')[1].className).toContain('visible')
+})
+
+test('shows everything at once when the payload has no reveal', () => {
+  show(distinct(6))
+  for (const name of ['Drużyna 1', 'Drużyna 2', 'Drużyna 3']) expect(shownOf(name)).toBe('true')
+  expect(document.querySelector('[data-rest]')?.className).toContain('visible')
 })

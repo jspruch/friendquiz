@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { FinalRow, Team } from '../slide-types'
+import type { FinalReveal, FinalRow, Team } from '../slide-types'
 import { chromeOf } from './chrome'
 import { FitText } from './FitText'
 import { SlideShell } from './SlideShell'
@@ -17,6 +17,12 @@ const STEPS = [
   { place: 1, order: 1, color: '#FBBF24', height: 360, name: 30, points: 44 },
   { place: 3, order: 2, color: '#D97706', height: 230, name: 24, points: 34 },
 ]
+const rise = 'transition-[translate] duration-600 ease-out motion-reduce:transition-none'
+const fade = 'transition-[opacity] duration-350 ease-out motion-reduce:transition-none'
+
+function shownClass(shown: boolean, base: string, after = 'delay-400') {
+  return `${base} ${shown ? `visible opacity-100 ${after}` : 'invisible opacity-0'}`
+}
 
 function Crown() {
   return (
@@ -26,36 +32,52 @@ function Crown() {
   )
 }
 
-function Block({ row, step }: { row: FinalRow; step: (typeof STEPS)[number] }) {
+function Block({
+  row,
+  step,
+  shown,
+}: {
+  row: FinalRow
+  step: (typeof STEPS)[number]
+  shown: boolean
+}) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col items-center gap-[10px]">
-      {step.place === 1 && <Crown />}
+    <div data-shown={shown} className="flex min-w-0 flex-1 flex-col items-center gap-[10px]">
+      {step.place === 1 && (
+        <div className={shownClass(shown, fade)}>
+          <Crown />
+        </div>
+      )}
       <FitText
         as="div"
         text={row.team.name}
         max={step.name}
         min={NAME_MIN}
-        className="w-full truncate text-center font-extrabold"
+        className={shownClass(shown, `w-full truncate text-center font-extrabold ${fade}`)}
         style={{ lineHeight: '1.2' }}
       />
-      <div className="font-extrabold text-[#FBBF24]" style={{ fontSize: step.points }}>
+      <div
+        className={shownClass(shown, `font-extrabold text-[#FBBF24] ${fade}`)}
+        style={{ fontSize: step.points }}
+      >
         {row.total} <span className="text-[18px] font-medium text-[#C7D2FE]">pkt</span>
       </div>
-      <div
-        className="flex w-full items-start justify-center border-t-8 pt-[16px] text-[64px] font-extrabold text-[#1E1B4B]"
-        style={{
-          height: step.height,
-          backgroundColor: step.color,
-          borderTopColor: teamColor(row.team.color),
-        }}
-      >
-        {step.place}
+      <div className="w-full overflow-hidden" style={{ height: step.height }}>
+        <div
+          data-block
+          className={`flex h-full w-full items-start justify-center border-t-8 pt-[16px] text-[64px] font-extrabold text-[#1E1B4B] ${rise} ${
+            shown ? 'visible translate-y-0' : 'invisible translate-y-full'
+          }`}
+          style={{ backgroundColor: step.color, borderTopColor: teamColor(row.team.color) }}
+        >
+          {step.place}
+        </div>
       </div>
     </div>
   )
 }
 
-function Podium({ rows }: { rows: FinalRow[] }) {
+function Podium({ rows, places }: { rows: FinalRow[]; places: number[] | null }) {
   const steps = STEPS.map((step) => ({ step, rows: rows.filter((row) => row.place === step.place) }))
     .filter((entry) => entry.rows.length > 0)
     .sort((a, b) => a.step.order - b.step.order)
@@ -69,7 +91,12 @@ function Podium({ rows }: { rows: FinalRow[] }) {
           style={{ flex: `0 1 ${sharing.length === 1 ? 260 : sharing.length * 170}px` }}
         >
           {sharing.map((row) => (
-            <Block key={row.team.id} row={row} step={step} />
+            <Block
+              key={row.team.id}
+              row={row}
+              step={step}
+              shown={places === null || places.includes(step.place)}
+            />
           ))}
         </div>
       ))}
@@ -181,6 +208,7 @@ type FinalProps = {
   total: number
   tie?: boolean
   consolation?: Team[]
+  reveal?: FinalReveal
 }
 
 export function FinalSlide(props: FinalProps & { quizName: string }) {
@@ -192,7 +220,7 @@ export function FinalSlide(props: FinalProps & { quizName: string }) {
   )
 }
 
-export function FinalBody({ rows, page, total, tie = false, consolation = [] }: FinalProps) {
+export function FinalBody({ rows, page, total, tie = false, consolation = [], reveal }: FinalProps) {
   if (page > 1) {
     return (
       <>
@@ -215,9 +243,15 @@ export function FinalBody({ rows, page, total, tie = false, consolation = [] }: 
 
   const podium = rows.filter((row) => row.place <= 3)
   const others = rows.filter((row) => row.place > 3)
+  const places = reveal ? reveal.places : null
+  const restShown = !reveal || reveal.rest
+  const complete =
+    !reveal ||
+    reveal.rest ||
+    (others.length === 0 && podium.every((row) => reveal.places.includes(row.place)))
   const note =
     tie || consolation.length > 0 ? (
-      <>
+      <div data-note className={shownClass(complete, fade, others.length === 0 ? 'delay-400' : 'delay-200')}>
         {consolation.length > 0 && (
           <p className="mt-[8px] text-[15px] wrap-anywhere text-white">
             <span className="font-bold text-[#FBBF24]">Nagroda pocieszenia:</span>{' '}
@@ -229,7 +263,7 @@ export function FinalBody({ rows, page, total, tie = false, consolation = [] }: 
             Remis bez rozstrzygnięcia – drużyny dzielą miejsce.
           </p>
         )}
-      </>
+      </div>
     ) : null
   return (
     <>
@@ -239,11 +273,16 @@ export function FinalBody({ rows, page, total, tie = false, consolation = [] }: 
         </h1>
         <div className="flex min-h-0 flex-1 items-end gap-[48px]">
           <div className="flex min-w-0 flex-1 flex-col">
-            <Podium rows={podium} />
+            <Podium rows={podium} places={places} />
             {others.length === 0 && note}
           </div>
           {others.length > 0 && (
-            <div className="flex w-[440px] flex-none flex-col gap-[12px]">
+            <div
+              data-rest
+              className={`flex w-[440px] flex-none flex-col gap-[12px] transition-[opacity,translate] duration-500 ease-out motion-reduce:transition-none ${
+                restShown ? 'visible translate-x-0 opacity-100' : 'invisible translate-x-6 opacity-0'
+              }`}
+            >
               <h2 className="text-[18px] font-bold text-[#C7D2FE]">Pozostałe miejsca</h2>
               <FinalTable rows={others} budget={FIRST_PAGE_BUDGET} widths={NARROW_COLUMNS} />
               {note}

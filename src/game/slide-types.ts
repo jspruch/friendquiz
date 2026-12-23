@@ -16,6 +16,7 @@ export type ScoreRow = {
   total: number
 }
 export type FinalRow = { team: Team; place: number; rounds: [number, number, number]; total: number }
+export type FinalReveal = { places: number[]; rest: boolean }
 export type Guess = {
   team: Team
   guess: number | null
@@ -65,4 +66,5 @@ export type SlidePayload =
       total: number
       tie?: boolean
       consolation?: Team[]
+      reveal?: FinalReveal
     }
