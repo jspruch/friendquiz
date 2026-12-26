@@ -1,3 +1,4 @@
+import { choiceOptions, correctAnswer } from '@/editor/choice'
 import type { Category } from '@/editor/editor-data'
 import type { Question } from '@/editor/types'
 import { youTubeId } from '@/editor/youtube'
@@ -49,6 +50,7 @@ export function questionPayload(
     number: question.position,
     text: question.text,
     media: mediaOf(question, mediaUrl),
+    ...(question.question_type === 'choice' ? { options: choiceOptions(question) } : {}),
   }
 }
 
@@ -72,7 +74,7 @@ export function answersPayload(
       name: category.name,
       items: byPosition(questions.filter((q) => q.category_id === category.id)).map((q) => {
         order += 1
-        return { question: q.text, answer: order <= shown ? q.answer : null }
+        return { question: q.text, answer: order <= shown ? correctAnswer(q) : null }
       }),
     })),
   }

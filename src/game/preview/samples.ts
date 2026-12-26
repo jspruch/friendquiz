@@ -52,6 +52,10 @@ function question(
   return { kind: 'question', categoryPosition, categoryName, number, text, media }
 }
 
+function choice(payload: SlidePayload, options: [string, string, string]): SlidePayload {
+  return { ...payload, options } as SlidePayload
+}
+
 const answerRows = [
   ['Z jakiego filmu pochodzi ten kadr?', 'Kevin sam w domu'],
   ['Jaka piosenka leci w tej scenie?', 'Jingle Bell Rock'],
@@ -467,6 +471,29 @@ const baseSamples: Sample[] = [
   {
     label: 'Pytanie z obrazem · jedno słowo 100 znaków',
     payload: question(1, wide, { type: 'image', url: imageUrl }),
+  },
+  {
+    label: 'Pytanie A/B/C',
+    payload: choice(question(2, 'W którym roku ukazał się film „Kevin sam w domu”?'), ['1988', '1990', '1992']),
+  },
+  {
+    label: 'Pytanie A/B/C · długie odpowiedzi',
+    payload: choice(question(2, words(200)), [words(200), wide, 'Rzym']),
+  },
+  {
+    label: 'Pytanie A/B/C z obrazem',
+    payload: choice(
+      question(1, 'Z jakiego filmu pochodzi ten kadr?', { type: 'image', url: imageUrl }),
+      ['Kevin sam w domu', 'Grinch: Świąt nie będzie', 'To właśnie miłość'],
+    ),
+  },
+  {
+    label: 'Pytanie A/B/C z filmem',
+    payload: choice(question(2, 'Kto śpiewa tę piosenkę?', clip('aqz-KE-bpKQ')), ['Mariah Carey', 'Wham!', 'Michael Bublé']),
+  },
+  {
+    label: 'Pytanie A/B/C z obrazem · 500 znaków',
+    payload: choice(question(1, words(500), { type: 'image', url: imageUrl }), [words(200), words(200), words(200)]),
   },
   {
     label: 'Pytanie z obrazem · bez treści',

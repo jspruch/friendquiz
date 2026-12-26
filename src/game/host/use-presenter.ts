@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSaveTracker } from '@/editor/autosave'
+import { correctAnswer } from '@/editor/choice'
 import { CATEGORIES_PER_ROUND } from '@/game/rounds'
 import { updateScreen } from '@/game/session-data'
 import type { ClipCommand } from '@/game/session-types'
@@ -449,11 +450,10 @@ export function usePresenter({
     const parsed = parseStepKey(steps[shownIndex]?.audience ?? '')
     if (parsed?.kind === 'question') {
       const category = data.categories.find((item) => item.position === parsed.category)
-      return (
-        data.questions.find(
-          (item) => item.category_id === category?.id && item.position === parsed.question,
-        )?.answer ?? null
+      const question = data.questions.find(
+        (item) => item.category_id === category?.id && item.position === parsed.question,
       )
+      return question ? correctAnswer(question) : null
     }
     if (parsed?.kind === 'tiebreak') {
       const value = parsed.number === 1 ? tieBreaker(data)?.answer_number : null

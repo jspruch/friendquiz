@@ -17,6 +17,7 @@ export const CATEGORY_NAMES = [
 export const TIE_BREAKER = { text: 'Ile metrów ma najwyższy szczyt Polski?', number: 2499 }
 
 export const CLIP_URL = 'https://www.youtube.com/watch?v=aqz-KE-bpKQ'
+export const CHOICE_OPTIONS = ['Paryż', 'Londyn', 'Rzym']
 export const CLIP_CATEGORY = 3
 export const IMAGE_CATEGORY = 1
 

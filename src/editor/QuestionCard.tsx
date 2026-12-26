@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { useAutosavedValue } from './autosave'
 import { isBlank } from './blank'
+import { ChoiceOptions } from './ChoiceOptions'
 import { clearButtonId } from './clear-button-id'
 import { MediaSection } from './MediaSection'
 import { mediaTag } from './media-tag'
+import { SegmentedSwitch } from './SegmentedSwitch'
 import type { Question, QuestionPatch } from './types'
 import { useAutosavedText } from './useAutosavedText'
+
+const typeOptions: { value: Question['question_type']; label: string }[] = [
+  { value: 'open', label: 'Otwarte' },
+  { value: 'choice', label: 'A/B/C' },
+]
 
 const moveButtonClass =
   'flex-none rounded-[8px] border-border bg-card p-0 text-[13.333px] font-normal text-secondary-foreground'
@@ -39,6 +47,13 @@ export function QuestionCard({
   )
   const answer = useAutosavedText(`question:${question.id}:answer`, question.answer, (value) =>
     onChange({ answer: value }),
+  )
+
+  const questionType = useAutosavedValue(
+    `question:${question.id}:question_type`,
+    question.question_type,
+    (value) => onChange({ question_type: value }),
+    { delayMs: 0 },
   )
 
   const tag = mediaTag(question.media_type, isBlank(text.value))
@@ -99,6 +114,15 @@ export function QuestionCard({
           </Button>
         </div>
       </div>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="text-[13px] font-semibold text-muted-foreground">Typ pytania</span>
+        <SegmentedSwitch
+          label="Typ pytania"
+          options={typeOptions}
+          value={questionType.value}
+          onSelect={questionType.setValue}
+        />
+      </div>
       <label className={labelClass}>
         Treść pytania
         <textarea
@@ -109,15 +133,19 @@ export function QuestionCard({
           className={`resize-y rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 xl:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
         />
       </label>
-      <label className={labelClass}>
-        Poprawna odpowiedź
-        <Input
-          type="text"
-          maxLength={200}
-          {...answer}
-          className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-base xl:text-[15px] ${phone ? 'px-3': 'px-3.5'}`}
-        />
-      </label>
+      {questionType.value === 'choice' ? (
+        <ChoiceOptions question={question} onChange={onChange} labelClass={labelClass} phone={phone} />
+      ) : (
+        <label className={labelClass}>
+          Poprawna odpowiedź
+          <Input
+            type="text"
+            maxLength={200}
+            {...answer}
+            className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-base xl:text-[15px] ${phone ? 'px-3': 'px-3.5'}`}
+          />
+        </label>
+      )}
       <MediaSection question={question} onChange={onChange}>
         {media}
       </MediaSection>

@@ -90,7 +90,12 @@ function isComplete(question: Question) {
         : true
   return (
     (filled(question.text) || question.media_type !== 'none') &&
-    (question.category_id === null ? question.answer_number !== null : filled(question.answer)) &&
+    (question.category_id === null
+      ? question.answer_number !== null
+      : question.question_type === 'choice'
+        ? [question.option_a, question.option_b, question.option_c].every(filled) &&
+          question.correct_option !== null
+        : filled(question.answer)) &&
     media
   )
 }
@@ -103,6 +108,11 @@ function blank(overrides: Partial<Question>): Question {
     text: '',
     answer: '',
     answer_number: null,
+    question_type: 'open',
+    option_a: '',
+    option_b: '',
+    option_c: '',
+    correct_option: null,
     media_type: 'none',
     image_path: null,
     image_name: null,

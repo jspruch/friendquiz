@@ -26,6 +26,7 @@ export function SlideBody({ payload, clip, still }: Props) {
           number={payload.number}
           text={payload.text}
           media={payload.media}
+          options={payload.options}
           clip={clip}
           still={still}
         />

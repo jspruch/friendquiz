@@ -101,6 +101,37 @@ test('shows a big number and the question without media', () => {
   )
 })
 
+const options: [string, string, string] = ['Nakatomi Plaza', 'Empire State', 'Chrysler']
+
+function optionTiles() {
+  const list = screen.getByRole('list', { name: 'Odpowiedzi' })
+  return Array.from(list.querySelectorAll('li')).map((item) => item.textContent)
+}
+
+test('shows the three options of an A/B/C question under the question, lettered A to C', () => {
+  render(textQuestion({ options }))
+  expect(optionTiles()).toEqual(['ANakatomi Plaza', 'BEmpire State', 'CChrysler'])
+})
+
+test('shows no options for an open question', () => {
+  render(textQuestion())
+  expect(screen.queryByRole('list', { name: 'Odpowiedzi' })).toBeNull()
+})
+
+test('shrinks the image to make room for the options', () => {
+  render(imageQuestion({ options }))
+  const frame = (document.querySelector('img') as HTMLImageElement).parentElement as HTMLElement
+  expect(frame.style.width).toBe('720px')
+  expect(frame.style.height).toBe('405px')
+  expect(optionTiles()).toHaveLength(3)
+})
+
+test('keeps the image full size without options', () => {
+  render(imageQuestion())
+  const frame = (document.querySelector('img') as HTMLImageElement).parentElement as HTMLElement
+  expect(frame.style.width).toBe('960px')
+})
+
 test('ends the text layout with a bar in the colour of the category', () => {
   const { container } = render(textQuestion())
   const body = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement

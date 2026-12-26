@@ -12,7 +12,7 @@ export type EditorData = {
 }
 
 const questionColumns =
-  'id, category_id, position, text, answer, answer_number, media_type, image_path, image_name, youtube_url, yt_start, yt_end, yt_sound, yt_autoplay, yt_hide_title, is_complete'
+  'id, category_id, position, text, answer, answer_number, question_type, option_a, option_b, option_c, correct_option, media_type, image_path, image_name, youtube_url, yt_start, yt_end, yt_sound, yt_autoplay, yt_hide_title, is_complete'
 
 export function editorQuery(quizId: string) {
   return queryOptions({
@@ -94,6 +94,11 @@ const clearedQuestion: QuestionPatch = {
   text: '',
   answer: '',
   answer_number: null,
+  question_type: 'open',
+  option_a: '',
+  option_b: '',
+  option_c: '',
+  correct_option: null,
   media_type: 'none',
   image_path: null,
   image_name: null,

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test'
 import {
   CATEGORY_NAMES,
+  CHOICE_OPTIONS,
   PNG,
   TIE_BREAKER,
   answerLeaks,
@@ -111,6 +112,17 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     expect(fake.objects.size).toBe(1)
     expect(fake.overviewOf(quizId).completed_questions).toBe(2)
 
+    await host.getByRole('button', { name: 'Edytuj pytanie 3' }).click()
+    await host.getByLabel('Treść pytania').last().fill(questionText(1, 3))
+    await host.getByRole('radio', { name: 'A/B/C' }).last().click()
+    await expect(host.getByLabel('Poprawna odpowiedź')).toHaveCount(2)
+    for (const [letter, option] of CHOICE_OPTIONS.map((option, index) => ['ABC'[index], option])) {
+      await host.getByLabel(`Odpowiedź ${letter}`, { exact: true }).fill(option)
+    }
+    await host.getByLabel('Odpowiedź B jest poprawna').check()
+    await saved()
+    expect(fake.overviewOf(quizId).completed_questions).toBe(3)
+
     fillQuiz(fake, quizId)
     await host.reload()
     await expect(host.getByText('Struktura · 46/46')).toBeVisible()
@@ -158,6 +170,14 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
       .toContain(64)
     await tvKeepsAnswersSecret()
 
+    await next()
+    await tvShows(questionText(1, 3))
+    await expect(tv.getByRole('list', { name: 'Odpowiedzi' }).getByRole('listitem')).toHaveText(
+      CHOICE_OPTIONS.map((option, index) => `${'ABC'[index]}${option}`),
+    )
+    await expect(host.getByText('B. Londyn')).toBeVisible()
+    expect(JSON.stringify(fake.session().screen)).not.toContain('correct')
+
     await jumpTo('3 · Filmy świąteczne')
     await tvShows('Kategoria 3 z 9')
     await next()
@@ -182,6 +202,8 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
 
     await revealAnswers(1, 1)
     await expect(tv.getByText(questionAnswer(1, 2))).toBeVisible()
+    await expect(tv.getByText('B. Londyn')).toBeVisible()
+    await expect(tv.getByText(questionAnswer(1, 3))).toHaveCount(0)
     await expect(tv.getByText(questionAnswer(4, 1))).toHaveCount(0)
 
     await next()

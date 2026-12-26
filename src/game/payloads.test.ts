@@ -19,6 +19,11 @@ function question(overrides: Partial<Question> = {}): Question {
     text: 'Kto gra Kevina?',
     answer: 'Macaulay Culkin',
     answer_number: null,
+    question_type: 'open',
+    option_a: '',
+    option_b: '',
+    option_c: '',
+    correct_option: null,
     media_type: 'none',
     image_path: null,
     image_name: null,
@@ -54,6 +59,39 @@ describe('questionPayload', () => {
       text: 'Kto gra Kevina?',
       media: null,
     })
+  })
+
+  it('carries the three options of an A/B/C question but not which one is correct', () => {
+    const payload = questionPayload(
+      category,
+      question({
+        question_type: 'choice',
+        option_a: 'Macaulay Culkin',
+        option_b: 'Joe Pesci',
+        option_c: 'Daniel Stern',
+        correct_option: 'a',
+      }),
+      null,
+    )
+    expect(payload).toEqual({
+      kind: 'question',
+      categoryPosition: 3,
+      categoryName: 'Filmy świąteczne',
+      number: 2,
+      text: 'Kto gra Kevina?',
+      media: null,
+      options: ['Macaulay Culkin', 'Joe Pesci', 'Daniel Stern'],
+    })
+    expect(JSON.stringify(payload)).not.toContain('correct')
+  })
+
+  it('leaves out the options of a question switched back to open', () => {
+    const payload = questionPayload(
+      category,
+      question({ question_type: 'open', option_a: 'A', option_b: 'B', option_c: 'C', correct_option: 'b' }),
+      null,
+    )
+    expect(payload).not.toHaveProperty('options')
   })
 
   it('builds the payload of an image question from the given url', () => {
@@ -223,6 +261,24 @@ describe('answersPayload', () => {
     text: 'Dogrywka',
     answer: 'tb-answer',
     answer_number: 5,
+  })
+
+  it('shows the letter and the text of the correct option of an A/B/C question', () => {
+    const withChoice = questions.map((item) =>
+      item.id === 'cat-1-q2'
+        ? {
+            ...item,
+            question_type: 'choice' as const,
+            option_a: 'Paryż',
+            option_b: 'Londyn',
+            option_c: 'Rzym',
+            correct_option: 'b' as const,
+          }
+        : item,
+    )
+    const payload = answersPayload('Quiz', 1, categories, withChoice, 15)
+    if (payload.kind !== 'answers') throw new Error('wrong kind')
+    expect(payload.categories[0].items[1]).toEqual({ question: 'Kategoria 1 pytanie 2', answer: 'B. Londyn' })
   })
 
   it('has three categories of five items for the round', () => {

@@ -35,6 +35,7 @@ export type SlidePayload =
       number: number
       text: string
       media: SlideMedia
+      options?: [string, string, string]
     }
   | {
       kind: 'answers'

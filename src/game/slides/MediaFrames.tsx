@@ -3,13 +3,19 @@ import type { ClipCommand } from '../session-types'
 import type { Clip } from '../slide-types'
 import { ClipStage, type ClipState } from './ClipStage'
 
-type FrameSize = 'large' | 'small'
+type FrameSize = 'large' | 'medium' | 'small'
 
-const SCALE = 0.6
-const SIZES = {
-  large: { width: 960, height: 540, border: '#FBBF24' },
-  small: { width: 960 * SCALE, height: 540 * SCALE, border: '#1E1B4B' },
+const FRAMES = {
+  large: { scale: 1, border: '#FBBF24' },
+  medium: { scale: 0.75, border: '#FBBF24' },
+  small: { scale: 0.6, border: '#1E1B4B' },
 }
+const SIZES = Object.fromEntries(
+  Object.entries(FRAMES).map(([size, { scale, border }]) => [
+    size,
+    { width: 960 * scale, height: 540 * scale, scale, border },
+  ]),
+) as Record<FrameSize, { width: number; height: number; scale: number; border: string }>
 
 export function ImageFrame({ url, size }: { url: string; size: FrameSize }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'failed'>('loading')
@@ -102,9 +108,9 @@ export function VideoFrame({
     <div
       onClick={handleClick}
       className={`flex-none overflow-hidden ${clickable ? 'cursor-pointer' : ''}`}
-      style={{ width: SIZES.small.width, height: SIZES.small.height }}
+      style={{ width: SIZES[size].width, height: SIZES[size].height }}
     >
-      <div style={{ width: 960, height: 540, transform: `scale(${SCALE})`, transformOrigin: 'top left' }}>
+      <div style={{ width: 960, height: 540, transform: `scale(${SIZES[size].scale})`, transformOrigin: 'top left' }}>
         {stage}
       </div>
     </div>

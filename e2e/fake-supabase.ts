@@ -20,6 +20,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const QUESTION_COLUMNS = [
   'position', 'text', 'answer', 'answer_number', 'media_type', 'image_path', 'image_name',
   'youtube_url', 'yt_start', 'yt_end', 'yt_sound', 'yt_autoplay', 'yt_hide_title',
+  'question_type', 'option_a', 'option_b', 'option_c', 'correct_option',
 ]
 const SESSION_COLUMNS = ['current_slide', 'screen', 'clip', 'blackout', 'status', 'finished_at']
 
@@ -78,7 +79,13 @@ const chars = (value: string) => [...value].length
 
 function isComplete(question: Row): boolean {
   if (!filled(question.text) && question.media_type !== 'image' && question.media_type !== 'youtube') return false
-  const answered = question.category_id === null ? question.answer_number !== null : filled(question.answer)
+  const answered =
+    question.category_id === null
+      ? question.answer_number !== null
+      : question.question_type === 'choice'
+        ? [question.option_a, question.option_b, question.option_c].every((option) => filled(option ?? '')) &&
+          question.correct_option !== null
+        : filled(question.answer)
   if (!answered) return false
   if (question.media_type === 'image') return filled(question.image_path ?? '')
   if (question.media_type === 'youtube') return filled(question.youtube_url ?? '')
@@ -308,6 +315,18 @@ export function createFake(origin: string) {
     if (question.answer_number !== null && !Number.isFinite(Number(question.answer_number))) {
       return fail(400, '23514', 'new row violates check constraint "questions_answer_number_check"')
     }
+    if (!['open', 'choice'].includes(question.question_type)) {
+      return fail(400, '23514', 'new row violates check constraint "questions_question_type_check"')
+    }
+    if (question.category_id === null && question.question_type !== 'open') {
+      return fail(400, '23514', 'new row violates check constraint "questions_choice_in_category"')
+    }
+    for (const key of ['option_a', 'option_b', 'option_c']) {
+      if (chars(question[key]) > 200) return fail(400, '23514', `new row violates check constraint "questions_${key}_check"`)
+    }
+    if (question.correct_option !== null && !['a', 'b', 'c'].includes(question.correct_option)) {
+      return fail(400, '23514', 'new row violates check constraint "questions_correct_option_check"')
+    }
     return null
   }
 
@@ -476,6 +495,7 @@ export function createFake(origin: string) {
     const blank = {
       text: '', answer: '', answer_number: null, media_type: 'none', image_path: null, image_name: null,
       youtube_url: null, yt_start: null, yt_end: null, yt_sound: true, yt_autoplay: false, yt_hide_title: true,
+      question_type: 'open', option_a: '', option_b: '', option_c: '', correct_option: null,
       is_complete: false,
     }
     for (let position = 1; position <= 9; position++) {

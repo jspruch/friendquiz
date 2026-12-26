@@ -206,3 +206,85 @@ test('shows nothing extra without a media editor', () => {
   setup()
   expect(screen.queryByText('edytor multimediów')).toBeNull()
 })
+
+const choice = (overrides: Partial<Question> = {}) =>
+  makeQuestion({
+    question_type: 'choice',
+    option_a: 'Paryż',
+    option_b: 'Londyn',
+    option_c: 'Rzym',
+    correct_option: 'b',
+    ...overrides,
+  })
+
+const option = (letter: string) => screen.getByLabelText(`Odpowiedź ${letter}`) as HTMLInputElement
+const correctBox = (letter: string) =>
+  screen.getByLabelText(`Odpowiedź ${letter} jest poprawna`) as HTMLInputElement
+
+test('starts an open question with the open type and one answer field', () => {
+  setup()
+  expect(screen.getByRole('radio', { name: 'Otwarte' }).getAttribute('aria-checked')).toBe('true')
+  expect(screen.queryByLabelText('Odpowiedź A')).toBeNull()
+  expect(answer()).toBeTruthy()
+})
+
+test('switches to A/B/C at once and saves the type', async () => {
+  const { onChange } = setup()
+  fireEvent.click(screen.getByRole('radio', { name: 'A/B/C' }))
+  expect(screen.queryByLabelText('Poprawna odpowiedź')).toBeNull()
+  expect(option('A')).toBeTruthy()
+  expect(option('B')).toBeTruthy()
+  expect(option('C')).toBeTruthy()
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ question_type: 'choice' })
+})
+
+test('shows the three options and which one is correct', () => {
+  setup({ question: choice() })
+  expect(option('A').value).toBe('Paryż')
+  expect(option('B').value).toBe('Londyn')
+  expect(option('C').value).toBe('Rzym')
+  expect(correctBox('A').checked).toBe(false)
+  expect(correctBox('B').checked).toBe(true)
+  expect(correctBox('C').checked).toBe(false)
+})
+
+test('saves a typed option on its own column', async () => {
+  const { onChange } = setup({ question: choice() })
+  fireEvent.change(option('C'), { target: { value: 'Madryt ' } })
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(onChange).toHaveBeenCalledTimes(1)
+  expect(onChange).toHaveBeenCalledWith({ option_c: 'Madryt' })
+})
+
+test('keeps only one option correct', async () => {
+  const { onChange } = setup({ question: choice() })
+  fireEvent.click(correctBox('C'))
+  expect(correctBox('B').checked).toBe(false)
+  expect(correctBox('C').checked).toBe(true)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ correct_option: 'c' })
+})
+
+test('leaves no option correct when the checked one is unchecked', async () => {
+  const { onChange } = setup({ question: choice() })
+  fireEvent.click(correctBox('B'))
+  expect(correctBox('B').checked).toBe(false)
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ correct_option: null })
+})
+
+test('marks the correct option green', () => {
+  setup({ question: choice() })
+  expect(option('B').className).toContain('bg-[#F0FDF4]')
+  expect(option('A').className).not.toContain('bg-[#F0FDF4]')
+})
+
+test('keeps the options of a question switched back to open', async () => {
+  const { onChange } = setup({ question: choice() })
+  fireEvent.click(screen.getByRole('radio', { name: 'Otwarte' }))
+  expect(answer().value).toBe('Kevin sam w domu')
+  await act(() => vi.advanceTimersByTimeAsync(0))
+  expect(onChange).toHaveBeenCalledWith({ question_type: 'open' })
+  expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ option_a: expect.anything() }))
+})
