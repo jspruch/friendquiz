@@ -54,10 +54,17 @@ test('treats text of only line breaks as empty', () => {
   expect(screen.getByText('Puste – dodaj pytanie')).toBeTruthy()
 })
 
-test('keeps the media tag of an empty question that has an image', () => {
+test('shows a question with an image and no text as having no text, not as empty', () => {
   setup({ text: '  ', mediaType: 'image' })
-  expect(screen.getByText('Puste – dodaj pytanie')).toBeTruthy()
+  expect(screen.getByText('Bez treści')).toBeTruthy()
+  expect(screen.queryByText('Puste – dodaj pytanie')).toBeNull()
   expect(screen.getByText('Obraz')).toBeTruthy()
+})
+
+test('shows a question with a clip and no text as having no text', () => {
+  setup({ text: '', mediaType: 'youtube' })
+  expect(screen.getByText('Bez treści')).toBeTruthy()
+  expect(screen.getByText('YouTube')).toBeTruthy()
 })
 
 test('asks to edit the question', () => {

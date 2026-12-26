@@ -367,6 +367,20 @@ const extraSamples: Sample[] = [
     },
   },
   {
+    label: 'Dogrywka · pytanie z obrazem · bez treści',
+    payload: { kind: 'tiebreak-question', quizName, text: '', media: { type: 'image', url: imageUrl } },
+  },
+  {
+    label: 'Dogrywka · odpowiedź · pytanie bez treści',
+    payload: {
+      kind: 'tiebreak-answer',
+      quizName,
+      text: '',
+      answer: 8849,
+      guesses: guessRows(8849, [8861, 8800, 9000], { 0: 1, 1: 2 }),
+    },
+  },
+  {
     label: 'Dogrywka · odpowiedź · remis o 1. miejsce',
     payload: {
       kind: 'tiebreak-answer',
@@ -453,6 +467,27 @@ const baseSamples: Sample[] = [
   {
     label: 'Pytanie z obrazem · jedno słowo 100 znaków',
     payload: question(1, wide, { type: 'image', url: imageUrl }),
+  },
+  {
+    label: 'Pytanie z obrazem · bez treści',
+    payload: question(1, '', { type: 'image', url: imageUrl }),
+  },
+  {
+    label: 'Pytanie z filmem · bez treści',
+    payload: question(2, '', clip('aqz-KE-bpKQ')),
+  },
+  {
+    label: 'Odpowiedzi · pytanie bez treści',
+    payload: {
+      kind: 'answers',
+      quizName,
+      round: 1,
+      categories: [
+        column(1, 'Tradycje świąteczne', answerRows.map(([q, a], index) => [index === 1 ? '' : q, a])),
+        column(2, 'Sporty zimowe'),
+        column(3, 'Filmy świąteczne'),
+      ],
+    },
   },
   {
     label: 'Pytanie z obrazem · obraz się nie wczytał',

@@ -18,6 +18,7 @@ export function QuestionRow({
 }) {
   const empty = isBlank(text)
   const tag = mediaTag(mediaType, empty)
+  const placeholder = mediaType === 'none' ? 'Puste – dodaj pytanie' : 'Bez treści'
 
   if (phone) {
     return (
@@ -31,7 +32,7 @@ export function QuestionRow({
         <span
           className={`min-w-0 flex-1 truncate text-sm ${empty ? 'text-muted-foreground' : 'text-[#374151]'}`}
         >
-          {empty ? 'Puste – dodaj pytanie' : text}
+          {empty ? placeholder : text}
         </span>
         <span aria-hidden="true" className="text-base text-muted-foreground">
           ›
@@ -46,7 +47,7 @@ export function QuestionRow({
       <span
         className={`min-w-0 flex-[1_1_260px] text-sm wrap-anywhere ${empty ? 'text-muted-foreground' : 'text-foreground'}`}
       >
-        {empty ? 'Puste – dodaj pytanie' : text}
+        {empty ? placeholder : text}
       </span>
       <span className={`rounded-[999px] px-2.5 py-1 text-xs font-semibold ${tag.className}`}>
         {tag.label}

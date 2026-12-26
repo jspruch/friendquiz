@@ -89,7 +89,7 @@ function isComplete(question: Question) {
         ? filled(question.youtube_url ?? '')
         : true
   return (
-    filled(question.text) &&
+    (filled(question.text) || question.media_type !== 'none') &&
     (question.category_id === null ? question.answer_number !== null : filled(question.answer)) &&
     media
   )

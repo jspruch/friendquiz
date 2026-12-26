@@ -58,6 +58,17 @@ test('shows every question but keeps the line of an answer not yet revealed empt
   }
 })
 
+test('keeps the question line of a question without text, so the row keeps its height', () => {
+  const blank = categories().map((c) => ({
+    ...c,
+    items: c.items.map((item, index) => (c.position === 2 && index === 0 ? { ...item, question: ' ' } : item)),
+  }))
+  render(<AnswersSlide quizName="Quiz" round={1} categories={blank} />)
+  const line = document.querySelectorAll('section')[1].querySelector('li div div')
+  expect(line?.textContent).toBe('\u00A0')
+  expect(screen.getByText('Odpowiedź 2.1')).toBeTruthy()
+})
+
 test('fades a revealed answer in, unless the TV asks for reduced motion', () => {
   render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
   const answer = screen.getByText('Odpowiedź 2.3')

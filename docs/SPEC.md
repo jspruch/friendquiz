@@ -62,7 +62,7 @@ React 19 + TypeScript (strict) + Vite, TanStack Router + TanStack Query, Tailwin
 
 ### Finished and unfinished quizzes
 - An unfinished quiz cannot be played. "Graj" and "Rozpocznij grę" are disabled, `/quizzes/:quizId/play` redirects to the editor, and creating a game session checks it again.
-- A quiz is finished ("Gotowy", 46/46) when all 9 categories have a name and all 46 questions have text and an answer. A question with media type image or YouTube also needs its image or a valid link *(proposed)*.
+- A quiz is finished ("Gotowy", 46/46) when all 9 categories have a name and all 46 questions have an answer and either text or media. A question with media type image or YouTube needs its image or a valid link, and then its text may stay empty (the tie-breaker too). In the editor a closed question with media and no text reads `Bez treści` instead of `Puste – dodaj pytanie`; on the answers slide its question line stays empty.
 
 ### Tie-breaker
 - One tie-breaker question per quiz, played in every game after the round 3 scoreboard, whatever the number of teams. Its answer is a number, usually a large one. Every team writes a guess; the admin types them all in.

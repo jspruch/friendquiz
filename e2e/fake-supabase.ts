@@ -77,7 +77,7 @@ const filled = (value: unknown) => typeof value === 'string' && !BLANK.test(valu
 const chars = (value: string) => [...value].length
 
 function isComplete(question: Row): boolean {
-  if (!filled(question.text)) return false
+  if (!filled(question.text) && question.media_type !== 'image' && question.media_type !== 'youtube') return false
   const answered = question.category_id === null ? question.answer_number !== null : filled(question.answer)
   if (!answered) return false
   if (question.media_type === 'image') return filled(question.image_path ?? '')

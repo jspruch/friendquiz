@@ -1,3 +1,4 @@
+import { isBlank } from '@/editor/blank'
 import { firstCategoryOf } from '../rounds'
 import { chromeOf } from './chrome'
 import { FitText } from './FitText'
@@ -33,7 +34,9 @@ function AnswerColumn({ column }: { column: Column }) {
               {index + 1}
             </span>
             <div className="min-w-0">
-              <div className="truncate text-[16px] text-[#C7D2FE]">{item.question}</div>
+              <div className="truncate text-[16px] text-[#C7D2FE]">
+                {isBlank(item.question) ? '\u00A0' : item.question}
+              </div>
               {item.answer === null ? (
                 <div key="hidden" data-answer data-hidden aria-hidden="true" className="font-bold">
                   {'\u00A0'}
