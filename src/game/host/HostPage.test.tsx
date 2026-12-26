@@ -613,6 +613,40 @@ test('counts the answers slide once in the header and lists it once while answer
   expect(screen.getByText(/slajd \d+ z \d+/).textContent).toBe('● NA ŻYWO · slajd 20 z 66')
 })
 
+test('shows the full question whose answer the next press reveals', () => {
+  setup('r1-answers-7')
+  const next = screen.getByRole('region', { name: 'Następna odpowiedź' })
+  expect(next.textContent).toBe('Następna odpowiedź · kategoria 2 · pytanie 3Pytanie 2.3')
+})
+
+test('shows the first question before any answer of the round is revealed', () => {
+  setup('r2-answers')
+  const next = screen.getByRole('region', { name: 'Następna odpowiedź' })
+  expect(next.textContent).toContain('kategoria 4 · pytanie 1')
+  expect(next.textContent).toContain('Pytanie 4.1')
+})
+
+test('shows no next question once every answer of the round is revealed', () => {
+  setup('r1-answers-15')
+  expect(screen.queryByRole('region', { name: 'Następna odpowiedź' })).toBeNull()
+})
+
+test('shows no next question outside the answers slides', () => {
+  setup('c1q1')
+  expect(screen.queryByRole('region', { name: 'Następna odpowiedź' })).toBeNull()
+})
+
+test('says the next question has no text when it has only media', () => {
+  const data = gameData()
+  Object.assign(data.questions.find((item) => item.id === 'c1-1')!, {
+    text: '',
+    media_type: 'image',
+    image_path: 'u/q.png',
+  })
+  setup('r1-answers', { data })
+  expect(screen.getByRole('region', { name: 'Następna odpowiedź' }).textContent).toContain('Bez treści')
+})
+
 test('shows the guesses of every team under the points of round 3', () => {
   const teams = [
     { id: 't1', name: 'Lisy', position: 1 },

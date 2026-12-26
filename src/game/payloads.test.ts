@@ -6,6 +6,7 @@ import {
   categoryPayload,
   clipOf,
   questionPayload,
+  questionToReveal,
   tieBreakQuestionPayload,
 } from './payloads'
 
@@ -269,6 +270,28 @@ describe('answersPayload', () => {
     text: 'Dogrywka',
     answer: 'tb-answer',
     answer_number: 5,
+  })
+
+  it('names the question whose answer comes next, column by column', () => {
+    expect(questionToReveal(1, categories, questions, 0)).toEqual({
+      category: 1,
+      number: 1,
+      text: 'Kategoria 1 pytanie 1',
+    })
+    expect(questionToReveal(2, categories, questions, 7)).toEqual({
+      category: 5,
+      number: 3,
+      text: 'Kategoria 5 pytanie 3',
+    })
+    expect(questionToReveal(3, categories, [...questions, tieBreaker], 14)).toEqual({
+      category: 9,
+      number: 5,
+      text: 'Kategoria 9 pytanie 5',
+    })
+  })
+
+  it('names no question once every answer of the round is shown', () => {
+    expect(questionToReveal(1, categories, questions, 15)).toBeNull()
   })
 
   it('shows the letter and the text of the correct option of an A/B/C question', () => {

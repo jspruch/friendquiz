@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
+import { isBlank } from '@/editor/blank'
 import { RichText } from '@/editor/RichText'
+import { questionToReveal } from '@/game/payloads'
 import { SaveToast } from '@/editor/SaveToast'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
@@ -288,6 +290,10 @@ function HostPageContent({
   const current = parseStepKey(step?.key ?? '')
   const shownKind = parseStepKey(shownStep?.audience ?? '')?.kind
   const entryTeams = teamsOf(data)
+  const toReveal =
+    current?.kind === 'answers'
+      ? questionToReveal(current.round, editor.categories, editor.questions, current.shown)
+      : null
 
   function entryView() {
     if (current?.kind === 'points') {
@@ -441,6 +447,21 @@ function HostPageContent({
               Ekran graczy może nie odbierać zmian na żywo. Jeśli slajd się nie zmienia, odśwież ten
               ekran.
             </p>
+          )}
+          {!entry && toReveal && (
+            <section
+              aria-label="Następna odpowiedź"
+              className="flex flex-col gap-1.5 rounded-[14px] border border-border bg-card p-4"
+            >
+              <span className="text-[12px] font-bold tracking-[0.06em] text-muted-foreground uppercase">
+                Następna odpowiedź · kategoria {toReveal.category} · pytanie {toReveal.number}
+              </span>
+              {isBlank(toReveal.text) ? (
+                <span className="text-[16px] text-muted-foreground">Bez treści</span>
+              ) : (
+                <span className="text-[16px] wrap-anywhere">{toReveal.text}</span>
+              )}
+            </section>
           )}
           <div className="flex flex-wrap gap-4">
             <Button

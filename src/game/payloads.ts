@@ -81,6 +81,27 @@ export function answersPayload(
   }
 }
 
+export type RevealTarget = { category: number; number: number; text: string }
+
+export function questionToReveal(
+  round: 1 | 2 | 3,
+  categories: Category[],
+  questions: Question[],
+  shown: number,
+): RevealTarget | null {
+  const first = firstCategoryOf(round)
+  const last = round * CATEGORIES_PER_ROUND
+  const inRound = byPosition(categories).filter((c) => c.position >= first && c.position <= last)
+  const ordered = inRound.flatMap((category) =>
+    byPosition(questions.filter((q) => q.category_id === category.id)).map((q) => ({
+      category: category.position,
+      number: q.position,
+      text: q.text,
+    })),
+  )
+  return ordered[shown] ?? null
+}
+
 export function tieBreakQuestionPayload(
   quizName: string,
   question: Question,
