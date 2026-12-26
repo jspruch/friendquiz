@@ -22,6 +22,7 @@ export function makeQuestion(overrides: Partial<Question> = {}): Question {
     yt_sound: true,
     yt_autoplay: false,
     yt_hide_title: false,
+    yt_audio_only: false,
     is_complete: true,
     ...overrides,
   }

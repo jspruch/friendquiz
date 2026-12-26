@@ -424,7 +424,12 @@ test('saves the sound checkbox with the other options', async () => {
   fireEvent.click(sound())
   await settle(0)
   expect(onChange).toHaveBeenCalledTimes(1)
-  expect(onChange).toHaveBeenCalledWith({ yt_sound: false, yt_autoplay: false, yt_hide_title: true })
+  expect(onChange).toHaveBeenCalledWith({
+    yt_sound: false,
+    yt_autoplay: false,
+    yt_hide_title: true,
+    yt_audio_only: false,
+  })
   expect(preview.props?.muted).toBe(true)
 })
 
@@ -432,12 +437,49 @@ test('saves the autoplay checkbox', async () => {
   const { onChange } = setup({ yt_sound: true, yt_autoplay: false, yt_hide_title: true })
   fireEvent.click(autoplay())
   await settle(0)
-  expect(onChange).toHaveBeenCalledWith({ yt_sound: true, yt_autoplay: true, yt_hide_title: true })
+  expect(onChange).toHaveBeenCalledWith({
+    yt_sound: true,
+    yt_autoplay: true,
+    yt_hide_title: true,
+    yt_audio_only: false,
+  })
 })
 
 test('saves the hide title checkbox', async () => {
   const { onChange } = setup({ yt_sound: true, yt_autoplay: false, yt_hide_title: true })
   fireEvent.click(hideTitle())
   await settle(0)
-  expect(onChange).toHaveBeenCalledWith({ yt_sound: true, yt_autoplay: false, yt_hide_title: false })
+  expect(onChange).toHaveBeenCalledWith({
+    yt_sound: true,
+    yt_autoplay: false,
+    yt_hide_title: false,
+    yt_audio_only: false,
+  })
+})
+
+const audioOnly = () => screen.getByLabelText('Tylko dźwięk') as HTMLInputElement
+
+test('saves the sound only checkbox and turns the sound on with it', async () => {
+  const { onChange } = setup({ yt_sound: false, yt_autoplay: false, yt_hide_title: true })
+  fireEvent.click(audioOnly())
+  await settle(0)
+  expect(onChange).toHaveBeenCalledWith({
+    yt_sound: true,
+    yt_autoplay: false,
+    yt_hide_title: true,
+    yt_audio_only: true,
+  })
+  expect(sound().checked).toBe(true)
+})
+
+test('shows a saved sound only clip as such', () => {
+  setup({ yt_audio_only: true })
+  expect(audioOnly().checked).toBe(true)
+})
+
+test('leaves the sound as it is when sound only is turned off', async () => {
+  const { onChange } = setup({ yt_sound: true, yt_audio_only: true })
+  fireEvent.click(audioOnly())
+  await settle(0)
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ yt_sound: true, yt_audio_only: false }))
 })

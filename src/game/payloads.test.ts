@@ -33,6 +33,7 @@ function question(overrides: Partial<Question> = {}): Question {
     yt_sound: true,
     yt_autoplay: false,
     yt_hide_title: true,
+    yt_audio_only: false,
     is_complete: true,
     ...overrides,
   }
@@ -229,6 +230,13 @@ describe('clipOf', () => {
       autoplay: false,
       hideTitle: true,
     })
+  })
+
+  it('marks a sound only clip', () => {
+    const clip = clipOf(
+      question({ media_type: 'youtube', youtube_url: 'https://youtu.be/dQw4w9WgXcQ', yt_audio_only: true }),
+    )
+    expect(clip?.audioOnly).toBe(true)
   })
 
   it('returns null when the link has no valid video id', () => {

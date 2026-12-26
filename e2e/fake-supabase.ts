@@ -20,7 +20,7 @@ const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
 const QUESTION_COLUMNS = [
   'position', 'text', 'answer', 'answer_number', 'media_type', 'image_path', 'image_name',
-  'youtube_url', 'yt_start', 'yt_end', 'yt_sound', 'yt_autoplay', 'yt_hide_title',
+  'youtube_url', 'yt_start', 'yt_end', 'yt_sound', 'yt_autoplay', 'yt_hide_title', 'yt_audio_only',
   'question_type', 'option_a', 'option_b', 'option_c', 'correct_option',
 ]
 const SESSION_COLUMNS = ['current_slide', 'screen', 'clip', 'blackout', 'status', 'finished_at']
@@ -495,6 +495,7 @@ export function createFake(origin: string) {
     const blank = {
       text: '', answer: '', answer_number: null, media_type: 'none', image_path: null, image_name: null,
       youtube_url: null, yt_start: null, yt_end: null, yt_sound: true, yt_autoplay: false, yt_hide_title: true,
+      yt_audio_only: false,
       question_type: 'open', option_a: '', option_b: '', option_c: '', correct_option: null,
       is_complete: false,
     }

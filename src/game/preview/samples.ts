@@ -290,6 +290,13 @@ const extraSamples: Sample[] = [
     }),
   },
   {
+    label: 'Pytanie z filmem · tylko dźwięk',
+    payload: question(2, 'Jaka to melodia?', {
+      type: 'youtube',
+      clip: { videoId: 'aqz-KE-bpKQ', start: 20, end: 40, sound: true, autoplay: false, hideTitle: true, audioOnly: true },
+    }),
+  },
+  {
     label: 'Pytanie z filmem · zły identyfikator',
     payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', clip('xxxxxxxxxxx')),
   },

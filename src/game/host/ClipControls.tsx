@@ -2,10 +2,14 @@ import { formatClipTime, formatTime } from '@/editor/youtube'
 import type { AudienceReport, ClipCommand } from '@/game/session-types'
 import type { Clip } from '@/game/slide-types'
 
-function fragment(clip: Clip): string {
+function range(clip: Clip): string {
   if (clip.start === null && clip.end === null) return 'YouTube'
   const from = formatClipTime(clip.start ?? 0)
   return clip.end === null ? `YouTube ${from}–` : `YouTube ${from}–${formatClipTime(clip.end)}`
+}
+
+function fragment(clip: Clip): string {
+  return clip.audioOnly ? `${range(clip)} · tylko dźwięk` : range(clip)
 }
 
 export function ClipControls({

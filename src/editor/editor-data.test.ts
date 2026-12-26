@@ -249,6 +249,7 @@ describe('clearQuestion', () => {
         yt_sound: true,
         yt_autoplay: false,
         yt_hide_title: true,
+        yt_audio_only: false,
       },
     ])
     expect(callsOn('questions', 'eq')[0].args).toEqual(['id', 'q1'])

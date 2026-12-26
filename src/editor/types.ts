@@ -21,6 +21,7 @@ export type Question = {
   yt_sound: boolean
   yt_autoplay: boolean
   yt_hide_title: boolean
+  yt_audio_only: boolean
   is_complete: boolean
 }
 

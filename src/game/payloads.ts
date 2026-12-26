@@ -16,6 +16,7 @@ export function clipOf(question: Question): Clip | null {
     sound: question.yt_sound,
     autoplay: question.yt_autoplay,
     hideTitle: question.yt_hide_title,
+    ...(question.yt_audio_only ? { audioOnly: true } : {}),
   }
 }
 

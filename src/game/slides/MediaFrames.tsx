@@ -44,14 +44,14 @@ export function ImageFrame({ url, size }: { url: string; size: FrameSize }) {
 
 export type ClipControl = { command: ClipCommand; onState: (state: ClipState) => void }
 
-function StillFrame({ size }: { size: FrameSize }) {
+function StillFrame({ size, audioOnly }: { size: FrameSize; audioOnly: boolean }) {
   const { width, height, border } = SIZES[size]
   return (
     <div
       className="relative flex flex-none items-center justify-center overflow-hidden rounded-[16px] border-4 bg-[#0F0D2E] text-[24px] text-[#C7D2FE]"
       style={{ width, height, borderColor: border }}
     >
-      wideo z YouTube
+      {audioOnly ? 'dźwięk z YouTube' : 'wideo z YouTube'}
     </div>
   )
 }
@@ -71,7 +71,7 @@ export function VideoFrame({
   const [localRestarts, setLocalRestarts] = useState(0)
   const [status, setStatus] = useState<ClipState['status']>('loading')
 
-  if (still) return <StillFrame size={size} />
+  if (still) return <StillFrame size={size} audioOnly={clip.audioOnly === true} />
 
   const controlled = control !== undefined
   const playing = controlled ? control.command.playing : localPlaying

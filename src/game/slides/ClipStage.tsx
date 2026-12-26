@@ -51,6 +51,17 @@ function PlayIcon({ size, color }: { size: number; color: string }) {
   )
 }
 
+function NoteIcon() {
+  return (
+    <svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"
+        fill="#1E1B4B"
+      />
+    </svg>
+  )
+}
+
 function PauseIcon() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -360,6 +371,18 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
             <PlayIcon size={36} color="#1E1B4B" />
           </div>
         </button>
+      )}
+      {clip.audioOnly && !covered && !failed && (
+        <div
+          role="img"
+          aria-label="Tylko dźwięk"
+          className="absolute top-0 left-0 w-full bg-[#0F0D2E]"
+          style={{ height: `${STAGE_HEIGHT}px` }}
+        >
+          <div className="absolute top-[45%] left-1/2 flex h-[96px] w-[96px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#FBBF24]">
+            <NoteIcon />
+          </div>
+        </div>
       )}
       {failed && (
         <div

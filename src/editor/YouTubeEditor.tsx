@@ -15,7 +15,7 @@ import { YouTubePreview, type YouTubeMeta } from './YouTubePreview'
 const MAX_TITLE = 100
 
 type Range = { start: number | null; end: number | null }
-type Options = { sound: boolean; autoplay: boolean; hideTitle: boolean }
+type Options = { sound: boolean; autoplay: boolean; hideTitle: boolean; audioOnly: boolean }
 type Drafts = { start: string; end: string }
 
 const timeInputClass =
@@ -94,12 +94,14 @@ export function YouTubeEditor({
       sound: question.yt_sound,
       autoplay: question.yt_autoplay,
       hideTitle: question.yt_hide_title,
+      audioOnly: question.yt_audio_only,
     },
     (value) =>
       onChange({
         yt_sound: value.sound,
         yt_autoplay: value.autoplay,
         yt_hide_title: value.hideTitle,
+        yt_audio_only: value.audioOnly,
       }),
     { delayMs: 0 },
   )
@@ -172,7 +174,8 @@ export function YouTubeEditor({
   }
 
   function changeOption(field: keyof Options, checked: boolean) {
-    options.setValue({ ...options.value, [field]: checked })
+    const sound = field === 'audioOnly' && checked ? { sound: true } : {}
+    options.setValue({ ...options.value, [field]: checked, ...sound })
   }
 
   const loadedLine =
@@ -228,6 +231,7 @@ export function YouTubeEditor({
       `Od ${formatClipTime(range.value.start ?? 0)}`,
       range.value.end === null ? 'Do końca' : `Do ${formatClipTime(range.value.end)}`,
       `Dźwięk: ${options.value.sound ? 'wł.' : 'wył.'}`,
+      ...(options.value.audioOnly ? ['Tylko dźwięk'] : []),
     ]
     return (
       <div className="flex flex-col gap-2.5">
@@ -323,6 +327,14 @@ export function YouTubeEditor({
                 onChange={(event) => changeOption('hideTitle', event.target.checked)}
               />
               Ukryj tytuł filmu
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={options.value.audioOnly}
+                onChange={(event) => changeOption('audioOnly', event.target.checked)}
+              />
+              Tylko dźwięk
             </label>
           </div>
         </div>

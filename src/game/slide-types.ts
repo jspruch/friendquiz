@@ -6,6 +6,7 @@ export type Clip = {
   sound: boolean
   autoplay: boolean
   hideTitle: boolean
+  audioOnly?: boolean
 }
 export type SlideMedia = { type: 'image'; url: string } | { type: 'youtube'; clip: Clip } | null
 export type ScoreRow = {

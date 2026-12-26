@@ -365,6 +365,28 @@ test('hides the cover while the clip plays or is paused', async () => {
   expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
 })
 
+test('covers the picture of a sound only clip while it plays or is paused', async () => {
+  const { player } = await mount({ clip: { ...clip, audioOnly: true }, playing: true })
+  await settle(player)
+  expect(screen.getByRole('img', { name: 'Tylko dźwięk' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Odtwórz film' })).toBeNull()
+  expect(player.unMute).toHaveBeenCalled()
+  await act(async () => player.emit(2))
+  expect(screen.getByRole('img', { name: 'Tylko dźwięk' })).toBeTruthy()
+})
+
+test('shows the play button instead of the note on a sound only clip that has not started', async () => {
+  await mount({ clip: { ...clip, audioOnly: true } })
+  expect(screen.getByRole('button', { name: 'Odtwórz film' })).toBeTruthy()
+  expect(screen.queryByRole('img', { name: 'Tylko dźwięk' })).toBeNull()
+})
+
+test('shows no note over a clip with its picture', async () => {
+  const { player } = await mount({ playing: true })
+  await settle(player)
+  expect(screen.queryByRole('img', { name: 'Tylko dźwięk' })).toBeNull()
+})
+
 test('shows the cover again after the end', async () => {
   const { player } = await mount({ playing: true })
   await settle(player)

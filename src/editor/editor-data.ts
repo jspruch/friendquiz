@@ -12,7 +12,7 @@ export type EditorData = {
 }
 
 const questionColumns =
-  'id, category_id, position, text, answer, answer_number, question_type, option_a, option_b, option_c, correct_option, media_type, image_path, image_name, youtube_url, yt_start, yt_end, yt_sound, yt_autoplay, yt_hide_title, is_complete'
+  'id, category_id, position, text, answer, answer_number, question_type, option_a, option_b, option_c, correct_option, media_type, image_path, image_name, youtube_url, yt_start, yt_end, yt_sound, yt_autoplay, yt_hide_title, yt_audio_only, is_complete'
 
 export function editorQuery(quizId: string) {
   return queryOptions({
@@ -108,6 +108,7 @@ const clearedQuestion: QuestionPatch = {
   yt_sound: true,
   yt_autoplay: false,
   yt_hide_title: true,
+  yt_audio_only: false,
 }
 
 export async function clearQuestion(question: Question, ownerId: string): Promise<Question> {

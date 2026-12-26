@@ -133,6 +133,11 @@ test('does not start a controlled clip when its cover is clicked', async () => {
   expect(player.getPlayerState()).toBe(5)
 })
 
+test('names a sound only clip in the still box', () => {
+  render(<VideoFrame clip={{ ...clip, audioOnly: true }} size="large" still />)
+  expect(screen.getByText('dźwięk z YouTube')).toBeTruthy()
+})
+
 test('shows a still box instead of a player when the video is only previewed', () => {
   render(<VideoFrame clip={clip} size="large" still />)
   expect(screen.getByText('wideo z YouTube')).toBeTruthy()

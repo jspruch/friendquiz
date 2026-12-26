@@ -24,6 +24,7 @@ export function question(overrides: Partial<Question>): Question {
     yt_sound: true,
     yt_autoplay: false,
     yt_hide_title: true,
+    yt_audio_only: false,
     is_complete: true,
     ...overrides,
   }

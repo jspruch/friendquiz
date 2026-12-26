@@ -44,6 +44,7 @@ function question(answer: number | null = 100): Question {
     yt_sound: true,
     yt_autoplay: false,
     yt_hide_title: true,
+    yt_audio_only: false,
     is_complete: true,
   }
 }

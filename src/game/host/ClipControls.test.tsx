@@ -37,6 +37,11 @@ test('names a fragment with tenths of a second', () => {
   expect(screen.getByText('Sterowanie wideo · YouTube 0:42.5–1:05.3')).toBeTruthy()
 })
 
+test('says when the clip plays its sound only', () => {
+  setup({ clip: { ...clip, audioOnly: true } })
+  expect(screen.getByText('Sterowanie wideo · YouTube 0:42–1:05 · tylko dźwięk')).toBeTruthy()
+})
+
 test('names a clip without a fragment', () => {
   setup({ clip: { ...clip, start: null, end: null } })
   expect(screen.getByText('Sterowanie wideo · YouTube')).toBeTruthy()
