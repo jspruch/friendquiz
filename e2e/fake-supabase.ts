@@ -14,6 +14,7 @@ const TRIM = /^[ \t\n\r\u00a0\u3000\u200b\ufeff]+|[ \t\n\r\u00a0\u3000\u200b\ufe
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const IMAGE_PATH = new RegExp(`^${UUID}/${UUID}/${UUID}\\.(jpg|jpeg|png|gif|webp)$`)
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp']
+const THUMBNAIL = Buffer.from('R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==', 'base64')
 const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'])
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 
@@ -851,6 +852,9 @@ export function createFake(origin: string) {
     )
     await context.route('https://www.youtube.com/iframe_api', (route) =>
       route.fulfill({ status: 200, contentType: 'application/javascript', body: FAKE_YOUTUBE_SCRIPT }),
+    )
+    await context.route(/^https:\/\/i\.ytimg\.com\/vi\/[\w-]{11}\/mqdefault\.jpg$/, (route) =>
+      route.fulfill({ status: 200, contentType: 'image/gif', body: THUMBNAIL }),
     )
     await context.route(/^https:\/\/www\.youtube\.com\/oembed/, (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ width: 480, height: 270 }) }),

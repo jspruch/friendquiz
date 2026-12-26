@@ -27,10 +27,12 @@ export function QuestionCard({
   onChange,
   onMove,
   onClear,
+  onCollapse,
   media,
   focusText = false,
   phone = false,
 }: {
+  onCollapse?: () => void
   question: Question
   number: number
   canMoveUp: boolean
@@ -81,6 +83,17 @@ export function QuestionCard({
             >
               {tag.label}
             </span>
+          )}
+          {onCollapse && (
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Zwiń pytanie"
+              onClick={onCollapse}
+              className={`${buttonSize} ${moveButtonClass}`}
+            >
+              −
+            </Button>
           )}
           <Button
             type="button"

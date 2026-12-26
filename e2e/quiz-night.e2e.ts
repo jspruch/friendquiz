@@ -123,6 +123,14 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await saved()
     expect(fake.overviewOf(quizId).completed_questions).toBe(3)
 
+    const second = host.locator('section').filter({ has: host.getByRole('heading', { name: 'Pytanie 2' }) })
+    await second.getByRole('button', { name: 'Zwiń pytanie' }).click()
+    await expect(host.getByRole('heading', { name: 'Pytanie 2' })).toHaveCount(0)
+    await expect(host.getByRole('button', { name: 'Edytuj pytanie 2' })).toBeFocused()
+    await expect
+      .poll(() => host.getByRole('img', { name: 'Obraz' }).evaluate((image) => (image as HTMLImageElement).naturalWidth))
+      .toBe(64)
+
     fillQuiz(fake, quizId)
     await host.reload()
     await expect(host.getByText('Struktura · 46/46')).toBeVisible()

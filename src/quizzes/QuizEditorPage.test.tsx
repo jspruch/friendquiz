@@ -393,6 +393,28 @@ test('opens several questions of a category at once', async () => {
   expect(screen.getByRole('heading', { name: 'Pytanie 4' })).toBeTruthy()
 })
 
+test('collapses an open question back to its row and puts the focus on its edit button', async () => {
+  const { history } = await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 4' }))
+  await waitFor(() => expect(history.location.search).toBe('?c=1&q=4'))
+  await userEvent.click(screen.getByRole('button', { name: 'Zwiń pytanie' }))
+  expect(screen.queryByRole('heading', { name: 'Pytanie 4' })).toBeNull()
+  const edit = screen.getByRole('button', { name: 'Edytuj pytanie 4' })
+  await waitFor(() => expect(document.activeElement).toBe(edit))
+  await waitFor(() => expect(history.location.search).toBe('?c=1'))
+})
+
+test('keeps the other open questions and the address when one of them collapses', async () => {
+  const { history } = await openEditor()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 2' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 4' }))
+  await waitFor(() => expect(history.location.search).toBe('?c=1&q=4'))
+  const second = screen.getByRole('heading', { name: 'Pytanie 2' }).closest('section') as HTMLElement
+  await userEvent.click(within(second).getByRole('button', { name: 'Zwiń pytanie' }))
+  expect(screen.getByRole('heading', { name: 'Pytanie 4' })).toBeTruthy()
+  expect(history.location.search).toBe('?c=1&q=4')
+})
+
 test('keeps the page where it is when a question opens', async () => {
   const { history } = await openEditor()
   await waitFor(() => expect(window.scrollTo).toHaveBeenCalled())

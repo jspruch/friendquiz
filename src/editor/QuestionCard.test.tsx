@@ -280,6 +280,29 @@ test('marks the correct option green', () => {
   expect(option('A').className).not.toContain('bg-[#F0FDF4]')
 })
 
+test('collapses the question with its own button', () => {
+  const onCollapse = vi.fn()
+  render(
+    <QuestionCard
+      question={makeQuestion()}
+      number={1}
+      canMoveUp
+      canMoveDown
+      onChange={vi.fn().mockResolvedValue(undefined)}
+      onMove={vi.fn()}
+      onClear={vi.fn()}
+      onCollapse={onCollapse}
+    />,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'Zwiń pytanie' }))
+  expect(onCollapse).toHaveBeenCalledTimes(1)
+})
+
+test('has no collapse button when nothing can collapse it', () => {
+  setup()
+  expect(screen.queryByRole('button', { name: 'Zwiń pytanie' })).toBeNull()
+})
+
 test('keeps the options of a question switched back to open', async () => {
   const { onChange } = setup({ question: choice() })
   fireEvent.click(screen.getByRole('radio', { name: 'Otwarte' }))

@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { isBlank } from '@/editor/blank'
 import { categoryBarClasses, categoryIndex } from '@/editor/category-colors'
+import { editButtonId } from '@/editor/clear-button-id'
 import type { Category, EditorData } from '@/editor/editor-data'
 import { idleImage, type ImageStatus } from '@/editor/image-status'
 import { MediaEditor } from '@/editor/MediaEditor'
@@ -196,7 +197,9 @@ function MobileCategory({
   clearCounts,
   openQuestion,
   onOpenQuestion,
+  onCloseQuestion,
 }: {
+  onCloseQuestion: (number: number) => void
   category: Category
   questions: Question[]
   openQuestion?: number
@@ -217,6 +220,13 @@ function MobileCategory({
   )
   const [focused, setFocused] = useState<{ id: string; clears: number } | null>(null)
   const [moveFailed, setMoveFailed] = useState(false)
+  const focusRow = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (focusRow.current === null) return
+    document.getElementById(editButtonId(focusRow.current))?.focus()
+    focusRow.current = null
+  })
 
   async function move(id: string, direction: 'up' | 'down') {
     const result = await onMove(id, direction)
@@ -259,14 +269,23 @@ function MobileCategory({
             onMove={(direction) => void move(question.id, direction)}
             focusText={focused?.id === question.id && focused.clears === clears}
             onClear={() => onClear(question.id)}
+            onCollapse={() => {
+              focusRow.current = question.id
+              setOpenId(null)
+              onCloseQuestion(index + 1)
+            }}
           />
         ) : (
           <QuestionRow
             key={question.id}
+            id={question.id}
             phone
             number={index + 1}
             text={question.text}
             mediaType={question.media_type}
+            imagePath={question.image_path}
+            youtubeUrl={question.youtube_url}
+            imageVersion={images[question.id]?.version ?? 0}
             onEdit={() => {
               setOpenId(question.id)
               setFocused({ id: question.id, clears })
@@ -328,11 +347,13 @@ export function MobileEditor({
   clearCounts,
   openQuestion,
   onOpenQuestion,
+  onCloseQuestion,
 }: {
   quizId: string
   data: EditorData
   openQuestion?: number
   onOpenQuestion: (number: number) => void
+  onCloseQuestion: (number: number) => void
   current: Target
   onSelect: (target: Target) => void
   onSaveQuizName: (name: string) => Promise<void>
@@ -460,6 +481,7 @@ export function MobileEditor({
             clearCounts={clearCounts}
             openQuestion={openQuestion}
             onOpenQuestion={onOpenQuestion}
+            onCloseQuestion={onCloseQuestion}
           />
         ) : (
           <MobileTieBreakers

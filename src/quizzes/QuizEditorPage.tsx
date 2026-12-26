@@ -11,7 +11,7 @@ import { QuestionCard } from '@/editor/QuestionCard'
 import { QuestionRow } from '@/editor/QuestionRow'
 import { TieBreakerCard } from '@/editor/TieBreakerCard'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
-import { clearButtonId } from '@/editor/clear-button-id'
+import { clearButtonId, editButtonId } from '@/editor/clear-button-id'
 import {
   clearQuestion,
   editorQuery,
@@ -57,6 +57,7 @@ function CategoryView({
   clearCounts,
   openQuestion,
   onOpenQuestion,
+  onCloseQuestion,
 }: {
   quizId: string
   category: Category
@@ -64,6 +65,7 @@ function CategoryView({
   isFirst: boolean
   openQuestion?: number
   onOpenQuestion: (number: number) => void
+  onCloseQuestion: (number: number) => void
   onNameChange: (name: string) => Promise<void>
   onChange: (id: string, patch: QuestionPatch) => Promise<void>
   images: Record<string, ImageStatus>
@@ -79,6 +81,13 @@ function CategoryView({
   })
   const [opened, setOpened] = useState<{ id: string; clears: number } | null>(null)
   const [moveFailed, setMoveFailed] = useState(false)
+  const focusRow = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (focusRow.current === null) return
+    document.getElementById(editButtonId(focusRow.current))?.focus()
+    focusRow.current = null
+  })
 
   async function move(id: string, direction: 'up' | 'down') {
     const result = await onMove(id, direction)
@@ -122,13 +131,26 @@ function CategoryView({
               opened?.id === question.id && opened.clears === (clearCounts[question.id] ?? 0)
             }
             onClear={() => onClear(question.id)}
+            onCollapse={() => {
+              focusRow.current = question.id
+              setOpen((current) => {
+                const next = new Set(current)
+                next.delete(question.id)
+                return next
+              })
+              onCloseQuestion(index + 1)
+            }}
           />
         ) : (
           <QuestionRow
             key={question.id}
+            id={question.id}
             number={index + 1}
             text={question.text}
             mediaType={question.media_type}
+            imagePath={question.image_path}
+            youtubeUrl={question.youtube_url}
+            imageVersion={images[question.id]?.version ?? 0}
             onEdit={() => {
               setOpen((current) => new Set(current).add(question.id))
               setOpened({ id: question.id, clears: clearCounts[question.id] ?? 0 })
@@ -252,6 +274,17 @@ function EditorBody({
       to: '/quizzes/$quizId/edit',
       params: { quizId },
       search: { c: current, q: number },
+      replace: true,
+      resetScroll: false,
+    })
+  }
+
+  function forgetQuestion(number: number) {
+    if (current === 'tb' || number !== openQuestion) return
+    void navigate({
+      to: '/quizzes/$quizId/edit',
+      params: { quizId },
+      search: { c: current },
       replace: true,
       resetScroll: false,
     })
@@ -581,6 +614,7 @@ function EditorBody({
           clearCounts={clearCounts}
           openQuestion={openQuestion}
           onOpenQuestion={rememberQuestion}
+          onCloseQuestion={forgetQuestion}
         />
         {dialogs}
       </>
@@ -672,6 +706,7 @@ function EditorBody({
               clearCounts={clearCounts}
               openQuestion={openQuestion}
               onOpenQuestion={rememberQuestion}
+              onCloseQuestion={forgetQuestion}
             />
           ) : (
             <TieBreakerView
