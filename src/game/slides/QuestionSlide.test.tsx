@@ -158,6 +158,19 @@ test('puts the number in front of the question on the image layout', () => {
   )
 })
 
+test('shows only the picture, centred, when the question has no text', () => {
+  render(imageQuestion({ text: ' ' }))
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  expect(screen.queryByText('1.')).toBeNull()
+  expect(document.querySelector('img')?.closest('.justify-center')).toBeTruthy()
+})
+
+test('keeps the A/B/C tiles under a picture without text', () => {
+  render(imageQuestion({ text: '', options: ['A1', 'B1', 'C1'] }))
+  expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+  expect(screen.getByRole('list', { name: 'Odpowiedzi' })).toBeTruthy()
+})
+
 test('contains the whole image inside the frame', () => {
   render(imageQuestion())
   const image = document.querySelector('img') as HTMLImageElement

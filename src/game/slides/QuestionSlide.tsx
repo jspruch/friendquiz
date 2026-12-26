@@ -1,3 +1,4 @@
+import { isBlank } from '@/editor/blank'
 import { CHOICE_KEYS, choiceLetter } from '@/editor/choice'
 import type { SlideMedia } from '../slide-types'
 import { chromeOf } from './chrome'
@@ -53,20 +54,25 @@ export function QuestionBody({
 }: Omit<QuestionSlideProps, 'categoryName'>) {
   if (media !== null) {
     const frame = options ? 'medium' : 'large'
+    const untitled = isBlank(text)
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center gap-[24px] px-[48px] py-[32px]">
-        <FitText
-          as="h1"
-          text={text}
-          prefix={
-            <>
-              <span className="text-[#FBBF24]">{number}.</span>{' '}
-            </>
-          }
-          max={48}
-          min={12}
-          className="min-h-0 w-full text-center font-bold"
-        />
+      <div
+        className={`flex min-h-0 flex-1 flex-col items-center gap-[24px] px-[48px] py-[32px] ${untitled ? 'justify-center' : ''}`}
+      >
+        {!untitled && (
+          <FitText
+            as="h1"
+            text={text}
+            prefix={
+              <>
+                <span className="text-[#FBBF24]">{number}.</span>{' '}
+              </>
+            }
+            max={48}
+            min={12}
+            className="min-h-0 w-full text-center font-bold"
+          />
+        )}
         {media.type === 'image' ? (
           <ImageFrame key={media.url} url={media.url} size={frame} />
         ) : (
