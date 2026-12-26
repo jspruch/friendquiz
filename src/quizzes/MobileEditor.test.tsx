@@ -520,7 +520,7 @@ test('shows the typed text in the desktop layout after rotating to a wide screen
   setWide(true)
   const text = (await screen.findAllByLabelText('Treść pytania'))[0] as HTMLTextAreaElement
   expect(text.value).toBe('Nowe pytanie')
-  expect((screen.getByLabelText('Poprawna odpowiedź') as HTMLInputElement).value).toBe('Nowa')
+  expect(screen.getByLabelText('Poprawna odpowiedź').textContent).toBe('Nowa')
   await screen.findByText('✓ Zapisano wszystkie zmiany', undefined, waitLong)
   expect(mocks.db.updates).toContainEqual({
     table: 'questions',
@@ -646,10 +646,9 @@ test('returns focus to the same field after rotating to a wide screen and back',
   await userEvent.click(screen.getByLabelText('Poprawna odpowiedź'))
   setWide(true)
   await screen.findByRole('navigation', { name: 'Kategorie' })
-  await waitFor(() => expect(document.activeElement?.tagName).toBe('INPUT'))
-  const wideField = document.activeElement as HTMLInputElement
+  await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Poprawna odpowiedź'))
+  const wideField = document.activeElement as HTMLElement
   expect(wideField.closest('section')?.querySelector('h2')?.textContent).toBe('Pytanie 5')
-  expect(wideField.labels?.[0].textContent).toContain('Poprawna odpowiedź')
   setWide(false)
   await screen.findByLabelText('Wybierz kategorię')
   await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText('Poprawna odpowiedź')))

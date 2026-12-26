@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 type Place = { scope: string; label: string; element: HTMLElement }
 
-const FIELDS = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=file])'
+const FIELDS = 'textarea, input:not([type=checkbox]):not([type=radio]):not([type=file]), [contenteditable="true"]'
 
 function ownText(label: Element) {
   return Array.from(label.childNodes)
@@ -12,7 +12,7 @@ function ownText(label: Element) {
     .trim()
 }
 
-function isField(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
+function isField(target: EventTarget | null): target is HTMLElement {
   return target instanceof HTMLElement && target.matches(FIELDS)
 }
 
@@ -20,8 +20,9 @@ function scopeOf(field: HTMLElement) {
   return field.closest('section')?.querySelector('h2')?.textContent ?? ''
 }
 
-function labelOf(field: HTMLInputElement | HTMLTextAreaElement) {
-  const own = field.labels?.[0]
+function labelOf(field: HTMLElement) {
+  const own =
+    field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.labels?.[0] : undefined
   const text = field.getAttribute('aria-label') ?? (own ? ownText(own) : '')
   return /nazwa/i.test(text) && /kategori/i.test(text) ? 'category-name' : text
 }
@@ -73,7 +74,7 @@ export function useKeepFocusAcrossLayouts(wide: boolean, onQuestion: (number: nu
     previous.current = wide
     const remembered = place.current
     if (!remembered) return
-    const found = Array.from(document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(FIELDS)).find(
+    const found = Array.from(document.querySelectorAll<HTMLElement>(FIELDS)).find(
       (field) => scopeOf(field) === remembered.scope && labelOf(field) === remembered.label,
     )
     found?.focus()

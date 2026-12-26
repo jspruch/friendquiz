@@ -39,6 +39,7 @@ function byPosition(a: { position: number }, b: { position: number }) {
 function typesText(element: EventTarget | null) {
   if (!(element instanceof HTMLElement)) return false
   if (element instanceof HTMLTextAreaElement) return true
+  if (element.matches('[contenteditable="true"]')) return true
   if (!(element instanceof HTMLInputElement)) return false
   return !['checkbox', 'radio', 'file', 'button', 'submit'].includes(element.type)
 }

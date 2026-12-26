@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { SaveTrackerProvider, useSaveTracker } from '@/editor/autosave'
+import { RichText } from '@/editor/RichText'
 import { SaveToast } from '@/editor/SaveToast'
 import type { EditorData } from '@/editor/editor-data'
 import { useAudience } from '@/game/audience/use-audience'
@@ -382,7 +383,9 @@ function HostPageContent({
                   <span className="text-[12px] font-bold tracking-[0.06em] text-[#166534] uppercase">
                     Odpowiedź · widzisz tylko ty
                   </span>
-                  <span className="text-[20px] font-bold wrap-anywhere">{presenter.answer}</span>
+                  <span className="text-[20px] wrap-anywhere">
+                    <RichText value={presenter.answer} />
+                  </span>
                 </div>
               )}
               {presenter.screenClip && (

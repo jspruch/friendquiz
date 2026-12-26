@@ -43,13 +43,70 @@ function setup(props: Props = {}) {
 }
 
 const text = () => screen.getByLabelText('Treść pytania') as HTMLTextAreaElement
-const answer = () => screen.getByLabelText('Poprawna odpowiedź') as HTMLInputElement
+const answer = () => screen.getByLabelText('Poprawna odpowiedź')
+
+function typeAnswer(html: string) {
+  answer().innerHTML = html
+  fireEvent.input(answer())
+}
 
 test('shows the question and the answer', () => {
   setup()
   expect(screen.getByRole('heading', { name: 'Pytanie 1' })).toBeTruthy()
   expect(text().value).toBe('Z jakiego filmu pochodzi ten kadr?')
-  expect(answer().value).toBe('Kevin sam w domu')
+  expect(answer().textContent).toBe('Kevin sam w domu')
+})
+
+test('shows the bold parts of a saved answer in bold', () => {
+  setup({ question: makeQuestion({ answer: 'Lampa **naftowa**' }) })
+  expect(answer().textContent).toBe('Lampa naftowa')
+  expect(answer().querySelector('b')?.textContent).toBe('naftowa')
+})
+
+test('saves the bold parts of the answer between double stars', async () => {
+  const { onChange } = setup()
+  typeAnswer('Lampa <b>naftowa</b> Łukasiewicza')
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(onChange).toHaveBeenCalledWith({ answer: 'Lampa **naftowa** Łukasiewicza' })
+})
+
+test('reads bold made by a style or a strong tag, and regular text inside bold', async () => {
+  const { onChange } = setup()
+  typeAnswer('<span style="font-weight: 700">Ala</span> ma <strong>kota <span style="font-weight: normal">i</span> psa</strong>')
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(onChange).toHaveBeenCalledWith({ answer: '**Ala** ma **kota **i** psa**' })
+})
+
+test('keeps line breaks out of the answer', async () => {
+  const { onChange } = setup()
+  typeAnswer('Pierwsza<br>druga')
+  await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
+  expect(onChange).toHaveBeenCalledWith({ answer: 'Pierwsza druga' })
+  const enter = fireEvent.keyDown(answer(), { key: 'Enter' })
+  expect(enter).toBe(false)
+})
+
+test('pastes only plain text into the answer', () => {
+  setup()
+  const execCommand = vi.fn(() => true)
+  document.execCommand = execCommand
+  fireEvent.paste(answer(), { clipboardData: { getData: () => 'Wklejony\n tekst' } })
+  expect(execCommand).toHaveBeenCalledWith('insertText', false, 'Wklejony tekst')
+})
+
+test('makes the selection bold with the bold button', () => {
+  setup()
+  const execCommand = vi.fn(() => true)
+  document.execCommand = execCommand
+  fireEvent.click(screen.getByRole('button', { name: 'Pogrubienie' }))
+  expect(execCommand).toHaveBeenCalledWith('bold')
+  expect(document.activeElement).toBe(answer())
+})
+
+test('keeps the selection when the bold button is pressed with the mouse', () => {
+  setup()
+  const pressed = fireEvent.mouseDown(screen.getByRole('button', { name: 'Pogrubienie' }))
+  expect(pressed).toBe(false)
 })
 
 test('saves only the question text, once, after the person stops typing', async () => {
@@ -63,7 +120,7 @@ test('saves only the question text, once, after the person stops typing', async 
 
 test('saves only the answer when the answer changes', async () => {
   const { onChange } = setup()
-  fireEvent.change(answer(), { target: { value: 'Szklana pułapka' } })
+  typeAnswer('Szklana pułapka')
   await act(() => vi.advanceTimersByTimeAsync(TYPING_SAVE_DELAY_MS))
   expect(onChange).toHaveBeenCalledTimes(1)
   expect(onChange).toHaveBeenCalledWith({ answer: 'Szklana pułapka' })
@@ -71,7 +128,7 @@ test('saves only the answer when the answer changes', async () => {
 
 test('saves right away when a field loses focus', async () => {
   const { onChange } = setup()
-  fireEvent.change(answer(), { target: { value: 'X' } })
+  typeAnswer('X')
   await act(async () => {
     fireEvent.blur(answer())
   })
@@ -101,10 +158,23 @@ test('keeps the typed text when saving fails', async () => {
   expect(text().value).toBe('Zostaje')
 })
 
-test('puts no limit on the question text and limits the answer to 200 characters', () => {
+test('puts no limit on the question text', () => {
   setup()
   expect(text().hasAttribute('maxlength')).toBe(false)
-  expect(answer().maxLength).toBe(200)
+})
+
+test('stops typing into the answer at 200 characters, marks included', () => {
+  setup({ question: makeQuestion({ answer: `**${'a'.repeat(196)}**` }) })
+  const typed = new InputEvent('beforeinput', { inputType: 'insertText', data: 'b', cancelable: true })
+  answer().dispatchEvent(typed)
+  expect(typed.defaultPrevented).toBe(true)
+})
+
+test('lets the answer grow up to 200 characters', () => {
+  setup({ question: makeQuestion({ answer: 'a'.repeat(198) }) })
+  const typed = new InputEvent('beforeinput', { inputType: 'insertText', data: 'bc', cancelable: true })
+  answer().dispatchEvent(typed)
+  expect(typed.defaultPrevented).toBe(false)
 })
 
 test('grows the question field to fit its text', () => {
@@ -119,7 +189,7 @@ test('shows cleared content after the question is cleared elsewhere', () => {
   const { rerenderWith } = setup()
   rerenderWith(makeQuestion({ text: '', answer: '', media_type: 'none' }))
   expect(text().value).toBe('')
-  expect(answer().value).toBe('')
+  expect(answer().textContent).toBe('')
 })
 
 test('keeps typed text when an older value arrives from the server', () => {
@@ -138,7 +208,7 @@ test('keeps the clear button red on hover', () => {
 
 test('gives the fields the heights of the design', () => {
   setup()
-  expect(answer().className).toContain('h-[46px]')
+  expect(answer().className).toContain('min-h-[46px]')
   expect(text().rows).toBe(2)
   expect(text().className).toContain('leading-[19px]')
 })
@@ -344,7 +414,7 @@ test('has no collapse button when nothing can collapse it', () => {
 test('keeps the options of a question switched back to open', async () => {
   const { onChange } = setup({ question: choice() })
   fireEvent.click(screen.getByRole('radio', { name: 'Otwarte' }))
-  expect(answer().value).toBe('Kevin sam w domu')
+  expect(answer().textContent).toBe('Kevin sam w domu')
   await act(() => vi.advanceTimersByTimeAsync(0))
   expect(onChange).toHaveBeenCalledWith({ question_type: 'open' })
   expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ option_a: expect.anything() }))

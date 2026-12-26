@@ -1,4 +1,5 @@
 import { isBlank } from '@/editor/blank'
+import { RichText } from '@/editor/RichText'
 import { firstCategoryOf } from '../rounds'
 import { chromeOf } from './chrome'
 import { FitText } from './FitText'
@@ -38,12 +39,12 @@ function AnswerColumn({ column }: { column: Column }) {
                 {isBlank(item.question) ? '\u00A0' : item.question}
               </div>
               {item.answer === null ? (
-                <div key="hidden" data-answer data-hidden aria-hidden="true" className="font-bold">
+                <div key="hidden" data-answer data-hidden aria-hidden="true">
                   {'\u00A0'}
                 </div>
               ) : (
-                <div key="shown" data-answer className={`font-bold ${revealIn}`}>
-                  {item.answer}
+                <div key="shown" data-answer className={revealIn}>
+                  <RichText value={item.answer} />
                 </div>
               )}
             </div>

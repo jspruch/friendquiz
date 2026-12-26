@@ -99,8 +99,22 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
 
     await host.getByLabel('Kategoria 1 · nazwa').fill(CATEGORY_NAMES[0])
     await host.getByLabel('Treść pytania').first().fill(questionText(1, 1))
-    await host.getByLabel('Poprawna odpowiedź').first().fill(questionAnswer(1, 1))
+    const firstAnswer = host.getByLabel('Poprawna odpowiedź').first()
+    await firstAnswer.fill(questionAnswer(1, 1))
+    await firstAnswer.evaluate((field) => {
+      const text = field.firstChild as Text
+      const range = document.createRange()
+      range.setStart(text, text.length - 'Zorro'.length)
+      range.setEnd(text, text.length)
+      window.getSelection()!.removeAllRanges()
+      window.getSelection()!.addRange(range)
+    })
+    await host.getByRole('button', { name: 'Pogrubienie' }).first().click()
+    await expect(firstAnswer.locator('b, strong')).toHaveText('Zorro')
     await saved()
+    await expect
+      .poll(() => fake.db.questions.find((row) => row.quiz_id === quizId && row.text === questionText(1, 1))?.answer)
+      .toBe(questionAnswer(1, 1).replace('Zorro', '**Zorro**'))
 
     await host.getByRole('button', { name: 'Edytuj pytanie 2' }).click()
     await host.getByLabel('Treść pytania').last().fill(questionText(1, 2))
@@ -333,7 +347,7 @@ test('the phone editor keeps what was typed when the category is switched', asyn
   await expect(firstRow).toContainText('Pytanie z telefonu')
   await firstRow.click()
   await expect(host.getByLabel('Treść pytania')).toHaveValue('Pytanie z telefonu')
-  await expect(host.getByLabel('Poprawna odpowiedź')).toHaveValue('Odpowiedź z telefonu')
+  await expect(host.getByLabel('Poprawna odpowiedź')).toHaveText('Odpowiedź z telefonu')
   await expect
     .poll(() => fake.question(quizId, 1, 1).text)
     .toBe('Pytanie z telefonu')

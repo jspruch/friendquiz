@@ -69,6 +69,16 @@ test('keeps the question line of a question without text, so the row keeps its h
   expect(screen.getByText('Odpowiedź 2.1')).toBeTruthy()
 })
 
+test('shows answers in regular weight with only the marked parts in bold', () => {
+  const marked = categories((c, i) => (c === 1 && i === 1 ? 'Lampa **naftowa**' : `Odpowiedź ${c}.${i}`))
+  render(<AnswersSlide quizName="Quiz" round={1} categories={marked} />)
+  const line = document.querySelector('section li [data-answer]') as HTMLElement
+  expect(line.textContent).toBe('Lampa naftowa')
+  expect(line.className).not.toContain('font-bold')
+  expect(line.querySelector('strong')?.textContent).toBe('naftowa')
+  expect(screen.getByText('Odpowiedź 2.3').className).not.toContain('font-bold')
+})
+
 test('fades a revealed answer in, unless the TV asks for reduced motion', () => {
   render(<AnswersSlide quizName="Quiz" round={1} categories={categories()} />)
   const answer = screen.getByText('Odpowiedź 2.3')

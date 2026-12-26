@@ -520,6 +520,23 @@ const baseSamples: Sample[] = [
     payload: question(2, '', clip('aqz-KE-bpKQ')),
   },
   {
+    label: 'Odpowiedzi · pogrubione fragmenty',
+    payload: {
+      kind: 'answers',
+      quizName,
+      round: 1,
+      categories: [
+        column(1, 'Tradycje świąteczne', [
+          ['Co wynalazł Łukasiewicz?', 'Lampa **naftowa**'],
+          ['Kto zagrał Grincha (2000)?', '**Jim** Carrey'],
+          ...answerRows.slice(2),
+        ]),
+        column(2, 'Sporty zimowe'),
+        column(3, 'Filmy świąteczne'),
+      ],
+    },
+  },
+  {
     label: 'Odpowiedzi · pytanie bez treści',
     payload: {
       kind: 'answers',

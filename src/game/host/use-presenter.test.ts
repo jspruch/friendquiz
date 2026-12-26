@@ -381,6 +381,13 @@ test('shows the answer of a question only to the presenter', () => {
   expect(result.current.answer).toBe('Sekret 2.3')
 })
 
+test('passes the bold marks of the answer to the presenter', () => {
+  const data = gameData()
+  Object.assign(data.questions.find((item) => item.id === 'c2-3')!, { answer: 'Lampa **naftowa**' })
+  const { result } = setup('c2q3', data)
+  expect(result.current.answer).toBe('Lampa **naftowa**')
+})
+
 test('shows the letter and the text of the correct option of an A/B/C question to the presenter', () => {
   const data = gameData()
   Object.assign(data.questions.find((item) => item.id === 'c2-3')!, {

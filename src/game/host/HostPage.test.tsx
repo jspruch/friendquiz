@@ -130,6 +130,16 @@ test('shows the answer to the presenter only and never writes it', async () => {
   expect(JSON.stringify(mocks.updateScreen.mock.calls)).not.toContain('Sekret')
 })
 
+test('shows the answer to the presenter in regular weight with its marked parts in bold', () => {
+  const data = gameData()
+  Object.assign(data.questions.find((item) => item.id === 'c1-1')!, { answer: 'Lampa **naftowa**' })
+  setup('c1q1', { data })
+  const bold = screen.getByText('naftowa')
+  expect(bold.tagName).toBe('STRONG')
+  expect(bold.parentElement?.textContent).toBe('Lampa naftowa')
+  expect(bold.parentElement?.className).not.toContain('font-bold')
+})
+
 test('shows no answer card on a slide without an answer', () => {
   setup('c1')
   expect(screen.queryByText('Odpowiedź · widzisz tylko ty')).toBeNull()

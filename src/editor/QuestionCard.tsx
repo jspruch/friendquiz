@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { useAutosavedValue } from './autosave'
 import { isBlank } from './blank'
 import { ChoiceOptions } from './ChoiceOptions'
 import { clearButtonId } from './clear-button-id'
 import { GrowingTextarea } from './GrowingTextarea'
 import { MediaSection } from './MediaSection'
+import { RichAnswerField } from './RichAnswerField'
 import { mediaTag } from './media-tag'
 import { SegmentedSwitch } from './SegmentedSwitch'
 import type { Question, QuestionPatch } from './types'
@@ -48,10 +48,6 @@ export function QuestionCard({
   const text = useAutosavedText(`question:${question.id}:text`, question.text, (value) =>
     onChange({ text: value }),
   )
-  const answer = useAutosavedText(`question:${question.id}:answer`, question.answer, (value) =>
-    onChange({ answer: value }),
-  )
-
   const questionType = useAutosavedValue(
     `question:${question.id}:question_type`,
     question.question_type,
@@ -149,15 +145,16 @@ export function QuestionCard({
       {questionType.value === 'choice' ? (
         <ChoiceOptions question={question} onChange={onChange} labelClass={labelClass} phone={phone} />
       ) : (
-        <label className={labelClass}>
-          Poprawna odpowiedź
-          <Input
-            type="text"
-            maxLength={200}
-            {...answer}
-            className={`h-[46px] rounded-[10px] border-[#86EFAC] bg-[#F0FDF4] text-base font-normal text-foreground md:text-base xl:text-[15px] ${phone ? 'px-3': 'px-3.5'}`}
+        <div className={labelClass}>
+          <span aria-hidden="true">Poprawna odpowiedź</span>
+          <RichAnswerField
+            fieldKey={`question:${question.id}:answer`}
+            value={question.answer}
+            label="Poprawna odpowiedź"
+            onSave={(value) => onChange({ answer: value })}
+            className={`min-h-[46px] border-[#86EFAC] bg-[#F0FDF4] py-[11px] ${phone ? 'px-3' : 'px-3.5'}`}
           />
-        </label>
+        </div>
       )}
       <MediaSection question={question} onChange={onChange}>
         {media}
