@@ -2,7 +2,14 @@ import { useState, type KeyboardEvent } from 'react'
 import { Input } from '@/components/ui/input'
 import { sameValue, useAutosavedValue } from './autosave'
 import type { Question, QuestionPatch } from './types'
-import { canonicalYouTubeUrl, formatTime, parseTime, youTubeId } from './youtube'
+import {
+  canonicalYouTubeUrl,
+  formatClipTime,
+  formatSpan,
+  formatTime,
+  parseTime,
+  youTubeId,
+} from './youtube'
 import { YouTubePreview, type YouTubeMeta } from './YouTubePreview'
 
 const MAX_TITLE = 100
@@ -16,8 +23,8 @@ const timeInputClass =
 
 function draftsOf(range: Range): Drafts {
   return {
-    start: range.start === null ? '' : formatTime(range.start),
-    end: range.end === null ? '' : formatTime(range.end),
+    start: range.start === null ? '' : formatClipTime(range.start),
+    end: range.end === null ? '' : formatClipTime(range.end),
   }
 }
 
@@ -45,7 +52,10 @@ function fragmentLabel(range: Range, duration: number | null): string | null {
   const from = range.start ?? 0
   const to = range.end ?? duration
   if (to === null || to <= from) return null
-  return `Podgląd fragmentu ${formatTime(from)}–${formatTime(to)} (${Math.round(to - from)} s)`
+  if (range.end === null) {
+    return `Podgląd fragmentu ${formatClipTime(from)}–${formatTime(to)} (${Math.round(to - from)} s)`
+  }
+  return `Podgląd fragmentu ${formatClipTime(from)}–${formatClipTime(to)} (${formatSpan(to - from)} s)`
 }
 
 function FieldError({ id, children }: { id: string; children: string }) {
@@ -215,8 +225,8 @@ export function YouTubeEditor({
 
   if (compact && !expanded) {
     const chips = [
-      `Od ${formatTime(range.value.start ?? 0)}`,
-      range.value.end === null ? 'Do końca' : `Do ${formatTime(range.value.end)}`,
+      `Od ${formatClipTime(range.value.start ?? 0)}`,
+      range.value.end === null ? 'Do końca' : `Do ${formatClipTime(range.value.end)}`,
       `Dźwięk: ${options.value.sound ? 'wł.' : 'wył.'}`,
     ]
     return (
@@ -261,7 +271,7 @@ export function YouTubeEditor({
                 className={timeInputClass}
               />
               {parsed.startInvalid && (
-                <FieldError id={`yt-start-error-${id}`}>Wpisz czas jako m:ss, np. 1:05.</FieldError>
+                <FieldError id={`yt-start-error-${id}`}>Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.</FieldError>
               )}
             </div>
             <div className="flex flex-[1_1_100px] flex-col gap-1.5">
@@ -282,7 +292,7 @@ export function YouTubeEditor({
                 className={timeInputClass}
               />
               {parsed.endInvalid && (
-                <FieldError id={`yt-end-error-${id}`}>Wpisz czas jako m:ss, np. 1:05.</FieldError>
+                <FieldError id={`yt-end-error-${id}`}>Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.</FieldError>
               )}
               {parsed.order && !parsed.endInvalid && (
                 <FieldError id={`yt-end-error-${id}`}>Koniec musi być po starcie.</FieldError>

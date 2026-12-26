@@ -66,8 +66,8 @@ export function fillQuiz(fake: FakeSupabase, quizId: string) {
           answer,
           media_type: 'youtube',
           youtube_url: CLIP_URL,
-          yt_start: 20,
-          yt_end: 28,
+          yt_start: 20.5,
+          yt_end: 28.3,
           yt_sound: true,
           yt_autoplay: false,
         })

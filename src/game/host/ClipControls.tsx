@@ -1,11 +1,11 @@
-import { formatTime } from '@/editor/youtube'
+import { formatClipTime, formatTime } from '@/editor/youtube'
 import type { AudienceReport, ClipCommand } from '@/game/session-types'
 import type { Clip } from '@/game/slide-types'
 
 function fragment(clip: Clip): string {
   if (clip.start === null && clip.end === null) return 'YouTube'
-  const from = formatTime(clip.start ?? 0)
-  return clip.end === null ? `YouTube ${from}–` : `YouTube ${from}–${formatTime(clip.end)}`
+  const from = formatClipTime(clip.start ?? 0)
+  return clip.end === null ? `YouTube ${from}–` : `YouTube ${from}–${formatClipTime(clip.end)}`
 }
 
 export function ClipControls({

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { canonicalYouTubeUrl, formatTime, parseTime, youTubeId } from './youtube'
+import { canonicalYouTubeUrl, formatClipTime, formatSpan, formatTime, parseTime, youTubeId } from './youtube'
 
 const id = 'dQw4w9WgXcQ'
 
@@ -63,11 +63,21 @@ test.each([
   ['0', 0],
   ['  2:00 ', 120],
   ['10:00', 600],
+  ['1:05.3', 65.3],
+  ['1:05,3', 65.3],
+  ['0:00.1', 0.1],
+  ['1.5', 1.5],
+  ['1:02:03.9', 3723.9],
+  ['0:20.0', 20],
+  [' 2:00,5 ', 120.5],
 ])('reads the time %s', (input, seconds) => {
   expect(parseTime(input)).toBe(seconds)
 })
 
-test.each(['1:75', '1:60', 'abc', '-5', '-1:05', '1:5', '1.5', '1:02:75', '1:60:00', '', ':30', '1:', '99999999999'])(
+test.each([
+  '1:75', '1:60', 'abc', '-5', '-1:05', '1:5', '1:02:75', '1:60:00', '', ':30', '1:', '99999999999',
+  '1:05.25', '1:05.', '1:05,', '.5', '1:05.3.1', '1:05 .3',
+])(
   'refuses the time "%s"',
   (input) => {
     expect(parseTime(input)).toBeNull()
@@ -83,4 +93,24 @@ test.each([
   [3723, '1:02:03'],
 ])('formats %s seconds as %s', (seconds, text) => {
   expect(formatTime(seconds)).toBe(text)
+})
+
+test.each([
+  [65, '1:05'],
+  [65.3, '1:05.3'],
+  [0.1, '0:00.1'],
+  [3723.9, '1:02:03.9'],
+  [59.95, '1:00'],
+  [20.30000000000001, '0:20.3'],
+])('formats the clip time %s as %s', (seconds, text) => {
+  expect(formatClipTime(seconds)).toBe(text)
+})
+
+test.each([
+  [8, '8'],
+  [4.4, '4.4'],
+  [4.40000000001, '4.4'],
+  [0.5, '0.5'],
+])('formats the length %s seconds as %s', (seconds, text) => {
+  expect(formatSpan(seconds)).toBe(text)
 })

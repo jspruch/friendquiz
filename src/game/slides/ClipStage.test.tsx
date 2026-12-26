@@ -216,9 +216,14 @@ test('stops the clip itself just before the end of the fragment and shows the co
   })
   expect(player.pauseVideo).not.toHaveBeenCalled()
   expect(lastState(onState).status).toBe('playing')
-  player.time = 64.85
+  player.time = 64.9
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(150)
+    await vi.advanceTimersByTimeAsync(100)
+  })
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+  player.time = 64.98
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20)
   })
   expect(player.pauseVideo).toHaveBeenCalledOnce()
   expect(lastState(onState)).toMatchObject({ status: 'ended', elapsed: 23, length: 23 })
@@ -229,9 +234,9 @@ test('keeps the ended status when the player reports the pause it was told to ma
   vi.useFakeTimers()
   const { player, onState } = await mount({ playing: true })
   await settle(player)
-  player.time = 64.9
+  player.time = 64.98
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(150)
+    await vi.advanceTimersByTimeAsync(20)
   })
   await settle(player)
   expect(player.getPlayerState()).toBe(2)
@@ -248,9 +253,9 @@ test('stops just before the end of the film when the clip has no end', async () 
     await vi.advanceTimersByTimeAsync(300)
   })
   expect(player.pauseVideo).not.toHaveBeenCalled()
-  player.time = 99.85
+  player.time = 99.98
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(150)
+    await vi.advanceTimersByTimeAsync(20)
   })
   expect(player.pauseVideo).toHaveBeenCalledOnce()
   expect(lastState(onState).status).toBe('ended')
@@ -265,22 +270,39 @@ test('stops just before the end of the film when the clip ends after it', async 
     await vi.advanceTimersByTimeAsync(300)
   })
   expect(player.pauseVideo).not.toHaveBeenCalled()
-  player.time = 199.85
+  player.time = 199.98
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(150)
+    await vi.advanceTimersByTimeAsync(20)
   })
   expect(player.pauseVideo).toHaveBeenCalledOnce()
   expect(lastState(onState)).toMatchObject({ status: 'ended', elapsed: 158, length: 158 })
+})
+
+test('stops a fragment that ends on a tenth of a second within that tenth', async () => {
+  vi.useFakeTimers()
+  const { player } = await mount({ clip: { ...clip, start: 42.5, end: 47.3 }, playing: true })
+  await settle(player)
+  player.time = 47.2
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(40)
+  })
+  expect(player.pauseVideo).not.toHaveBeenCalled()
+  player.time = 47.28
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(20)
+  })
+  expect(player.pauseVideo).toHaveBeenCalledOnce()
 })
 
 test('plays the fragment again after an early stop', async () => {
   vi.useFakeTimers()
   const { player, onState, rerender } = await mount({ playing: true })
   await settle(player)
-  player.time = 64.9
+  player.time = 64.98
   await act(async () => {
-    await vi.advanceTimersByTimeAsync(150)
+    await vi.advanceTimersByTimeAsync(20)
   })
+  expect(player.pauseVideo).toHaveBeenCalledOnce()
   await settle(player)
   rerender({ playing: false })
   player.loadVideoById.mockClear()

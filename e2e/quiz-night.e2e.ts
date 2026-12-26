@@ -191,6 +191,7 @@ test('a whole quiz night, from the first sign-in to the final podium', async ({ 
     await next()
     await tvShows(questionText(3, 1))
     await expect(tv.locator('iframe[title="Film"]')).toBeAttached()
+    await expect(host.getByText('Sterowanie wideo · YouTube 0:20.5–0:28.3')).toBeVisible()
     await host.getByRole('button', { name: 'Odtwórz' }).click()
     await expect(host.getByRole('button', { name: 'Wstrzymaj' })).toBeVisible()
     expect(fake.session().clip.playing).toBe(true)

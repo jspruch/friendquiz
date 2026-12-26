@@ -31,7 +31,14 @@ export function canonicalYouTubeUrl(id: string): string {
 }
 
 export function parseTime(input: string): number | null {
-  const text = input.trim()
+  const parts = /^(.+?)(?:[.,](\d))?$/.exec(input.trim())
+  if (!parts) return null
+  const whole = wholeSeconds(parts[1])
+  if (whole === null) return null
+  return (whole * 10 + Number(parts[2] ?? 0)) / 10
+}
+
+function wholeSeconds(text: string): number | null {
   let seconds: number
   let match: RegExpExecArray | null
   if (/^\d{1,7}$/.test(text)) {
@@ -53,4 +60,16 @@ export function formatTime(seconds: number): string {
   const rest = String(total % 60).padStart(2, '0')
   if (hours > 0) return `${hours}:${String(minutes).padStart(2, '0')}:${rest}`
   return `${minutes}:${rest}`
+}
+
+export function formatClipTime(seconds: number): string {
+  const tenths = Math.max(0, Math.round(seconds * 10))
+  const tenth = tenths % 10
+  const whole = formatTime((tenths - tenth) / 10)
+  return tenth === 0 ? whole : `${whole}.${tenth}`
+}
+
+export function formatSpan(seconds: number): string {
+  const tenths = Math.max(0, Math.round(seconds * 10))
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1)
 }

@@ -215,6 +215,38 @@ test('saves a start past the film length', async () => {
   expect(onChange).toHaveBeenLastCalledWith({ yt_start: 300, yt_end: 540 })
 })
 
+test('shows saved times with their tenths of a second', () => {
+  setup({ yt_start: 42.5, yt_end: 65 })
+  expect(start().value).toBe('0:42.5')
+  expect(end().value).toBe('1:05')
+  expect(screen.getByText('Podgląd fragmentu 0:42.5–1:05 (22.5 s)')).toBeTruthy()
+})
+
+test('saves typed tenths of a second, with a dot or a comma', async () => {
+  const { onChange } = setup()
+  type(start(), '0:42,5')
+  type(end(), '1:05.3')
+  await settle()
+  expect(onChange).toHaveBeenCalledWith({ yt_start: 42.5, yt_end: 65.3 })
+})
+
+test('refuses hundredths of a second', async () => {
+  const { onChange } = setup()
+  type(start(), '0:42.55')
+  await settle()
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByText('Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.')).toBeTruthy()
+})
+
+test('refuses an end only a tenth before the start', async () => {
+  const { onChange } = setup()
+  type(start(), '0:42.5')
+  type(end(), '0:42.4')
+  await settle()
+  expect(onChange).not.toHaveBeenCalled()
+  expect(screen.getByText('Koniec musi być po starcie.')).toBeTruthy()
+})
+
 test.each([
   ['1:02:03', 3723],
   ['65', 65],
@@ -236,7 +268,7 @@ test.each(['1:75', 'abc', '-5', '1:5'])('refuses the time "%s" and saves nothing
   const { onChange } = setup()
   type(start(), typed)
   await settle(5000)
-  expect(screen.getByText('Wpisz czas jako m:ss, np. 1:05.')).toBeTruthy()
+  expect(screen.getByText('Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.')).toBeTruthy()
   expect(onChange).not.toHaveBeenCalled()
 })
 
@@ -244,7 +276,7 @@ test('refuses an invalid end time and saves nothing', async () => {
   const { onChange } = setup({ yt_start: 42 })
   type(end(), '1:99')
   await settle(5000)
-  expect(screen.getByText('Wpisz czas jako m:ss, np. 1:05.')).toBeTruthy()
+  expect(screen.getByText('Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.')).toBeTruthy()
   expect(onChange).not.toHaveBeenCalled()
 })
 
@@ -327,7 +359,7 @@ test('saves nothing when the person leaves the field with an invalid time', asyn
     start().blur()
   })
   await settle(5000)
-  expect(screen.getByText('Wpisz czas jako m:ss, np. 1:05.')).toBeTruthy()
+  expect(screen.getByText('Wpisz czas jako m:ss lub m:ss.d, np. 1:05 albo 1:05.3.')).toBeTruthy()
   expect(onChange).not.toHaveBeenCalled()
 })
 

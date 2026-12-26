@@ -26,8 +26,9 @@ type ClipStageProps = {
   onState: (state: ClipState) => void
 }
 
-const POLL_MS = 100
-const EARLY_STOP = 0.2
+const STOP_CHECK_MS = 20
+const MEASURE_EVERY = 5
+const EARLY_STOP = 0.03
 const STAGE_HEIGHT = 488
 const FRAME_WIDTH = 960
 const DEFAULT_RATIO = 16 / 9
@@ -289,9 +290,10 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
 
   useEffect(() => {
     if (status !== 'playing') return
+    let checks = 0
     const timer = setInterval(() => {
       const player = playerRef.current
-      if (!player) return
+      if (!player || endedRef.current) return
       const { clip: current } = latest.current
       const from = current.start ?? 0
       const total = player.getDuration()
@@ -304,8 +306,9 @@ export function ClipStage({ clip, playing, volume, restarts, onState }: ClipStag
         update('ended')
         return
       }
-      measure.current()
-    }, POLL_MS)
+      checks += 1
+      if (checks % MEASURE_EVERY === 0) measure.current()
+    }, STOP_CHECK_MS)
     return () => clearInterval(timer)
   }, [status, update])
 

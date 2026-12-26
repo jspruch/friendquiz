@@ -32,6 +32,11 @@ test('names the clip fragment', () => {
   expect(screen.getByText('Sterowanie wideo · YouTube 0:42–1:05')).toBeTruthy()
 })
 
+test('names a fragment with tenths of a second', () => {
+  setup({ clip: { ...clip, start: 42.5, end: 65.3 } })
+  expect(screen.getByText('Sterowanie wideo · YouTube 0:42.5–1:05.3')).toBeTruthy()
+})
+
 test('names a clip without a fragment', () => {
   setup({ clip: { ...clip, start: null, end: null } })
   expect(screen.getByText('Sterowanie wideo · YouTube')).toBeTruthy()

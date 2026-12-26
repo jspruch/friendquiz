@@ -283,6 +283,13 @@ const extraSamples: Sample[] = [
     payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', clip('aqz-KE-bpKQ')),
   },
   {
+    label: 'Pytanie z filmem · fragment 0:20.3–0:24.7',
+    payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', {
+      type: 'youtube',
+      clip: { videoId: 'aqz-KE-bpKQ', start: 20.3, end: 24.7, sound: true, autoplay: false, hideTitle: true },
+    }),
+  },
+  {
     label: 'Pytanie z filmem · zły identyfikator',
     payload: question(2, 'Z jakiego filmu pochodzi ten fragment?', clip('xxxxxxxxxxx')),
   },
