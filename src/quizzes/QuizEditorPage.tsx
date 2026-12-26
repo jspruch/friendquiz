@@ -253,6 +253,7 @@ function EditorBody({
       params: { quizId },
       search: { c: current, q: number },
       replace: true,
+      resetScroll: false,
     })
   }
 

@@ -383,6 +383,16 @@ test('opens several questions of a category at once', async () => {
   expect(screen.getByRole('heading', { name: 'Pytanie 4' })).toBeTruthy()
 })
 
+test('keeps the page where it is when a question opens', async () => {
+  const { history } = await openEditor()
+  await waitFor(() => expect(window.scrollTo).toHaveBeenCalled())
+  vi.mocked(window.scrollTo).mockClear()
+  await userEvent.click(screen.getByRole('button', { name: 'Edytuj pytanie 4' }))
+  await waitFor(() => expect(history.location.search).toBe('?c=1&q=4'))
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(window.scrollTo).not.toHaveBeenCalled()
+})
+
 test('saves a typed question', async () => {
   await openEditor(`/quizzes/${QUIZ_ID}/edit?c=2`)
   await userEvent.type(screen.getByLabelText('Treść pytania'), 'Nowe pytanie')
