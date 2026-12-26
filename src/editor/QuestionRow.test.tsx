@@ -22,11 +22,11 @@ function setup(props: { number?: number; text: string; mediaType?: 'none' | 'ima
   return { onEdit }
 }
 
-test('shows the number, the text and a text-only tag', () => {
+test('shows the number and the text of a text question with no tag', () => {
   setup({ text: 'Jak nazywa się wieżowiec w „Szklanej pułapce”?' })
   expect(screen.getByText('P3')).toBeTruthy()
   expect(screen.getByText('Jak nazywa się wieżowiec w „Szklanej pułapce”?')).toBeTruthy()
-  expect(screen.getByText('Tylko tekst')).toBeTruthy()
+  expect(screen.queryByText('Tylko tekst')).toBeNull()
 })
 
 test('shows a text of zero-width spaces as empty', () => {
@@ -44,10 +44,10 @@ test('tags a YouTube question', () => {
   expect(screen.getByText('YouTube')).toBeTruthy()
 })
 
-test('shows an empty question as empty', () => {
+test('shows an empty question as empty, with no tag', () => {
   setup({ text: '' })
   expect(screen.getByText('Puste – dodaj pytanie')).toBeTruthy()
-  expect(screen.getByText('—')).toBeTruthy()
+  expect(screen.queryByText('—')).toBeNull()
 })
 
 test('treats text of only spaces as empty', () => {
@@ -114,7 +114,7 @@ test('keeps the tag while the chosen media has no file or link yet', () => {
 test('shows no preview of a picture the row keeps after its media type went back to none', () => {
   media({ mediaType: 'none', imagePath: 'u/q/1.png' })
   expect(screen.queryByRole('img')).toBeNull()
-  expect(screen.getByText('Tylko tekst')).toBeTruthy()
+  expect(screen.queryByText('Obraz')).toBeNull()
 })
 
 test('goes back to the tag when the picture cannot be shown, after one retry', async () => {

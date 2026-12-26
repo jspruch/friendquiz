@@ -134,7 +134,6 @@ function DesktopEditorSkeleton() {
               <div className="min-w-0 flex-[1_1_260px]">
                 <Skeleton className="h-5 w-40" />
               </div>
-              <Skeleton className="h-[26px] w-8 rounded-[999px]" />
               <div
                 className={`${shape} inline-flex min-h-11 items-center rounded-[10px] border border-transparent px-3.5 text-[13px] font-medium xl:min-h-10`}
               >

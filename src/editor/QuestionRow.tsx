@@ -74,9 +74,11 @@ export function QuestionRow({
         version={imageVersion}
         label={tag.label}
         fallback={
-          <span className={`rounded-[999px] px-2.5 py-1 text-xs font-semibold ${tag.className}`}>
-            {tag.label}
-          </span>
+          mediaType === 'none' ? null : (
+            <span className={`rounded-[999px] px-2.5 py-1 text-xs font-semibold ${tag.className}`}>
+              {tag.label}
+            </span>
+          )
         }
         className="h-11 w-[78px] xl:h-10 xl:w-[71px]"
       />
