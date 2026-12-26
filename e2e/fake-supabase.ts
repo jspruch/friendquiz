@@ -293,7 +293,6 @@ export function createFake(origin: string) {
   const wantsRows = (headers: Record<string, string>) => !!headers.prefer?.includes('return=representation')
 
   function checkQuestion(question: Row): Reply | null {
-    if (chars(question.text) > 500) return fail(400, '23514', 'new row violates check constraint "questions_text_length"')
     if (chars(question.answer) > 200) return fail(400, '23514', 'new row violates check constraint "questions_answer_length"')
     if (question.youtube_url && chars(question.youtube_url) > 200) {
       return fail(400, '23514', 'new row violates check constraint "questions_youtube_url_length"')

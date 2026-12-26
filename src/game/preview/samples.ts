@@ -472,6 +472,15 @@ const baseSamples: Sample[] = [
     label: 'Pytanie z obrazem · jedno słowo 100 znaków',
     payload: question(1, wide, { type: 'image', url: imageUrl }),
   },
+  { label: 'Pytanie tekstowe · 1500 znaków', payload: question(2, words(1500)) },
+  {
+    label: 'Pytanie z obrazem · 1000 znaków',
+    payload: question(1, words(1000), { type: 'image', url: imageUrl }),
+  },
+  {
+    label: 'Pytanie A/B/C z obrazem · 1000 znaków',
+    payload: choice(question(1, words(1000), { type: 'image', url: imageUrl }), ['Paryż', 'Londyn', 'Rzym']),
+  },
   {
     label: 'Pytanie A/B/C',
     payload: choice(question(2, 'W którym roku ukazał się film „Kevin sam w domu”?'), ['1988', '1990', '1992']),

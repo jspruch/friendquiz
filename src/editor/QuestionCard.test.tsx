@@ -101,10 +101,18 @@ test('keeps the typed text when saving fails', async () => {
   expect(text().value).toBe('Zostaje')
 })
 
-test('limits the text to 500 characters and the answer to 200', () => {
+test('puts no limit on the question text and limits the answer to 200 characters', () => {
   setup()
-  expect(text().maxLength).toBe(500)
+  expect(text().hasAttribute('maxlength')).toBe(false)
   expect(answer().maxLength).toBe(200)
+})
+
+test('grows the question field to fit its text', () => {
+  setup()
+  Object.defineProperty(text(), 'scrollHeight', { configurable: true, get: () => 180 })
+  fireEvent.change(text(), { target: { value: 'długie '.repeat(200) } })
+  expect(text().style.height).toBe('180px')
+  expect(text().className).toContain('resize-none')
 })
 
 test('shows cleared content after the question is cleared elsewhere', () => {
@@ -278,6 +286,36 @@ test('marks the correct option green', () => {
   setup({ question: choice() })
   expect(option('B').className).toContain('bg-[#F0FDF4]')
   expect(option('A').className).not.toContain('bg-[#F0FDF4]')
+})
+
+function phoneCard(question: Question) {
+  render(
+    <QuestionCard
+      phone
+      question={question}
+      number={1}
+      canMoveUp
+      canMoveDown
+      onChange={vi.fn().mockResolvedValue(undefined)}
+      onMove={vi.fn()}
+      onClear={vi.fn()}
+    />,
+  )
+}
+
+test('shows no tag on the phone card of a text question', () => {
+  phoneCard(makeQuestion())
+  expect(screen.queryByText('Tylko tekst')).toBeNull()
+})
+
+test('shows no tag on the phone card of an empty question', () => {
+  phoneCard(makeQuestion({ text: '', answer: '' }))
+  expect(screen.queryByText('—')).toBeNull()
+})
+
+test('keeps the media tag on the phone card of a question with a picture', () => {
+  phoneCard(makeQuestion({ media_type: 'image' }))
+  expect(screen.getByText('Obraz', { selector: 'span' })).toBeTruthy()
 })
 
 test('collapses the question with its own button', () => {

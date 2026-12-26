@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { useAutosavedValue } from './autosave'
+import { GrowingTextarea } from './GrowingTextarea'
 import { MediaSection } from './MediaSection'
 import { formatNumber, parseNumber } from './numbers'
 import type { Question, QuestionPatch } from './types'
@@ -94,11 +95,10 @@ export function TieBreakerCard({
       <h2 className="m-0 text-base font-bold">Pytanie dogrywkowe</h2>
       <label className="flex flex-col gap-1.5 text-[13px] font-semibold text-muted-foreground">
         Treść pytania
-        <textarea
+        <GrowingTextarea
           rows={2}
-          maxLength={500}
           {...text}
-          className="resize-y rounded-[10px] leading-[19px] border border-input bg-card px-3.5 py-3 text-base font-normal xl:text-[15px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="rounded-[10px] leading-[19px] border border-input bg-card px-3.5 py-3 text-base font-normal xl:text-[15px] text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
         />
       </label>
       <NumberField

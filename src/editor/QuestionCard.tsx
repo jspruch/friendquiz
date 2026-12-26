@@ -5,6 +5,7 @@ import { useAutosavedValue } from './autosave'
 import { isBlank } from './blank'
 import { ChoiceOptions } from './ChoiceOptions'
 import { clearButtonId } from './clear-button-id'
+import { GrowingTextarea } from './GrowingTextarea'
 import { MediaSection } from './MediaSection'
 import { mediaTag } from './media-tag'
 import { SegmentedSwitch } from './SegmentedSwitch'
@@ -77,7 +78,7 @@ export function QuestionCard({
           Pytanie {number}
         </h2>
         <div className="flex items-center gap-1">
-          {phone && (
+          {phone && question.media_type !== 'none' && (
             <span
               className={`mr-1 rounded-[999px] px-2 py-[3px] text-[11px] font-semibold ${tag.className}`}
             >
@@ -138,12 +139,11 @@ export function QuestionCard({
       </div>
       <label className={labelClass}>
         Treść pytania
-        <textarea
+        <GrowingTextarea
           rows={2}
-          maxLength={500}
           autoFocus={focusText}
           {...text}
-          className={`resize-y rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 xl:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
+          className={`rounded-[10px] leading-[19px] border border-input bg-card text-base font-normal text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 xl:text-[15px] ${phone ? 'px-3 py-2.5' : 'px-3.5 py-3'}`}
         />
       </label>
       {questionType.value === 'choice' ? (
